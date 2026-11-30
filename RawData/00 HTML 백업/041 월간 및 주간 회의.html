@@ -17236,6 +17236,12 @@ window.MEETING_DATA_BOOTSTRAP=Object.freeze({
                     /if\s*\(\s*docDate\s*<\s*currentMonthDate\s*\)/,
                     () => 'if (!window.__PRESET_MEETING_DATE__ && docDate < currentMonthDate)'
                 );
+                // 월 네비게이션 바 색상(회색=이전 월 / 빨강=현재 문서 / 하늘색=이후 월) 판정 기준일을
+                // 다음달 등 미래 회의 날짜 선택 시 선택한 문서 날짜 기준으로 확장 연동 (과거 월 문서 열람 시 실제 오늘 이후 링크는 보존)
+                html = html.replace(
+                    /const\s+now\s*=\s*new\s+Date\(\s*\);(\s*)const\s+currentMonthStart\s*=\s*new\s+Date\(\s*now\.getFullYear\(\s*\)\s*,\s*now\.getMonth\(\s*\)\s*,\s*1\s*\);/g,
+                    (_, ws) => 'const realNow = new Date(); const presetNavDate = window.__PRESET_MEETING_DATE__ ? new Date(window.__PRESET_MEETING_DATE__.rawYear, window.__PRESET_MEETING_DATE__.rawMonth - 1, window.__PRESET_MEETING_DATE__.rawDay) : null; const now = (presetNavDate && presetNavDate > realNow) ? presetNavDate : realNow;' + ws + 'const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);'
+                );
             } else {
                 const weeklyLabel = `${ctx.year}년 ${ctx.month}월 ${ctx.week}주차`;
                 // 1) 정적 마크업 치환 (title, editable-title meta, page-title h1, current-date, 전주/금주 범위)
