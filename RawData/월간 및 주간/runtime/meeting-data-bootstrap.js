@@ -2,11 +2,11 @@
 window.MEETING_DATA_BOOTSTRAP=Object.freeze({
   "schemaVersion": 1,
   "generatedFrom": "RawData/월간 및 주간/*.xlsb",
-  "sourceSha256": "bd2f26c2701e604910a1c2c0795e69772481699b2a69c1c4275009c5313660f2",
+  "sourceSha256": "6175040f38454a96306fdbc9c3371cb610a0a17148ed58b955615740be3091af",
   "sourceFiles": {
     "status": {
-      "sha256": "291c825315189b149d11d18a409376f2e79bb9cdde633a4c106e14362ff2139e",
-      "byteLength": 124781
+      "sha256": "9ac88b2cd51dd2a3dea3ca49a00adff4fe63f9479388cc436f17e966b74a7676",
+      "byteLength": 124868
     },
     "memo": {
       "sha256": "2cc828190b87419e57df89aef087cb315cb38a878a08268e09bd171e33003c3f",
@@ -5361,12 +5361,12 @@ window.MEETING_DATA_BOOTSTRAP=Object.freeze({
         "year": 2026,
         "month": 12,
         "week": null,
-        "status": "미작성",
+        "status": "작성",
         "counterIncluded": "Y",
         "cardVisible": "Y",
         "referenceDate": "2026-12-01",
-        "updatedAt": "2026-12-01T02:23:31.000Z",
-        "source": "GitHub 회의록 파일 자동 점검",
+        "updatedAt": "2026-12-01T11:33:20.000Z",
+        "source": "월간 회의 내비게이션 수동 상태 관리",
         "exceptionCode": "",
         "note": "2026-12-01 기준 회의록 파일 없음"
       },
@@ -9975,6 +9975,16 @@ window.MEETING_DATA_BOOTSTRAP=Object.freeze({
         "beforeValue": "{\"type\":null,\"year\":null,\"month\":null,\"week\":null,\"status\":null,\"counterIncluded\":null,\"cardVisible\":null,\"referenceDate\":null,\"source\":null,\"exceptionCode\":null,\"note\":null}",
         "afterValue": "{\"type\":\"월간\",\"year\":2026,\"month\":12,\"week\":null,\"status\":\"미작성\",\"counterIncluded\":\"Y\",\"cardVisible\":\"Y\",\"referenceDate\":\"2026-12-01\",\"source\":\"GitHub 회의록 파일 자동 점검\",\"exceptionCode\":\"\",\"note\":\"2026-12-01 기준 회의록 파일 없음\"}",
         "source": "GitHub 회의록 파일 자동 점검",
+        "syncStatus": "완료"
+      },
+      {
+        "eventId": "f0242c17-fe68-40a6-99e6-2583e8ff0953",
+        "changedAt": "2026-12-01T11:33:20.000Z",
+        "key": "2026-12",
+        "type": "월간",
+        "beforeValue": "미작성",
+        "afterValue": "작성",
+        "source": "월간 회의 내비게이션 수동 상태 관리",
         "syncStatus": "완료"
       }
     ]
