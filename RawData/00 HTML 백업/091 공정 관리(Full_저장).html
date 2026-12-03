@@ -138,7 +138,9 @@
         const settling = action === 'settle';
         if (settling ? (!state?.reservation || status.kind !== 'settled') :
             ((status.kind !== 'open' && !(moving && status.kind === 'planned')) || status.year !== from)) throw new Error('프로젝트 상태가 바뀌었습니다. 목록을 다시 열어 확인해 주세요.');
-        if (action === 'transfer' && now <= from) throw new Error('대상 연도가 시작된 뒤 인계를 확정할 수 있습니다.');
+        if (action === 'transfer' && (!state?.reservation || state.reservation.to !== destination)) {
+            throw new Error('예약된 대상 연도를 확인해 주세요.');
+        }
         const po = Number(project.poAmount ?? 0);
         if (!Number.isSafeInteger(po)) throw new Error('프로젝트 PO금액을 확인해 주세요.');
         const record = state?.record || { version: 1, base: from, events: [] };
@@ -469,6 +471,7 @@
         if (switched) scroll.scrollTop = 0;
         panel.querySelector('#operation-year-modal-title').textContent = title;
         panel.querySelector('#operation-year-close').setAttribute('aria-label', title + ' 닫기');
+        panel.querySelector('#operation-year-apply').hidden = view !== 'settings';
     }
     function open(view = 'settings') {
         root.YearContext?.refreshClock();
@@ -689,9 +692,14 @@
         const encoded=manifest.sourcePath.split('/').map(encodeURIComponent).join('/'),sourceUrl=sourceBase+manifest.sourceCommit+'/'+encoded;
         const bytes=await fetchBytes(sourceUrl,50000000);if(bytes.byteLength!==manifest.sourceBytes||await digest(bytes)!==manifest.sourceSha256)throw new Error('전체 XLSB 원본 SHA-256 불일치');mark('sourceDownloaded');
         await bridge.completeSource(bytes,manifest);mark('allDataReady');
-        state.phase='complete';state.complete=true;state.error=null;mark('saveReady');status('전체 연도 확인 완료 · 저장 가능');
         // Persist the recovered/early edits in the existing complete-data backup before removing their waiting journal.
-        const pending=sessionStorage.getItem(PENDING_KEY);if(pending){const saved=root.WebSavePlugin?.persistLocalBackup?.('year-boot-complete');if(!saved?.ok)throw new Error('전체 편집 백업 확인 실패: 대기 기록을 유지합니다.');sessionStorage.removeItem(PENDING_KEY);}
+        if(sessionStorage.getItem(PENDING_KEY)){
+            state.phase='backup-check';
+            const saved=root.WebSavePlugin?.persistLocalBackup?.('year-boot-complete');
+            if(!saved?.ok)throw new Error('전체 편집 백업 확인 실패: 대기 기록을 유지합니다.');
+            sessionStorage.removeItem(PENDING_KEY);
+        }
+        state.phase='complete';state.complete=true;state.error=null;mark('saveReady');status('전체 연도 확인 완료 · 저장 가능');
         // A source fully represented by the first model has no newly appended
         // data to repaint. Source verification changes save readiness only.
         if(state.initialProjectionComplete)root.YearContext.updateUI();else bridge.refresh();
@@ -6183,12 +6191,14 @@
         .codex-legend-select-popover {
             position: fixed !important;
             z-index: 2147483000 !important;
-            display: block !important;
+            display: grid !important;
+            grid-template-columns: minmax(max-content, 1fr) !important;
             box-sizing: border-box !important;
             max-width: calc(100vw - 16px) !important;
             max-height: min(320px, calc(100vh - 16px)) !important;
-            overflow-x: hidden !important;
+            overflow-x: auto !important;
             overflow-y: auto !important;
+            scrollbar-gutter: stable;
             border: 1px solid #94a3b8 !important;
             border-radius: 4px !important;
             background: #ffffff !important;
@@ -6214,8 +6224,9 @@
             line-height: 1.25 !important;
             letter-spacing: 0 !important;
             text-align: left !important;
-            white-space: normal !important;
-            overflow-wrap: anywhere !important;
+            white-space: nowrap !important;
+            overflow-wrap: normal !important;
+            text-overflow: clip !important;
             cursor: pointer !important;
             transition: none !important;
         }
@@ -6238,13 +6249,6 @@
             cursor: default !important;
         }
 
-        .codex-legend-select-popover.codex-schedule-header-select-popover .codex-legend-select-option {
-            white-space: nowrap !important;
-            overflow-wrap: normal !important;
-            overflow: hidden !important;
-            text-overflow: ellipsis !important;
-        }
-
         #projectView > .accordion-header select.header-shortcut-active + .codex-legend-select-trigger {
             border: 2px solid #ef4444 !important;
             border-radius: 0.5rem !important;
@@ -6254,6 +6258,7 @@
         #select-view-dropdown input + span {
             font-size: 13px !important;
             font-weight: 400 !important;
+            white-space: nowrap !important;
         }
 
         @media screen and (max-width: 767px) {
@@ -27859,11 +27864,13 @@
                                 <option value="all">비용계정</option>
                             </select>
                             <!-- [개선 사항 #1] 해제 버튼: 모든 필터링/바로가기 메뉴/사용자화 필터링/메뉴 버튼 비활성화 -->
-                            <button id="clear-all-filters-btn"
-                                class="px-3 py-1 text-sm border border-gray-300 rounded hover:border-violet-500 focus:ring-2 focus:ring-violet-500 focus:border-violet-500 bg-white text-gray-700 hover:bg-gray-50 transition-colors"
-                                style="pointer-events: auto;" title="모든 필터링, 바로가기 메뉴, 사용자화 필터링, 메뉴 버튼 비활성화">
-                                해제
-                            </button>
+                            <span class="schedule-header-save-actions">
+                                <button id="clear-all-filters-btn"
+                                    class="px-3 py-1 text-sm border border-gray-300 rounded hover:border-violet-500 focus:ring-2 focus:ring-violet-500 focus:border-violet-500 bg-white text-gray-700 hover:bg-gray-50 transition-colors"
+                                    style="pointer-events: auto;" title="모든 필터링, 바로가기 메뉴, 사용자화 필터링, 메뉴 버튼 비활성화">
+                                    해제
+                                </button>
+                            </span>
                             <div id="select-view-wrapper" class="select-view-wrapper relative inline-block"
                                 style="margin-left: 8px;">
                                 <button id="select-view-toggle-btn" type="button"
@@ -42896,6 +42903,19 @@
         }
 
         let accordionPostToggleSeq = 0;
+        let scheduleOpenAutoScroll = null;
+
+        function cancelScheduleOpenAutoScroll() {
+            if (!scheduleOpenAutoScroll) return;
+            scheduleOpenAutoScroll.timers.forEach(timer => clearTimeout(timer));
+            scheduleOpenAutoScroll = null;
+        }
+
+        function finishScheduleOpenAutoScroll(opening = scheduleOpenAutoScroll) {
+            if (!opening || opening !== scheduleOpenAutoScroll) return;
+            if (tryScrollToTodayIfReady()) cancelScheduleOpenAutoScroll();
+        }
+
         function scheduleAccordionPostToggle(task) {
             if (typeof task !== 'function') return;
             const seq = ++accordionPostToggleSeq;
@@ -42932,6 +42952,7 @@
                 const scheduleWasOpen = !!(scheduleItem && scheduleItem.classList.contains('open'));
                 const isClosingSchedule = !!(scheduleItem && scheduleWasOpen && (clickedItem === scheduleItem ? isCurrentlyOpen : true));
                 if (isClosingSchedule) {
+                    cancelScheduleOpenAutoScroll();
                     scheduleItem.classList.add('codex-schedule-closing-instant');
                     const scheduleContent = scheduleItem.querySelector('.accordion-content');
                     if (scheduleContent) {
@@ -43016,6 +43037,12 @@
                     }
                     return;
                 }
+                const isOpeningSchedule = clickedItem.id === 'projectView';
+                const opening = isOpeningSchedule ? { timers: [] } : null;
+                if (opening) {
+                    cancelScheduleOpenAutoScroll();
+                    scheduleOpenAutoScroll = opening;
+                }
                 scheduleAccordionPostToggle(() => {
                     if (!clickedItem || !clickedItem.isConnected || !clickedItem.classList.contains('open')) return;
                     // Ensure sub-accordions inside the just-opened/focused section are rendered correctly (if applicable)
@@ -43023,21 +43050,14 @@
                         setupSettlementAccordions(); // Re-setup listeners if needed
                     }
                     // Add listeners for control section toggles if schedule accordion is opened
-                    if (clickedItem.id === 'projectView') {
+                    if (isOpeningSchedule) {
                         try { window.__refreshScheduleAccordionObservers?.(); } catch (e) { }
                         setupControlSectionToggles(clickedItem.querySelector('#controlsSection'));
-                        window.__scrollToTodayOnScheduleOpen = true;
-                        const autoScrollDelays = [0, 50, 150, 300, 500, 800, 1200, 1600];
-                        autoScrollDelays.forEach(d => {
-                            setTimeout(() => {
-                                requestAnimationFrame(() => {
-                                    if (clickedItem && clickedItem.classList.contains('open')) {
-                                        if (typeof scrollToToday === 'function' && scrollToToday()) {
-                                            window.__scrollToTodayOnScheduleOpen = false;
-                                        }
-                                    }
-                                });
-                            }, d);
+                        if (opening !== scheduleOpenAutoScroll) return;
+                        [0, 50, 150, 300, 500, 800, 1200, 1600].forEach(delay => {
+                            opening.timers.push(setTimeout(() => {
+                                if (opening === scheduleOpenAutoScroll) requestAnimationFrame(() => finishScheduleOpenAutoScroll(opening));
+                            }, delay));
                         });
                     }
                 });
@@ -43052,10 +43072,13 @@
                     }
                 } catch (err) {}
                 if (content) {
+                    const openingSequence = accordionPostToggleSeq;
                     content.__transitionHandled = false;
                     const handleTransitionEnd = function (e) {
+                        if (isOpeningSchedule && e.target !== content) return;
                         if (e.propertyName === 'max-height' || e.propertyName === 'opacity' || e.propertyName === 'height') {
                             content.removeEventListener('transitionend', handleTransitionEnd);
+                            if (isOpeningSchedule && (content.__transitionHandled || openingSequence !== accordionPostToggleSeq || !clickedItem.classList.contains('open'))) return;
                             content.__transitionHandled = true;
                             try {
                                 adjustOverviewMaxHeight();
@@ -43069,7 +43092,8 @@
                                 requestAnimationFrame(() => render());
                             }
                             requestAnimationFrame(() => {
-                                if (typeof scrollToToday === 'function') scrollToToday();
+                                if (isOpeningSchedule) finishScheduleOpenAutoScroll(opening);
+                                else if (typeof scrollToToday === 'function') scrollToToday();
                             });
                         }
                     };
@@ -43078,6 +43102,10 @@
                     // Fallback: if no transition fires (e.g., no CSS transition), use RAF
                     requestAnimationFrame(() => {
                         requestAnimationFrame(() => {
+                            if (isOpeningSchedule) {
+                                content.removeEventListener('transitionend', handleTransitionEnd);
+                                if (openingSequence !== accordionPostToggleSeq || !clickedItem.classList.contains('open')) return;
+                            }
                             // Check if handler was already called
                             if (!content.__transitionHandled) {
                                 content.__transitionHandled = true;
@@ -43412,54 +43440,35 @@
             ].includes(select.id);
         }
 
-        function codexLegendSelectMeasuredMenuWidth20260730(select, menu) {
-            if (!codexScheduleHeaderSelectId20260730(select) || !menu) return 0;
-            const option = menu.querySelector('.codex-legend-select-option');
-            const style = option && typeof getComputedStyle === 'function' ? getComputedStyle(option) : null;
-            const font = style ? [
-                style.fontStyle,
-                style.fontVariant,
-                style.fontWeight,
-                style.fontSize,
-                style.fontFamily
-            ].join(' ') : '11px system-ui, -apple-system, sans-serif';
-            const horizontalSpace = style
-                ? (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0) + 6
-                : 30;
-            const longest = Array.from(select.options).reduce((width, item) => {
-                return Math.max(width, measureTextWidth((item.textContent || item.value || '').trim(), font));
-            }, 0);
-            return Math.ceil(longest + horizontalSpace);
-        }
-
         function codexLegendSelectPosition20260729(trigger, menu, select) {
             const rect = trigger.getBoundingClientRect();
-            const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 320;
+            const viewportWidth = document.documentElement.clientWidth || window.innerWidth || 320;
             const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 480;
-            const maxWidth = Math.max(120, viewportWidth - 16);
+            const maxWidth = Math.max(1, viewportWidth - 16);
             const isScheduleHeader = codexScheduleHeaderSelectId20260730(select);
             const minimumWidth = Math.min(maxWidth, Math.max(isScheduleHeader ? 1 : 120, Math.ceil(rect.width)));
             menu.style.minWidth = minimumWidth + 'px';
-            menu.style.maxWidth = maxWidth + 'px';
+            menu.style.setProperty('max-width', maxWidth + 'px', 'important');
             menu.style.width = 'max-content';
-            const measuredWidth = codexLegendSelectMeasuredMenuWidth20260730(select, menu);
-            const width = Math.min(maxWidth, Math.max(
-                minimumWidth,
-                measuredWidth,
-                Math.ceil(menu.scrollWidth)
-            ));
-            menu.style.width = width + 'px';
+            const width = menu.offsetWidth;
             const height = menu.offsetHeight;
             const left = Math.max(8, Math.min(rect.left, viewportWidth - width - 8));
-            let top = rect.bottom + 4;
-            if (top + height > viewportHeight - 8 && rect.top - height - 4 >= 8) {
-                top = rect.top - height - 4;
-            }
-            if (top + height > viewportHeight - 8) {
-                menu.style.maxHeight = Math.max(96, viewportHeight - top - 8) + 'px';
-            }
+            const spaceBelow = viewportHeight - rect.bottom - 12;
+            const spaceAbove = rect.top - 12;
+            const openAbove = height > spaceBelow && spaceAbove > spaceBelow;
+            const fitHeight = Math.max(1, Math.floor(openAbove ? spaceAbove : spaceBelow));
+            if (height > fitHeight) menu.style.setProperty('max-height', fitHeight + 'px', 'important');
+            const top = openAbove ? rect.top - 4 - Math.min(height, fitHeight) : rect.bottom + 4;
             menu.style.left = Math.round(left) + 'px';
             menu.style.top = Math.round(Math.max(8, top)) + 'px';
+        }
+
+        function focusLegendSelectOption(menu, option) {
+            option.focus({ preventScroll: true });
+            const top = option.offsetTop;
+            const bottom = top + option.offsetHeight;
+            if (top < menu.scrollTop) menu.scrollTop = top;
+            else if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight;
         }
 
         function codexLegendSelectMenuKey20260729(event) {
@@ -43479,7 +43488,7 @@
             else if (event.key === 'End') nextIndex = options.length - 1;
             else if (event.key === 'ArrowDown') nextIndex = Math.min(options.length - 1, currentIndex + 1);
             else if (event.key === 'ArrowUp') nextIndex = Math.max(0, currentIndex < 0 ? options.length - 1 : currentIndex - 1);
-            options[nextIndex].focus({ preventScroll: true });
+            focusLegendSelectOption(state.menu, options[nextIndex]);
         }
 
         function codexLegendSelectOpen20260729(select, trigger) {
@@ -43549,7 +43558,7 @@
             document.addEventListener('keydown', codexLegendSelectDocumentKey20260729, true);
             window.addEventListener('resize', codexLegendSelectViewportChange20260729, { passive: true });
             window.addEventListener('scroll', codexLegendSelectViewportChange20260729, { passive: true });
-            if (selectedButton) selectedButton.focus({ preventScroll: true });
+            if (selectedButton) focusLegendSelectOption(menu, selectedButton);
         }
 
         function codexLegendSelectEnhance20260729(select) {
@@ -44742,7 +44751,7 @@
             const active = !!(legendStatusFilter && legendStatusFilter !== '전체') ||
                 showOnlyChanged || isCustomZoomActive || hierarchyOrder === 'bottom' || shortcutState.collapseAll || !!window._viewFilterActive ||
                 !!(window.CodexWorkContentSearch && window.CodexWorkContentSearch.isApplied()) ||
-                !!(window.GanttDisplayOptions && Object.values(window.GanttDisplayOptions).some(value => value === false)) ||
+                !!window.ViewFilterState?.hasExcludedDisplayOptions?.() ||
                 !!(searchInput && searchInput.value.trim()) ||
                 controls.some(id => {
                     const el = document.getElementById(id);
@@ -61185,6 +61194,8 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
         }
 
         function createYearBootAdapter20261009() {
+            const historyProjectIds = new Set();
+            const historyMilestones = new WeakSet();
             const sync = () => {
                 if (window.DataManager && typeof window.DataManager.set === 'function') projectData = window.DataManager.set(projectData, { silent: true, source: 'year-cache' });
                 window.projectData = projectData;
@@ -61192,8 +61203,15 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                 if (window.AppStore) window.AppStore.projectData = projectData;
                 if (window.AppState) { window.AppState.allData = projectData; window.AppState.__filtersDirty = true; }
             };
-            const snapshot = () => ({ projects: projectData, works: window.workItems || [], milestones: milestones,
-                links: window.projectLinkStore && window.projectLinkStore.loadProjectLinkMap ? window.projectLinkStore.loadProjectLinkMap() : {} });
+            // A same-tab journal restores against the first model. History will be
+            // fetched again and must never be restored as edits or new projects.
+            const snapshot = () => ({
+                projects: projectData.filter(p => !historyProjectIds.has(String(p.id))),
+                works: (window.workItems || []).filter(w => !historyProjectIds.has(String(w.projectId))),
+                milestones: milestones.filter(m => !historyMilestones.has(m)),
+                links: Object.fromEntries(Object.entries(window.projectLinkStore?.loadProjectLinkMap?.() || {})
+                    .filter(([id]) => !historyProjectIds.has(id)))
+            });
             const refresh = () => { invalidateFilteredDataCache(); latestFilteredData = null; render(true); scheduleSettlementHeaderSummariesFast('year-cache'); window.YearContext.updateUI(); };
             const applyWork = (model, projects) => {
                 if (!projects.length) return;
@@ -61243,19 +61261,25 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                     document.dispatchEvent(new CustomEvent('data:loaded', { detail: { source: 'year-cache-current', partial: true } }));
                 },
                 append: async (model, loadedIds) => {
-                    const currentById = new Map(projectData.map(p => [String(p.id), p]));
                     const incoming = model.projects.filter(p => !loadedIds.has(String(p.id)));
-                    for (const p of incoming) {
-                        const existing = currentById.get(String(p.id));
-                        if (existing && String(existing.maintenanceCode) !== String(p.maintenanceCode)) throw new Error('새 프로젝트 ID가 이전 연도 원본과 충돌합니다. 편집을 보존하고 저장을 중단합니다.');
-                        if (!existing) projectData.push(p);
+                    const newProjects = [];
+                    if (incoming.length) {
+                        const currentById = new Map(projectData.map(p => [String(p.id), p]));
+                        for (const p of incoming) {
+                            const existing = currentById.get(String(p.id));
+                            if (!existing) newProjects.push(p);
+                            else if (String(existing.maintenanceCode) !== String(p.maintenanceCode)) throw new Error('새 프로젝트 ID가 이전 연도 원본과 충돌합니다. 편집을 보존하고 저장을 중단합니다.');
+                        }
                     }
-                    const newProjects = incoming.filter(p => !currentById.has(String(p.id)));
-                    sync(); applyWork(model, newProjects); applyLinks(model, newProjects);
-                    resetOriginalDatesForProjects(newProjects);
                     // Historical source rows are loaded data, not a new user upload.
                     // Extend source baselines without resetting revisions made after current-ready.
                     if (newProjects.length) {
+                        for (const p of newProjects) {
+                            historyProjectIds.add(String(p.id));
+                            projectData.push(p);
+                        }
+                        sync(); applyWork(model, newProjects); applyLinks(model, newProjects);
+                        resetOriginalDatesForProjects(newProjects);
                         const newIds = new Set(newProjects.map(p => String(p.id)));
                         const addedSnapshots = createProjectSnapshot().filter(p => newIds.has(String(p.id)));
                         const visited = new WeakSet();
@@ -61270,7 +61294,11 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                         extendSnapshot(baselineProjectDataSnapshot);
                         for (const revision of revisionHistory) extendSnapshot(revision.snapshot);
                     }
-                    milestones.push(...model.milestones); window.milestones = milestones;
+                    for (const m of model.milestones) {
+                        historyMilestones.add(m);
+                        milestones.push(m);
+                    }
+                    window.milestones = milestones;
                 },
                 restorePending: pending => {
                     const local = pending.local, baseById = new Map(pending.base.projects.map(p => [String(p.id), p]));
@@ -63417,10 +63445,12 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                     // \uac1c\uc120\uc0ac\ud56d 2: \ubc14\ub85c\uac00\uae30 \ub3d9\uae30\ud654
                     syncShortcutsFromOriginal();
                     if (!skipAutoScroll) {
+                        const opening = scheduleOpenAutoScroll;
                         // [PERF-V2] RAF \uae30\ubc18 \uc2a4\ud06c\ub864 (setTimeout \uc81c\uac70)
                         requestAnimationFrame(() => {
                             requestAnimationFrame(() => {
-                                scrollToToday();
+                                if (opening) finishScheduleOpenAutoScroll(opening);
+                                else scrollToToday();
                             });
                         });
                     }
@@ -64303,6 +64333,8 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                 [['', '전체 그룹'], ...[...groups[axis].keys()].map(name => [name, name])]);
             const status = selectField('상태', [['', '전체 상태'], ...carryOrder.map(k => [k, carryLabels[k]])]);
             const action = selectField('적용할 작업', Object.entries(actions));
+            status.value = options.status || '';
+            action.value = options.action || 'move';
             const destination = detailsOnly ? null : selectField('대상 연도', []);
             if (destination) destination.id = 'carry-target-year';
             if (options.group && [...group.options].some(option => option.value === options.group)) group.value = options.group;
@@ -64318,7 +64350,7 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
             const error = carryText('p', 'carry-review-error');
             error.setAttribute('role', 'status');
             const footer = carryText('div', 'carry-review-footer');
-            const preview = carryText('button', '', '선택 내역 확인');
+            const preview = carryText('button', '', '선택한 프로젝트 검토');
             const close = carryText('button', '', '운영 연도 선택으로 돌아가기');
             const selectAll = carryText('button', '', '표시된 대상 모두 선택');
             const clearSelection = carryText('button', '', '선택 해제');
@@ -64341,13 +64373,33 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                     destination.append(years);
                 } else if (from < 2199 && from <= state.currentYear) {
                     destination.add(new Option((from + 1) + '년 (예약 대상)', String(from + 1)));
+                    destination.value = String(from + 1);
                 }
             }
             const instructions = carryText('p', 'year-modal-note', detailsOnly ? '' :
                 '출발 연도 ' + (typeof state.year === 'number' ? state.year + '년' : '전체 기간') +
-                ' · 프로젝트 체크 → 대상 연도 선택 → 선택 내역 확인 → 적용. 정산 확정 건은 정산월로 관리합니다.');
+                ' · 한 건은 행에서 이월 검토, 여러 건은 체크한 뒤 선택한 프로젝트 검토를 누르세요.');
+            const selectionPanel = carryText('div', '');
+            const confirmation = carryText('section', 'carry-confirmation');
+            confirmation.id = 'carry-confirmation';
+            confirmation.hidden = true;
+            confirmation.setAttribute('aria-labelledby', 'carry-confirmation-title');
+            const confirmationTitle = carryText('h2', '', '프로젝트 변경 확인');
+            confirmationTitle.id = 'carry-confirmation-title';
+            confirmationTitle.tabIndex = -1;
+            const confirmationSummary = carryText('p', 'carry-confirmation-summary');
+            const confirmationNote = carryText('p', 'year-modal-note');
+            const confirmationRows = carryText('ul', 'carry-confirmation-list');
+            const confirmationError = carryText('p', 'carry-review-error');
+            confirmationError.setAttribute('role', 'status');
+            const confirmActions = carryText('div', 'carry-review-footer');
+            const back = carryText('button', '', '선택으로 돌아가기');
+            const apply = carryText('button', 'carry-confirmation-apply');
+            apply.type = back.type = 'button';
+            confirmActions.append(back, apply);
+            confirmation.append(confirmationTitle, confirmationSummary, confirmationNote, confirmationRows, confirmationError, confirmActions);
             let eligibleVisible = [];
-            let previewSelection = null;
+            let pendingConfirmation = null;
 
             function updateTally() {
                 const hidden = selected.size - eligibleVisible.filter(({row}) => selected.has(row)).length;
@@ -64359,12 +64411,10 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
             }
 
             function draw() {
-                workspace.__carryOptions = {...options, query: search.value, group: group.value};
+                workspace.__carryOptions = {...options, query: search.value, group: group.value, status: status.value, action: action.value};
                 summary.replaceChildren();
                 const summaryValues = new Map();
                 const tokens = search.value.toLocaleLowerCase('ko-KR').trim().split(' ').filter(Boolean);
-                previewSelection = null;
-                preview.textContent = '선택 내역 확인';
                 eligibleVisible = [];
                 const fragment = document.createDocumentFragment();
                 for (const row of rows) {
@@ -64373,28 +64423,35 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                     if (!tokens.every(token => haystack.includes(token))) continue;
                     const value = summaryValues.get(row.bucket) || {po: 0, count: 0};
                     value.po += row.po; value.count++; summaryValues.set(row.bucket, value);
-                    const entry = carryText('label', 'carry-review-row');
+                    const entry = carryText('div', 'carry-review-row');
+                    const choice = carryText('label', 'carry-review-choice');
+                    entry.append(choice);
                     entry.dataset.carryProjectId = row.id; entry.dataset.carryBucket = row.bucket;
                     const eligible = row.financial && row.year === state.year && (action.value === 'move'
                         ? row.bucket === 'pending' || row.bucket === 'planned'
                         : row.bucket === (action.value === 'reserve' ? 'pending' : 'reserved'));
-                    if (row.id && mayEdit && eligible &&
-                        (action.value !== 'transfer' || state.currentYear > state.year)) {
+                    if (!detailsOnly && row.bucket !== 'confirmed' && row.bucket !== 'received') {
                         const input = carryText('input', '');
                         input.type = 'checkbox';
+                        input.disabled = !row.id || !mayEdit || !eligible;
+                        if (input.disabled) input.title = '현재 출발 연도와 작업에서 변경할 수 없는 항목입니다.';
                         input.checked = selected.has(row);
                         input.onchange = () => {
                             if (input.checked) selected.add(row);
                             else selected.delete(row);
-                            previewSelection = null;
-                            preview.textContent = '선택 내역 확인';
                             updateTally();
                         };
-                        eligibleVisible.push({input, row});
-                        entry.append(input);
+                        if (!input.disabled) eligibleVisible.push({input, row});
+                        choice.append(input);
+                        if (!input.disabled && row.bucket === 'reserved' && action.value === 'transfer') {
+                            const confirmRow = carryText('button', '', '이월 검토');
+                            confirmRow.type = 'button';
+                            confirmRow.onclick = () => showConfirmation([row], confirmRow);
+                            entry.append(confirmRow);
+                        }
                     }
                     const name = row.project.name || row.project.maintenanceName || row.id || '이름 미지정';
-                    entry.append(carryText('span', '', name + ' · ' + row[axis]),
+                    choice.append(carryText('span', '', name + ' · ' + row[axis]),
                         carryText('span', '', carryLabels[row.bucket] + (row.action === 'move' ? ' · ' + row.from + '년 → ' + row.to + '년' : '') + ' · ' + carryAmount(row.po, 1)));
                     fragment.append(entry);
                 }
@@ -64407,14 +64464,21 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                 error.textContent = detailsOnly ? '조회용 내역입니다. 받을 예정·전년 유입·보낸 이력은 금융 소계에 중복 합산하지 않습니다.' : !mayEdit ? (state.year === 'all' ? '운영 연도 선택으로 돌아가 출발 연도를 적용하세요.' :
                         state.year < state.currentYear && state.readonly ? '이전 연도의 이월을 처리하려면 운영 연도 선택에서 이전 연도 수정을 켜세요.' :
                         '출발 연도와 전체 원본 확인 상태를 확인하세요.') :
-                    action.value === 'transfer' && state.currentYear <= state.year ? '대상 연도가 시작된 뒤 인계할 수 있습니다.' :
-                    !eligibleVisible.length && !selected.size ? '현재 조건에 선택할 수 있는 프로젝트가 없습니다. 이월 예약이 있는 건은 예약을 먼저 취소하세요.' :
-                    !destinationReady() ? '프로젝트를 체크한 뒤 대상 연도를 선택하세요.' : '';
+                    !eligibleVisible.length && !selected.size ? '현재 작업에서 선택할 수 있는 행이 없습니다. 이력은 귀속 연도에서 관리하고, 귀속 미확정은 원본을 확인하세요.' :
+                    !destinationReady() ? '프로젝트를 체크한 뒤 대상 연도를 선택하세요.' :
+                    action.value === 'transfer' ? '확정하는 즉시 예약 대상 연도로 PO가 이동합니다. 정산월과 작업일은 유지됩니다.' : '';
                 updateTally();
             }
 
-            grouping.onchange = () => openCarryReview(grouping.value, {details: detailsOnly, query: search.value});
-            group.onchange = status.onchange = draw;
+            grouping.onchange = () => openCarryReview(grouping.value, {details: detailsOnly, query: search.value, status: status.value, action: action.value});
+            group.onchange = draw;
+            status.onchange = () => {
+                const next = status.value === 'reserved' && !['cancel','transfer'].includes(action.value) ? 'transfer' :
+                    status.value === 'planned' || (status.value === 'pending' && !['move','reserve'].includes(action.value)) ? 'move' : action.value;
+                if (next === action.value) { draw(); return; }
+                action.value = next;
+                action.onchange();
+            };
             action.onchange = () => { chooseDestinations(); selected.clear(); draw(); };
             search.oninput = draw;
             if (destination) { destination.onchange = draw; destination.disabled = !mayEdit; chooseDestinations(); }
@@ -64428,35 +64492,59 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                     input.checked = true;
                     selected.add(row);
                 }
-                previewSelection = null;
-                preview.textContent = '선택 내역 확인';
                 updateTally();
             };
-            preview.onclick = () => {
-                if (!destinationReady() || !selected.size) return;
-                if (!previewSelection) {
-                    const originals = carryCanonicalProjectsById();
-                    previewSelection = [...selected].map(row => ({...row, canonicalProject: originals.get(row.id)}));
-                    if (previewSelection.some(row => !row.canonicalProject)) {
-                        previewSelection = null;
-                        error.textContent = '원본에서 고유한 프로젝트를 확인할 수 없습니다. 목록을 다시 열어 확인해 주세요.';
-                        return;
-                    }
-                    const amount = carryAmount(previewSelection.reduce((sum, row) => sum + row.po, 0), selected.size);
-                    error.textContent = state.year + '년 → ' + destination.value + '년 · ' + actions[action.value] +
-                        ' · ' + amount + (['transfer','move'].includes(action.value) ? ' · 대상 연도에 PO가 귀속됩니다. 정산월과 작업일은 그대로 유지됩니다.' :
-                            ' · 양쪽 연도의 합산 금액은 유지됩니다.');
-                    preview.textContent = '확인 후 적용';
+            const scroll = workspace.closest('.year-modal-scroll');
+            function showConfirmation(targets, opener) {
+                if (!destinationReady() || !targets.length || pendingConfirmation) return;
+                const originals = carryCanonicalProjectsById();
+                const selection = targets.map(row => ({...row, canonicalProject: originals.get(row.id)}));
+                if (selection.some(row => !row.canonicalProject)) {
+                    error.textContent = '원본에서 고유한 프로젝트를 확인할 수 없습니다. 목록을 다시 열어 확인해 주세요.';
                     return;
                 }
+                const operation = action.value, targetYear = Number(destination.value);
+                const amount = carryAmount(selection.reduce((sum, row) => sum + row.po, 0), selection.length);
+                pendingConfirmation = {selection, operation, targetYear, opener, scrollTop: scroll.scrollTop};
+                confirmationTitle.textContent = operation === 'transfer' ? '이월 확정 확인' : '프로젝트 변경 확인';
+                confirmationSummary.textContent = state.year + '년 → ' + targetYear + '년 · ' + actions[operation] + ' · ' + amount;
+                confirmationNote.textContent = ['transfer','move'].includes(operation)
+                    ? '적용하면 대상 연도로 PO가 이동합니다. 정산월과 작업일은 유지됩니다. GitHub 원본에 반영하려면 웹 저장을 실행하세요.'
+                    : '예약을 변경해도 현재 PO 귀속은 유지됩니다. GitHub 원본에 반영하려면 웹 저장을 실행하세요.';
+                confirmationRows.replaceChildren(...selection.map(row => {
+                    const item = carryText('li', '', (row.project.name || row.project.maintenanceName || row.id) + ' · ' + carryAmount(row.po, 1));
+                    item.dataset.carryProjectId = row.id;
+                    return item;
+                }));
+                confirmationError.textContent = '';
+                apply.textContent = operation === 'transfer' ? '이월 확정' : '변경 적용';
+                apply.disabled = false;
+                selectionPanel.hidden = true;
+                confirmation.hidden = false;
+                scroll.scrollTop = 0;
+                confirmationTitle.focus({preventScroll: true});
+            }
+            preview.onclick = () => showConfirmation([...selected], preview);
+            back.onclick = () => {
+                const previous = pendingConfirmation;
+                pendingConfirmation = null;
+                confirmation.hidden = true;
+                selectionPanel.hidden = false;
+                if (previous) {
+                    scroll.scrollTop = previous.scrollTop;
+                    previous.opener.focus({preventScroll: true});
+                }
+            };
+            apply.onclick = () => {
+                const change = pendingConfirmation;
+                if (!change || apply.disabled) return;
+                apply.disabled = true;
                 try {
-                    applyCarryProjects(previewSelection, action.value, state.year, Number(destination.value));
-                    openCarryReview(axis, {group: group.value, details: detailsOnly, query: search.value});
+                    applyCarryProjects(change.selection, change.operation, state.year, change.targetYear);
+                    if (confirmation.isConnected) openCarryReview(axis, workspace.__carryOptions);
                     window.showToast?.('이월 변경을 적용했습니다. 기존 저장 기능으로 보존해 주세요.', 'success');
                 } catch (failure) {
-                    error.textContent = failure.message;
-                    previewSelection = null;
-                    preview.textContent = '선택 내역 확인';
+                    confirmationError.textContent = failure.message;
                 }
             };
             action.disabled = !mayEdit;
@@ -64464,7 +64552,10 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
             footer.append(selectAll, clearSelection, close, preview);
             workspace.replaceChildren(heading);
             if (detailsOnly) workspace.append(filters, searchLabel, summary, list, error, close);
-            else workspace.append(instructions, filters, searchLabel, tally, error, footer, summary, list);
+            else {
+                selectionPanel.append(heading, instructions, filters, searchLabel, tally, error, footer, summary, list);
+                workspace.replaceChildren(selectionPanel, confirmation);
+            }
             window.YearBubbleUI.showView('review', detailsOnly ? '확정·이월 내역' : '프로젝트 이월');
             workspace.__carryAxis = axis; workspace.__carryYear = state.year; workspace.__carryGeneration = state.generation;
             workspace.__carryReadonly = state.readonly;
@@ -64480,6 +64571,7 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
             grip.type = 'button';
             grip.setAttribute('aria-label', '팝업 크기 조절 (방향키 또는 드래그)');
             heading.insertBefore(grip, heading.lastElementChild);
+            heading.insertBefore(panel.querySelector('#operation-year-apply'), grip);
             function adjust(rect, dx, dy, sizing) {
                 const margin = 6, maxW = innerWidth - 2 * margin, maxH = innerHeight - 2 * margin;
                 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -64490,7 +64582,7 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                     top:clamp(rect.top + (sizing ? 0 : dy), margin, innerHeight-height-margin)+'px'});
             }
             heading.onpointerdown = event => {
-                if (!event.isPrimary || event.button !== 0 || event.target.closest('#operation-year-close')) return;
+                if (!event.isPrimary || event.button !== 0 || event.target.closest('#operation-year-close,#operation-year-apply')) return;
                 const rect = panel.getBoundingClientRect(), x = event.clientX, y = event.clientY;
                 const sizing = grip.contains(event.target);
                 heading.setPointerCapture(event.pointerId);
@@ -67209,10 +67301,7 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
         if (!window.__scheduleAccordionAutoScrollInstalled) {
             window.__scheduleAccordionAutoScrollInstalled = true;
             const handleScheduleAutoScroll = () => {
-                if (!window.__scrollToTodayOnScheduleOpen) return;
-                if (tryScrollToTodayIfReady()) {
-                    window.__scrollToTodayOnScheduleOpen = false;
-                }
+                finishScheduleOpenAutoScroll();
             };
             document.addEventListener('gantt-rendered', handleScheduleAutoScroll, { passive: true });
             document.addEventListener('instant-response:gantt-rendered', handleScheduleAutoScroll, { passive: true });
@@ -70274,19 +70363,22 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                         const dataToRender = (typeof getFilteredAndSortedData === 'function') ? getFilteredAndSortedData() : (typeof window.projectData !== 'undefined' && Array.isArray(window.projectData) && window.projectData.length > 0) ?
                             window.projectData : (typeof projectData !== 'undefined' && Array.isArray(projectData) && projectData.length > 0) ? projectData : [];
 
-                        if (!dataToRender || dataToRender.length === 0) return;
+                        if (!Array.isArray(dataToRender) || !dataToRender.some(project =>
+                            Array.isArray(project?.dependsOn) && project.dependsOn.length > 0)) return;
 
                         // \uac01 title-item\uc758 \uc704\uce58 \uc218\uc9d1
                         const titlePositions = new Map();
                         const titleItems = titlesBody.querySelectorAll('.title-item');
+                        if (titleItems.length === 0) return;
+                        const parentRect = titlesBodyWrapper.getBoundingClientRect();
+                        const scrollTop = titlesBody.scrollTop;
 
                         titleItems.forEach(titleItem => {
                             const projectId = titleItem.dataset.projectId;
                             if (!projectId) return;
 
                             const rect = titleItem.getBoundingClientRect();
-                            const parentRect = titlesBodyWrapper.getBoundingClientRect();
-                            const top = rect.top - parentRect.top + titlesBody.scrollTop;
+                            const top = rect.top - parentRect.top + scrollTop;
                             const height = rect.height;
                             const centerY = top + height / 2;
                             const right = rect.right - parentRect.left;
@@ -74539,7 +74631,6 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                         // \ubc84\ud2bc \ud14d\uc2a4\ud2b8 \uc5c5\ub370\uc774\ud2b8
                         const selectViewToggleBtn = document.getElementById('select-view-toggle-btn');
                         if (selectViewToggleBtn) {
-                            selectViewToggleBtn.textContent = '\uc120\ud0dd \ubcf4\uae30';
                             selectViewToggleBtn.classList.remove('select-view-partial-active');
                             selectViewToggleBtn.classList.remove('partial-active');
                         }
@@ -74574,6 +74665,9 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                     if (taskTypeFilter) taskTypeFilter.value = 'all';
                     if (progressFilter) progressFilter.value = 'all';
                     if (sortBy) sortBy.value = 'default';
+                    sortState.mode = 'default';
+                    sortState.direction = SORT_DIRECTIONS.DESC;
+                    updateSortDirectionIndicators();
                     if (searchInput) searchInput.value = '';
 
                     // Reset the other data/range filters before the existing single render.
@@ -74615,7 +74709,7 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                     }
 
                     // 6. \ubaa8\ub4e0 SELECT \uc694\uc18c \ucd08\uae30\ud654 (\ud55c \ubc88\uc5d0 \ucc98\ub9ac)
-                    const allSelects = document.querySelectorAll('select[id$="-filter"], select[id$="-filter-shortcut"]');
+                    const allSelects = document.querySelectorAll('#customFilterContainer select, select[id$="-filter"], select[id$="-filter-shortcut"]');
                     allSelects.forEach(select => {
                         if (!select.id.includes('clear') && select.querySelector('option[value="all"]')) {
                             select.value = 'all';
@@ -74635,6 +74729,8 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                     const phase2Time = performance.now();
                     updateShowChangesButtonState();
                     updateZoomButtonState();
+                    syncShortcutsFromOriginal();
+                    updateShortcutActiveStates();
                     console.log('[clearAllFilters] Phase 2 \uc644\ub8cc (\ud544\ud130 UI \ucd08\uae30\ud654):', (phase2Time - clickStartTime).toFixed(2), 'ms');
 
                     // \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
@@ -94219,6 +94315,10 @@ function showPendingSettlementModal(periodType, projects) {
                 },
 
                 // Get active filter keys
+                hasExcludedDisplayOptions: function () {
+                    return Object.keys(DISPLAY_OPTION_LABELS).some(key => GanttDisplayOptions[key] === false);
+                },
+
                 getActiveFilters: function () {
                     return Object.keys(DISPLAY_OPTION_LABELS).filter(k => GanttDisplayOptions[k]);
                 },
@@ -94671,41 +94771,28 @@ function showPendingSettlementModal(periodType, projects) {
                     dropdown.style.width = '';
                     dropdown.style.maxWidth = '';
                     dropdown.style.maxHeight = '';
+                    dropdown.style.overflowX = '';
                     dropdown.style.overflowY = '';
-                } else if (!dropdown.classList.contains('hidden')) {
-                    // Already open: just re-position (do not close)
-                    if (toggleBtn) {
-                        const rect = toggleBtn.getBoundingClientRect();
-                        dropdown.style.position = 'fixed';
-                        dropdown.style.left = `${Math.max(0, rect.right - 180)}px`;
-                        dropdown.style.top = `${rect.bottom + 4}px`;
-                        dropdown.style.right = 'auto';
-                        dropdown.style.zIndex = '100001';
-                        dropdown.style.width = 'max-content';
-                        dropdown.style.maxWidth = '280px';
-                        dropdown.style.maxHeight = 'calc(100vh - 140px)';
-                        dropdown.style.overflowY = 'auto';
-                    }
                     return;
-                } else {
-                    // [FIX] Use fixed positioning to escape overflow:hidden clipping
-                    if (toggleBtn) {
-                        const rect = toggleBtn.getBoundingClientRect();
-                        dropdown.style.position = 'fixed';
-                        dropdown.style.left = `${Math.max(0, rect.right - 180)}px`; // Align right edge
-                        dropdown.style.top = `${rect.bottom + 4}px`; // Below button with 4px gap
-                        // IMPORTANT: remove Tailwind right-0 from fixed positioning to avoid full-width stretch
-                        dropdown.style.right = 'auto';
-                        dropdown.style.zIndex = '100001'; // Above modals
-                        // Fit to content; only scroll if it exceeds viewport
-                        dropdown.style.width = 'max-content';
-                        dropdown.style.maxWidth = '280px';
-                        dropdown.style.maxHeight = 'calc(100vh - 140px)';
-                        dropdown.style.overflowY = 'auto';
-                    }
-                    dropdown.classList.remove('hidden');
-                    syncSelectViewCheckboxes();
                 }
+                const wasHidden = dropdown.classList.contains('hidden');
+                dropdown.classList.remove('hidden');
+                if (wasHidden) syncSelectViewCheckboxes();
+                if (!toggleBtn) return;
+
+                const rect = toggleBtn.getBoundingClientRect();
+                const viewportWidth = document.documentElement.clientWidth;
+                dropdown.style.position = 'fixed';
+                dropdown.style.right = 'auto';
+                dropdown.style.zIndex = '100001';
+                dropdown.style.width = 'max-content';
+                dropdown.style.maxWidth = 'calc(100vw - 16px)';
+                dropdown.style.maxHeight = 'calc(100vh - 140px)';
+                dropdown.style.overflowX = 'auto';
+                dropdown.style.overflowY = 'auto';
+                const width = dropdown.offsetWidth;
+                dropdown.style.left = `${Math.max(8, Math.min(rect.right - width, viewportWidth - width - 8))}px`;
+                dropdown.style.top = `${Math.min(rect.bottom + 4, Math.max(8, window.innerHeight - dropdown.offsetHeight - 8))}px`;
             }
 
             function ensureSelectViewRuntimeStyle() {
@@ -94961,7 +95048,7 @@ function showPendingSettlementModal(periodType, projects) {
                             GanttDisplayOptions[intent.optionKey] = nowChecked;
                         } else {
                             // [SINGLE-SELECT] Regular click: Deselect all others, keep this one checked
-                            Object.keys(GanttDisplayOptions).forEach(key => {
+                            Object.keys(DISPLAY_OPTION_LABELS).forEach(key => {
                                 GanttDisplayOptions[key] = (key === intent.optionKey);
                             });
 
@@ -103968,10 +104055,17 @@ function showPendingSettlementModal(periodType, projects) {
         #operation-year-toolbar .carry-review-search input { width: 100%; }
         #operation-year-toolbar .carry-review-list { min-height: 44px; border-block: 1px solid #cbd5e1; }
         #operation-year-toolbar .carry-review-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 4px; min-height: 44px; border-bottom: 1px solid #e2e8f0; overflow-wrap: anywhere; }
+        #operation-year-toolbar .carry-review-choice { display: flex; align-items: center; flex: 1 1 240px; flex-wrap: wrap; gap: 6px 10px; }
         #operation-year-toolbar .carry-review-row input[type="checkbox"] { appearance: auto; accent-color: #0369a1; width: 22px; height: 22px; flex-shrink: 0; cursor: pointer; }
         #operation-year-toolbar .carry-review-summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 6px; margin-block: 8px; }
         #operation-year-toolbar .carry-review-summary p { margin: 0; padding: 6px; background: #f1f5f9; border-radius: 4px; overflow-wrap: anywhere; }
         #operation-year-toolbar .carry-review-tally, #operation-year-toolbar .carry-review-error { margin-block: 6px; }
+        #operation-year-toolbar .year-modal-heading #operation-year-apply { flex:none; min-width:44px; min-height:44px; touch-action:manipulation; }
+        #operation-year-toolbar .carry-confirmation { border:1px solid #cbd5e1; border-radius:12px; padding:12px; }
+        #operation-year-toolbar .carry-confirmation-summary { margin-block:8px; font-weight:700; }
+        #operation-year-toolbar .carry-confirmation-list { margin:8px 0; padding-inline-start:20px; }
+        #operation-year-toolbar .carry-confirmation-list li { padding-block:6px; }
+        #operation-year-toolbar button.carry-confirmation-apply { background:#0369a1; border-color:#0369a1; color:white; font-weight:700; }
         #operation-year-toolbar .carry-year-controls button:disabled { opacity: .55; }
     </style>
     <style id="smart-selection-guard-style">
@@ -107246,6 +107340,7 @@ function showPendingSettlementModal(periodType, projects) {
                 this.timer = null;
                 this.isWatching = false;
                 this.lastMarkerPosition = null;
+                this.renderedMarker = null;
                 this.isInitialized = false;
                 this.renderRaf = null;
                 this.renderEvents = ['gantt:dataChanged', 'gantt-rendered', 'gantt:rendered', 'render:complete', 'data:loaded', 'revision:applied'];
@@ -107343,17 +107438,27 @@ function showPendingSettlementModal(periodType, projects) {
 
             render() {
                 try {
-                    if (!this.canRender()) {
+                    const headerWrapper = document.querySelector(this.config.headerWrapperSelector);
+                    const ganttBody = document.querySelector(this.config.bodySelector);
+                    if (!this.canRender(headerWrapper, ganttBody)) {
+                        this.renderedMarker = null;
                         this.log('\ub80c\ub354\ub9c1 \ubd88\uac00: \ud544\uc218 \ub370\uc774\ud130 \ubd80\uc871');
                         return;
                     }
 
-                    this.clearExistingMarkers();
                     const position = this.calculateMarkerPosition();
+                    const rendered = this.renderedMarker;
+                    if (rendered && rendered.position === position && rendered.config === this.config &&
+                        rendered.marker.parentElement === headerWrapper && rendered.line.parentElement === ganttBody) {
+                        this.lastMarkerPosition = position;
+                        return;
+                    }
+                    this.clearExistingMarkers();
 
                     if (position !== null) {
-                        this.createHeaderMarker(position);
-                        this.createVerticalLine(position);
+                        const marker = this.createHeaderMarker(position, headerWrapper);
+                        const line = this.createVerticalLine(position, ganttBody);
+                        this.renderedMarker = { position, config: this.config, marker, line };
                         this.lastMarkerPosition = position;
                         this.log('\ub9c8\ucee4 \ub80c\ub354\ub9c1 \uc131\uacf5', `\uc704\uce58: ${Math.round(position)}px`);
                     } else {
@@ -107364,10 +107469,9 @@ function showPendingSettlementModal(periodType, projects) {
                 }
             }
 
-            canRender() {
+            canRender(headerWrapper = document.querySelector(this.config.headerWrapperSelector),
+                ganttBody = document.querySelector(this.config.bodySelector)) {
                 // 1. \ucee8\ud14c\uc774\ub108 \ud655\uc778
-                const headerWrapper = document.querySelector(this.config.headerWrapperSelector);
-                const ganttBody = document.querySelector(this.config.bodySelector);
                 if (!headerWrapper || !ganttBody) return false;
 
                 // 2. \uc804\uc5ed \ub0a0\uc9dc \uc788\uc73c\uba74 \uc0ac\uc6a9
@@ -107425,6 +107529,7 @@ function showPendingSettlementModal(periodType, projects) {
             }
 
             clearExistingMarkers() {
+                this.renderedMarker = null;
                 const selectors = ['.gantt-today-marker-final', '.gantt-today-line-final', '.gantt-today-marker-container'];
 
                 selectors.forEach(selector => {
@@ -107433,8 +107538,7 @@ function showPendingSettlementModal(periodType, projects) {
                 });
             }
 
-            createHeaderMarker(leftPosition) {
-                const headerWrapper = document.querySelector(this.config.headerWrapperSelector);
+            createHeaderMarker(leftPosition, headerWrapper = document.querySelector(this.config.headerWrapperSelector)) {
                 if (!headerWrapper) return;
 
                 // \uc704\uce58 \uae30\uc900\uc810 \uc124\uc815
@@ -107494,10 +107598,10 @@ function showPendingSettlementModal(periodType, projects) {
                         markerBox.style.transform = 'translate(-50%, -50%) scale(1)';
                     });
                 }
+                return markerBox;
             }
 
-            createVerticalLine(leftPosition) {
-                const ganttBody = document.querySelector(this.config.bodySelector);
+            createVerticalLine(leftPosition, ganttBody = document.querySelector(this.config.bodySelector)) {
                 if (!ganttBody) return;
 
                 // \uae30\uc874 \uc120 \uc0ad\uc81c
@@ -107520,6 +107624,7 @@ function showPendingSettlementModal(periodType, projects) {
                 `;
 
                 ganttBody.appendChild(line);
+                return line;
             }
 
             debounceRender() {
@@ -130232,7 +130337,10 @@ window.openAddNewProjectModal = function(editProject) {
             }
 
             function persistLocalBackup(reason) {
-                if (window.YearBootCoordinator && !window.YearBootCoordinator.getState().complete && window.YearBootCoordinator.getState().usingCache) return window.YearBootCoordinator.persistPending();
+                var yearBoot = window.YearBootCoordinator?.getState();
+                if (yearBoot?.usingCache && !yearBoot.complete && !(reason === 'year-boot-complete' && yearBoot.phase === 'backup-check')) {
+                    return window.YearBootCoordinator.persistPending();
+                }
                 // A delayed idle backup may finish after a remote save/conflict.
                 // Session persistence must not replace the authoritative remote outcome.
                 if (!state.dirty && !state.remoteDirty && state.status === 'remote-saved') {
@@ -130699,7 +130807,7 @@ window.openAddNewProjectModal = function(editProject) {
                         setCredentialPromptActive(false);
                         resolve(value || '');
                     }
-                    setTimeout(function () { try { input.focus(); input.select(); } catch (e) { } }, 0);
+                    setTimeout(function () { try { input.focus({preventScroll:true}); input.select(); } catch (e) { } }, 0);
                     panel.querySelector('#webSavePatCancel').addEventListener('click', function () { close(''); });
                     panel.querySelector('#webSavePatOk').addEventListener('click', async function () {
                         var value = String(input.value || '').trim();
@@ -130771,7 +130879,7 @@ window.openAddNewProjectModal = function(editProject) {
                         setCredentialPromptActive(false);
                         resolve(value || '');
                     }
-                    setTimeout(function () { try { input.focus(); input.select(); } catch (e) { } }, 0);
+                    setTimeout(function () { try { input.focus({preventScroll:true}); input.select(); } catch (e) { } }, 0);
                     var reset = panel.querySelector('#webSavePatReset');
                     if (reset) reset.addEventListener('click', function () {
                         try { localStorage.removeItem(CONFIG.patVaultKey); } catch (e) { }
@@ -131813,13 +131921,65 @@ window.openAddNewProjectModal = function(editProject) {
                 return '저장 준비';
             }
 
+            function describePendingWebSave(reasons) {
+                var changes = new Set();
+                function describe(key) {
+                    if (/year.*carry|carryover/i.test(key)) changes.add('프로젝트 이월·귀속 연도');
+                    else if (/workdate.*period|^startDate$|^endDate$/i.test(key)) changes.add('일정 시작일·종료일');
+                    else if (/workdate|workdetail/i.test(key)) changes.add('작업일·작업 내용');
+                    else if (/depend/i.test(key)) changes.add('작업 간 연결');
+                    else if (/link|doc.?url/i.test(key)) changes.add('웹 링크·문서 주소');
+                    else if (/settlement/i.test(key)) changes.add('정산 정보');
+                    else if (/milestone/i.test(key)) changes.add('마일스톤');
+                    else if (/progress/i.test(key)) changes.add('진척률');
+                    else if (/project.*creat/i.test(key)) changes.add('프로젝트 추가');
+                    else if (/project.*delet/i.test(key)) changes.add('프로젝트 삭제');
+                    else if (/^year-pending-recovered$/i.test(key)) changes.add('복구한 편집 내용');
+                }
+                reasons.forEach(describe);
+                window.modifiedRecords?.forEach(function (record) {
+                    if (record.type !== 'project') return;
+                    if (record.meta?.created) changes.add('프로젝트 추가');
+                    if (record.deleted) changes.add('프로젝트 삭제');
+                    var fields = record.meta?.changedFields || [];
+                    fields.forEach(function (field) {
+                        if (/^name$|maintenancename|projectname|유지관리명/i.test(field)) changes.add('프로젝트 명칭');
+                        else if (/^(poAmount|customer|contractor|costAccount|taskType|remarks)$/i.test(field)) changes.add('프로젝트 기본 정보');
+                        else describe(field);
+                    });
+                });
+                return '웹 저장 필요 — ' + (Array.from(changes).join(', ') || '편집한 데이터') + '에 변경 사항이 있습니다. 웹 저장을 눌러 원격 XLSB에 반영하세요.';
+            }
+
+            var webSaveButtonPresentation = new WeakMap();
+
             function updateButton() {
-                var btn = document.getElementById('webSaveServerExcelBtn');
-                if (!btn) return;
-                btn.disabled = !!state.busy;
+                var legendButton = document.getElementById('webSaveServerExcelBtn');
+                var headerButton = document.getElementById('scheduleHeaderWebSaveBtn');
+                if (!legendButton && !headerButton) return;
                 var label = statusLabel();
                 var progress = Math.max(0, Math.min(100, Number(state.progressPercent) || 0));
                 var progressActive = state.busy || progress > 0;
+                var progressText = (state.progressLabel || label) + ' ' + progress + '%';
+                var dirtyReasonKeys = Object.keys(state.dirtyReasons || {}).filter(function(reason) {
+                    return !/^(auth-retry|data-loaded|bootstrap|render|mapping|import-excel-done|excel-data-mapped)$/i.test(String(reason || ''));
+                });
+                var hasUserPendingChange = !state.busy && !!state.remoteDirty && dirtyReasonKeys.length > 0;
+                var title = hasUserPendingChange
+                    ? describePendingWebSave(dirtyReasonKeys)
+                    : ('웹 저장 - ' + (progressActive ? progressText : label) + (state.lastError ? ' / ' + state.lastError : ''));
+                var presentation = JSON.stringify([state.status, state.busy, label, progress, progressText, hasUserPendingChange, title]);
+                [legendButton, headerButton].forEach(function (btn) {
+                    if (!btn || (btn.disabled === !!state.busy && webSaveButtonPresentation.get(btn) === presentation)) return;
+                    updateButtonPresentation(btn, label, progress, progressActive, progressText, hasUserPendingChange, title);
+                    webSaveButtonPresentation.set(btn, presentation);
+                });
+                var uploadBtn = document.getElementById('webXlsbUploadBtn');
+                if (uploadBtn) uploadBtn.classList.toggle('has-pending-web-upload', hasUserPendingChange);
+            }
+
+            function updateButtonPresentation(btn, label, progress, progressActive, progressText, hasUserPendingChange, title) {
+                btn.disabled = !!state.busy;
                 btn.setAttribute('data-websave-state', state.status || 'idle');
                 btn.setAttribute('data-websave-progress-active', progressActive ? '1' : '0');
                 btn.style.setProperty('--websave-progress', progress + '%');
@@ -131837,56 +131997,60 @@ window.openAddNewProjectModal = function(editProject) {
                     btn.setAttribute('aria-valuemin', '0');
                     btn.setAttribute('aria-valuemax', '100');
                     btn.setAttribute('aria-valuenow', String(progress));
+                    btn.setAttribute('aria-valuetext', progressText);
                 } else {
                     btn.removeAttribute('role');
                     btn.removeAttribute('aria-valuemin');
                     btn.removeAttribute('aria-valuemax');
                     btn.removeAttribute('aria-valuenow');
+                    btn.removeAttribute('aria-valuetext');
                 }
-                var dirtyReasonKeys = Object.keys(state.dirtyReasons || {}).filter(function(reason) {
-                    return !/^(auth-retry|data-loaded|bootstrap|render|mapping|import-excel-done|excel-data-mapped)$/i.test(String(reason || ''));
-                });
-                var hasUserPendingChange = !state.busy && !!state.remoteDirty && dirtyReasonKeys.length > 0;
                 btn.classList.toggle('has-pending-web-save', hasUserPendingChange);
-                var uploadBtn = document.getElementById('webXlsbUploadBtn');
-                if (uploadBtn) uploadBtn.classList.toggle('has-pending-web-upload', hasUserPendingChange);
-                btn.title = hasUserPendingChange
-                    ? '웹 저장 필요 - ' + dirtyReasonKeys.join(', ')
-                    : ('웹 저장 - ' + label + (state.lastError ? ' / ' + state.lastError : ''));
-                btn.setAttribute('aria-label', hasUserPendingChange ? '웹 저장 필요: 변경 사항을 GitHub XLSB에 저장' : '웹 저장');
+                btn.title = title;
+                btn.setAttribute('aria-label', hasUserPendingChange ? title : '웹 저장');
                 var stateEl = btn.querySelector('.codex-websave-state');
-                if (stateEl) stateEl.textContent = progressActive ? ((state.progressLabel || label) + ' ' + progress + '%') : label;
+                if (stateEl && stateEl.textContent !== (progressActive ? progressText : label)) stateEl.textContent = progressActive ? progressText : label;
             }
 
-            function ensureButton() {
-                var group = document.querySelector('.legend-button-group') || document.querySelector('#legendControls') || document.querySelector('.legend-controls');
-                if (!group) return;
-                var existing = document.getElementById('webSaveServerExcelBtn');
-                if (existing) {
-                    buttonInstalled = true;
-                    updateButton();
-                    return;
-                }
+            function onWebSaveClick(event) {
+                event.preventDefault();
+                event.stopPropagation();
+                executeRemoteSync({ forceSave: true, userInitiated: true }).catch(function (error) {
+                    notify('웹 저장 실패: ' + formatWebSaveFailureMessage(error), 'error', 4500);
+                });
+            }
+
+            function createWebSaveButton(id) {
                 var btn = document.createElement('button');
-                btn.id = 'webSaveServerExcelBtn';
+                btn.id = id;
                 btn.type = 'button';
                 btn.className = 'px-3 py-1 text-sm rounded flex-shrink-0 codex-websave-btn';
                 btn.innerHTML = '<span class="codex-websave-progress-fill" aria-hidden="true"></span><span class="codex-websave-icon" aria-hidden="true">☁</span><span class="codex-websave-label">웹 저장</span><span class="codex-websave-state"></span>';
                 btn.setAttribute('aria-label', '웹 저장');
-                btn.addEventListener('click', function (event) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    executeRemoteSync({ forceSave: true, userInitiated: true });
-                });
-                var anchor = document.getElementById('codexGanttReportExcelBtn') || document.getElementById('legendDateSettingsBtn') || null;
-                if (anchor && anchor.parentElement === group) group.insertBefore(btn, anchor);
-                else group.appendChild(btn);
-                buttonInstalled = true;
+                btn.addEventListener('click', onWebSaveClick);
+                return btn;
+            }
+
+            function ensureButton() {
+                var reset = document.getElementById('clear-all-filters-btn');
+                if (reset && !document.getElementById('scheduleHeaderWebSaveBtn')) {
+                    reset.after(createWebSaveButton('scheduleHeaderWebSaveBtn'));
+                }
+                var legendButton = document.getElementById('webSaveServerExcelBtn');
+                if (!legendButton) {
+                    var group = document.querySelector('.legend-button-group') || document.querySelector('#legendControls') || document.querySelector('.legend-controls');
+                    if (group) {
+                        legendButton = createWebSaveButton('webSaveServerExcelBtn');
+                        var anchor = document.getElementById('codexGanttReportExcelBtn') || document.getElementById('legendDateSettingsBtn') || null;
+                        group.insertBefore(legendButton, anchor?.parentElement === group ? anchor : null);
+                    }
+                }
+                buttonInstalled = !!legendButton;
                 updateButton();
             }
 
             function scheduleEnsureButton() {
-                if (buttonInstalled && document.getElementById('webSaveServerExcelBtn')) {
+                if (buttonInstalled && document.getElementById('webSaveServerExcelBtn') && document.getElementById('scheduleHeaderWebSaveBtn')) {
                     updateButton();
                     return;
                 }
@@ -131898,6 +132062,8 @@ window.openAddNewProjectModal = function(editProject) {
                 var style = document.createElement('style');
                 style.id = 'websave-plugin-style-20260529';
                 style.textContent = [
+                    '.schedule-header-save-actions{display:inline-flex;align-items:center;gap:inherit;flex:none;} #scheduleHeaderWebSaveBtn{white-space:nowrap;}',
+                    '@media(max-width:767px) and (orientation:portrait){#projectView .accordion-header div.schedule-header-filter-row.flex.gap-2.ml-4{flex-wrap:wrap!important;}}',
                     '.codex-websave-btn{--websave-progress:0%;position:relative!important;overflow:hidden!important;display:inline-flex!important;align-items:center!important;gap:5px!important;background:#eefdf8;border:1px solid #14b8a6!important;color:#0f766e!important;font-weight:800!important;box-shadow:0 1px 2px rgba(15,118,110,.12);}',
                     '.codex-websave-btn:hover{background:#14b8a6!important;color:#fff!important;}',
                     '.codex-websave-btn:disabled{opacity:.64!important;cursor:wait!important;}',
@@ -131905,7 +132071,8 @@ window.openAddNewProjectModal = function(editProject) {
                     '.codex-websave-icon,.codex-websave-label,.codex-websave-state{position:relative!important;z-index:1!important;}',
                     '.codex-websave-icon{font-size:14px;line-height:1;}',
                     '.codex-websave-state{display:none!important;font-size:11px!important;font-weight:900!important;border-left:1px solid rgba(15,118,110,.25)!important;padding-left:6px!important;white-space:nowrap!important;}',
-                    '.codex-websave-btn[data-websave-progress-active="1"] .codex-websave-state{display:inline!important;}',
+                    '.codex-websave-btn[data-websave-progress-active="1"] :is(.codex-websave-icon,.codex-websave-label){visibility:hidden;}',
+                    '.codex-websave-btn[data-websave-progress-active="1"] .codex-websave-state{display:block!important;position:absolute!important;inset-inline:3px;top:50%;transform:translateY(-50%);overflow:hidden;text-overflow:ellipsis;text-align:center;border:0!important;padding:0!important;pointer-events:none;}',
                     '.codex-websave-btn:hover .codex-websave-state{border-left-color:rgba(255,255,255,.36)!important;}',
                     '@keyframes codexProjApplyPendingPulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.12);background:#0891b2}50%{box-shadow:0 0 0 6px rgba(239,68,68,.24);background:#dc2626}}',
                     '@keyframes codexPendingReducedColorPulse{0%,100%{background:#0891b2}50%{background:#dc2626}}',
@@ -137339,10 +137506,11 @@ window.openAddNewProjectModal = function(editProject) {
                 var itemOpen = projectView.classList.contains('open') &&
                     !projectView.classList.contains('schedule-header-collapsed');
                 var titleOpen = title.getAttribute('aria-expanded') === 'true';
+                if (!itemOpen || !titleOpen) return false;
                 var panelDisplay = '';
                 try { panelDisplay = window.getComputedStyle(panel).display; } catch (e) { panelDisplay = panel.style.display || ''; }
 
-                return itemOpen && titleOpen && panelDisplay !== 'none';
+                return panelDisplay !== 'none';
             }
 
             function syncSchedulePanelHeight(legendNeeded) {
