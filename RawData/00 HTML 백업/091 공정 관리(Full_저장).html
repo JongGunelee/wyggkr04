@@ -1101,11 +1101,15 @@
         }, { once: true, passive: true });
     })();
     (function prefetchDefaultWorkbookDuringHtmlParse() {
-        if (window.YearBootCoordinator) window.YearBootCoordinator.prefetchDecision().then(function(defer) { if (!defer) startOriginalWorkbookPrefetch20261009(); });
+        var isStandaloneDoc = function() {
+            return !!(window.isStandalone || (document.documentElement && document.documentElement.getAttribute('data-codex-standalone') === 'true'));
+        };
+        if (isStandaloneDoc()) return;
+        if (window.YearBootCoordinator) window.YearBootCoordinator.prefetchDecision().then(function(defer) { if (!defer && !isStandaloneDoc()) startOriginalWorkbookPrefetch20261009(); });
         else startOriginalWorkbookPrefetch20261009();
         function startOriginalWorkbookPrefetch20261009() {
         try {
-            if (window.__codexEarlyWorkbookFetch || typeof fetch !== 'function') return;
+            if (isStandaloneDoc() || window.__codexEarlyWorkbookFetch || typeof fetch !== 'function') return;
             var url = 'https://jonggunelee.github.io/wyggkr04/RawData/%EA%B3%B5%EC%A0%95%EA%B4%80%EB%A6%AC/26%EB%85%84%20%EC%9E%94%EC%97%AC%20%EA%B3%B5%EC%82%AC%20%EA%B3%B5%EC%A0%95%EA%B4%80%EB%A6%AC_(%EC%9E%85%EB%A0%A5).xlsb';
             var startedAt = (window.performance && performance.now) ? performance.now() : Date.now();
             window.__codexEarlyWorkbookFetch = {
@@ -9307,13 +9311,18 @@
                         const el = document.getElementById(MODAL_IDS[i]);
                         if (isVisible(el)) return true;
                     }
-                    // Also consider dynamically created overlays
+                    // Also consider dynamically created overlays (all mounted directly under document.body)
                     try {
-                        const dynEls = document.querySelectorAll(
-                            '.modal-overlay, .fullscreen-modal-overlay, .settlement-modal-overlay, .pending-settlement-modal-overlay'
-                        );
-                        for (let i = 0; i < dynEls.length; i++) {
-                            if (isVisible(dynEls[i])) return true;
+                        const bodyChildren = document.body ? document.body.children : null;
+                        if (bodyChildren) {
+                            for (let i = 0; i < bodyChildren.length; i++) {
+                                const el = bodyChildren[i];
+                                const cl = el && el.classList;
+                                if (!cl) continue;
+                                if (cl.contains('modal-overlay') || cl.contains('fullscreen-modal-overlay') || cl.contains('settlement-modal-overlay') || cl.contains('pending-settlement-modal-overlay')) {
+                                    if (isVisible(el)) return true;
+                                }
+                            }
                         }
                     } catch (e) { /* ignore */ }
                     return false;
@@ -29856,6 +29865,7 @@
     <!-- EMBEDDED_DATA_PLACEHOLDER -->
     <!-- EMBEDDED_MILESTONES_PLACEHOLDER -->
     <!-- EMBEDDED_SETTINGS_PLACEHOLDER -->
+    <!-- EMBEDDED_LOCALSTORAGE_PLACEHOLDER -->
 
     <script>
         (function CodexDataPanelViewportGuard20260509() {
@@ -61251,6 +61261,13 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                     window.__lastAutoUploadSourceWorkbook = null;
                     await autoMapAndImport(rows);
                     projectData = model.projects;
+                    for (const p of projectData) {
+                        for (const k of ['startDate', 'endDate']) {
+                            const s = p && p[k + 'Str'];
+                            const d = parseLocalDateString((typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)) ? s : p?.[k]);
+                            if (d && !isNaN(d.getTime())) { p[k] = d; p[k + 'Str'] = formatDateYMD(d); }
+                        }
+                    }
                     milestones = model.milestones.slice();
                     sync(); applyWork(model, projectData); applyLinks(model, projectData);
                     // Establish the upload baseline after the authoritative Work store
@@ -61275,6 +61292,11 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                     // Extend source baselines without resetting revisions made after current-ready.
                     if (newProjects.length) {
                         for (const p of newProjects) {
+                            for (const k of ['startDate', 'endDate']) {
+                                const s = p && p[k + 'Str'];
+                                const d = parseLocalDateString((typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)) ? s : p?.[k]);
+                                if (d && !isNaN(d.getTime())) { p[k] = d; p[k + 'Str'] = formatDateYMD(d); }
+                            }
                             historyProjectIds.add(String(p.id));
                             projectData.push(p);
                         }
@@ -68391,7 +68413,8 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                 : 0;
             const measureMobileNameAutoWidth = () => {
                 try {
-                    const canvas = measureMobileNameAutoWidth._canvas || (measureMobileNameAutoWidth._canvas = document.createElement('canvas'));
+                    const cache = syncMobilePortraitGanttViewport._nameWidthCache || (syncMobilePortraitGanttViewport._nameWidthCache = { canvas: null, key: '', value: 0 });
+                    const canvas = cache.canvas || (cache.canvas = document.createElement('canvas'));
                     const ctx = canvas.getContext('2d');
                     if (!ctx) return 320;
                     const sample = titlesPane.querySelector('.title-item .project-name') || titlesPane;
@@ -68410,8 +68433,8 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                         firstDomName ? String(firstDomName.textContent || '').trim().slice(0, 80) : '',
                         ctx.font
                     ].join('::');
-                    if (measureMobileNameAutoWidth._key === cacheKey && measureMobileNameAutoWidth._value) {
-                        return measureMobileNameAutoWidth._value;
+                    if (cache.key === cacheKey && cache.value) {
+                        return cache.value;
                     }
                     let maxWidth = 0;
                     const measure = (value) => {
@@ -68430,8 +68453,8 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                         measure(clone.textContent);
                     });
                     const measured = Math.ceil(maxWidth + 108);
-                    measureMobileNameAutoWidth._key = cacheKey;
-                    measureMobileNameAutoWidth._value = measured;
+                    cache.key = cacheKey;
+                    cache.value = measured;
                     return measured;
                 } catch (_) {
                     return 320;
@@ -70338,9 +70361,6 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
             ganttEl.appendChild(timelineWrapper);
 
             currentGanttContainer.appendChild(ganttEl);
-            requestAnimationFrame(() => {
-                syncMobilePortraitGanttViewport(currentGanttContainer);
-            });
 
             setTimeout(() => {
                 syncMobilePortraitGanttViewport(currentGanttContainer);
@@ -73555,12 +73575,18 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
             const toYMD = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
             const dataToEmbed = projectDataSource.map(p => {
                 // [FIX] \ub0a0\uc9dc\uac00 \uc720\ud6a8\ud55c\uc9c0 \ud655\uc778 \ud6c4 \ubcc0\ud658\ud569\ub2c8\ub2e4. \ubc18\ub4dc\uc2dc \ub85c\uceec \uae30\uc900 YYYY-MM-DD \ud615\uc2dd\uc73c\ub85c \uc800\uc7a5\ud569\ub2c8\ub2e4.
-                const startDateStr = (p.startDate instanceof Date && !isNaN(p.startDate)) ? toYMD(p.startDate) : (p.startDateStr || '');
-                const endDateStr = (p.endDate instanceof Date && !isNaN(p.endDate)) ? toYMD(p.endDate) : (p.endDateStr || '');
+                const startDateStr = (p.startDate instanceof Date && !isNaN(p.startDate))
+                    ? toYMD(p.startDate)
+                    : ((typeof p.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.startDate.trim())) ? p.startDate.trim() : (p.startDateStr || ''));
+                const endDateStr = (p.endDate instanceof Date && !isNaN(p.endDate))
+                    ? toYMD(p.endDate)
+                    : ((typeof p.endDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.endDate.trim())) ? p.endDate.trim() : (p.endDateStr || ''));
                 return {
                     ...p,
                     startDate: startDateStr,
                     endDate: endDateStr,
+                    startDateStr,
+                    endDateStr,
                 };
             });
 
@@ -73794,6 +73820,7 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
          */
         function generateStandaloneHTML(data, milestonesToEmbed, settings) {
             const exportRoot = document.documentElement.cloneNode(true);
+            exportRoot.setAttribute('data-codex-standalone', 'true');
             window.YearBubbleUI?.normalizeSnapshot(exportRoot);
             let html = exportRoot.outerHTML;
 
@@ -73811,7 +73838,7 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
 
             // JSON \ub370\uc774\ud130\ub97c \uc548\uc804\ud558\uac8c \uc2a4\ud06c\ub9bd\ud2b8\uc5d0 \uc8fc\uc785\ud558\uae30 \uc704\ud55c \ud5ec\ud37c
             // script \ud0dc\uadf8\uac00 \ubb38\uc790\uc5f4 \ub0b4\uc5d0 \ud3ec\ud568\ub420 \uacbd\uc6b0\ub97c \ub300\ube44\ud574 \uc774\uc2a4\ucf00\uc774\ud504 \ucc98\ub9ac (HTML \ud30c\uc11c \ud63c\ub3d9 \ubc29\uc9c0)
-            const safeJson = (obj) => JSON.stringify(obj, null, 2).replace(/<\x2Fscript>/g, '<\\/script>');
+            const safeJson = (obj) => JSON.stringify(obj, null, 2).replace(/<\x2Fscript/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 
             // [NEW] Collect localStorage snapshot for workdate and revision history persistence
             const localStorageSnapshot = {};
@@ -73847,19 +73874,32 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                     localStorageSnapshot['revisionHistoryCurrentIndex'] = currentRevisionIndexStr;
                 }
 
-                // 4. [\uc2e0\uaddc] Include project links if they exist
+                // 4. Include project links from authoritative projectLinkStore (never mixing DOC_URL)
                 const PROJECT_LINK_STORAGE_KEY = '__gantt_project_links';
-                const projectLinksStr = localStorage.getItem(PROJECT_LINK_STORAGE_KEY);
-                if (projectLinksStr) {
-                    try {
-                        localStorageSnapshot[PROJECT_LINK_STORAGE_KEY] = JSON.parse(projectLinksStr);
-                    } catch (e) {
-                        console.warn('Failed to parse project links from localStorage:', e);
+                const cleanProjectLinks = {};
+                try {
+                    let rawLinks = null;
+                    if (window.projectLinkStore && typeof window.projectLinkStore.loadProjectLinkMap === 'function') {
+                        rawLinks = window.projectLinkStore.loadProjectLinkMap();
+                    } else {
+                        const projectLinksStr = localStorage.getItem(PROJECT_LINK_STORAGE_KEY);
+                        if (projectLinksStr) rawLinks = JSON.parse(projectLinksStr);
                     }
+                    const entries = rawLinks instanceof Map ? Array.from(rawLinks.entries())
+                        : (rawLinks && typeof rawLinks === 'object' ? Object.entries(rawLinks) : []);
+                    for (const [k, v] of entries) {
+                        const key = String(k || '').trim();
+                        const url = typeof v === 'string' ? v.trim() : '';
+                        if (key && url) cleanProjectLinks[key] = url;
+                    }
+                } catch (e) {
+                    console.warn('Failed to collect project links for standalone snapshot:', e);
                 }
+                localStorageSnapshot[PROJECT_LINK_STORAGE_KEY] = cleanProjectLinks;
 
                 console.log('[standalone-save] localStorage snapshot collected:', {
                     workdateKeys: Object.keys(localStorageSnapshot).filter(k => k.startsWith('workdate_')).length,
+                    projectLinks: Object.keys(cleanProjectLinks).length,
                     hasRevisionHistory: !!localStorageSnapshot['revisionHistory'],
                     snapshotSize: JSON.stringify(localStorageSnapshot).length
                 });
@@ -73867,61 +73907,58 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                 console.error('[standalone-save] Failed to collect localStorage snapshot:', e);
             }
 
-            // \ud5ec\ud37c \ud568\uc218: \uc2a4\ud06c\ub9bd\ud2b8\uc640 \ud50c\ub808\uc774\uc2a4\ud640\ub354\ub97c \uc2a4\ub9c8\ud2b8\ud558\uac8c \uad50\uccb4
+            // Idempotent N-generation standalone data injector (prevents extraScript duplication & $ replacement bugs)
             const replaceOrInsert = (htmlStr, varName, placeholder, dataObj, extraScript = '') => {
-                // HTML \ud30c\uc11c\uac00 \uc885\ub8cc \ud0dc\uadf8\ub85c \uc624\uc778\ud558\uc9c0 \uc54a\ub3c4\ub85d \x3C(<) \uc0ac\uc6a9
                 const scriptContent = `\x3Cscript>window.${varName} = ${safeJson(dataObj)};\x3C/script>`;
-                const fullContent = `${scriptContent}\n    ${extraScript}${extraScript ? '\n    ' : ''}<!-- ${placeholder} -->`;
+                const fullContent = `<!-- ${placeholder}:START -->\n    ${scriptContent}${extraScript ? `\n    ${extraScript}` : ''}\n    <!-- ${placeholder} -->`;
 
-                // Case 1: [\uae30\uc874 \uc2a4\ud06c\ub9bd\ud2b8 + \ud50c\ub808\uc774\uc2a4\ud640\ub354]\uac00 \ubaa8\ub450 \uc788\ub294 \uacbd\uc6b0 (\uc774\uc0c1\uc801\uc778 \uc0c1\ud0dc)
-                // HTML \ud30c\uc11c \ud68c\ud53c\ub97c \uc704\ud574 \uc815\uaddc\uc2dd \uc0dd\uc131 \uc2dc\uc5d0\ub3c4 \ud0dc\uadf8 \ubd84\ub9ac
-                const placeholderRegex = new RegExp(`(\x3Cscript>window\\.${varName}[\\s\\S]*?\\x3C/script>\\s*)?<!-- ${placeholder} -->`, 'i');
+                // Case 0: Replace prior START..END delimited block cleanly on N1->N2->N3...
+                const blockRegex = new RegExp(`<!-- ${placeholder}:START -->[\\s\\S]*?<!-- ${placeholder} -->`, 'i');
+                if (blockRegex.test(htmlStr)) {
+                    return htmlStr.replace(blockRegex, () => fullContent);
+                }
+
+                // Case 1: Initial placeholder (or legacy script + placeholder)
+                const placeholderRegex = new RegExp(`(?:\x3Cscript>window\\.${varName}[\\s\\S]*?\\x3C/script>\\s*(?:\x3Cscript>[\\s\\S]*?\\x3C/script>\\s*)?)?<!-- ${placeholder} -->`, 'i');
 
                 if (placeholderRegex.test(htmlStr)) {
-                    return htmlStr.replace(placeholderRegex, fullContent);
+                    return htmlStr.replace(placeholderRegex, () => fullContent);
                 }
 
-                // Case 2: \ud50c\ub808\uc774\uc2a4\ud640\ub354\ub294 \uc5c6\uace0 [\uae30\uc874 \uc2a4\ud06c\ub9bd\ud2b8]\ub9cc \uc788\ub294 \uacbd\uc6b0 (\uc774\uc804 \uc800\uc7a5\uc5d0\uc11c \ud50c\ub808\uc774\uc2a4\ud640\ub354 \uc720\uc2e4\ub428)
+                // Case 2: Legacy script only (placeholder missing)
                 const scriptRegex = new RegExp(`\x3Cscript>window\\.${varName}[\\s\\S]*?\\x3C/script>`, 'i');
                 if (scriptRegex.test(htmlStr)) {
-                    return htmlStr.replace(scriptRegex, fullContent);
+                    return htmlStr.replace(scriptRegex, () => fullContent);
                 }
 
-                // Case 3: \ub458 \ub2e4 \uc5c6\ub294 \uacbd\uc6b0
+                // Case 3: Neither found
                 console.warn(`Injection point for ${varName} not found.`);
                 return htmlStr;
             };
 
-            // 1. \ub370\uc774\ud130 \uc8fc\uc785
+            // 1. Embedded project data
             html = replaceOrInsert(html, 'embeddedData', 'EMBEDDED_DATA_PLACEHOLDER', data);
 
-            // 2. \ub9c8\uc77c\uc2a4\ud1a4 \uc8fc\uc785
+            // 2. Embedded milestones
             html = replaceOrInsert(html, 'embeddedMilestones', 'EMBEDDED_MILESTONES_PLACEHOLDER', milestonesToEmbed);
 
-            // 3. \uc124\uc815 \uc8fc\uc785 (isStandalone \ub9c8\ucee4 \ud3ec\ud568)
+            // 3. Embedded settings + isStandalone marker
             html = replaceOrInsert(html, 'embeddedSettings', 'EMBEDDED_SETTINGS_PLACEHOLDER', settings, '\x3Cscript>window.isStandalone = true;\x3C/script>');
 
-            // 4. [NEW] localStorage \uc2a4\ub0c5\uc0f7 \uc8fc\uc785 (workdate + revision history persistence)
+            // 4. Embedded localStorage snapshot (workdate + revisionHistory + authoritative project links)
             html = replaceOrInsert(html, 'embeddedLocalStorage', 'EMBEDDED_LOCALSTORAGE_PLACEHOLDER', localStorageSnapshot,
-                '\x3Cscript>if(window.embeddedLocalStorage) { for(const [k,v] of Object.entries(window.embeddedLocalStorage)) { try { localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } catch(e) { console.warn("Failed to restore localStorage key " + k); } } }\x3C/script>');
+                '\x3Cscript>if(window.embeddedLocalStorage) { for(const [k,v] of Object.entries(window.embeddedLocalStorage)) { if (k === "__gantt_project_links" && v && typeof v === "object") { window.__projectLinkCache = Object.assign({}, v); } try { localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v)); } catch(e) { console.warn("Failed to restore localStorage key " + k); } } }\x3C/script>');
 
             // [CRITICAL FIX] "Clean Data Injection" for Infinite Save Loop
-            // Instead of fragile variable replacement, inject a clean script tag with ID
-            // This allows us to reliably find and replace data in N-th generation files
             const initialDataScript = `\x3Cscript id="INITIAL_PROJECT_DATA" type="application/json">\n${safeJson(data)}\n\x3C/script>`;
 
             // Remove ANY existing INITIAL_PROJECT_DATA script to prevent duplicates
-            html = html.replace(/\x3Cscript id="INITIAL_PROJECT_DATA"[\s\S]*?\x3C\/script>/gi, '');
+            html = html.replace(/\x3Cscript id="INITIAL_PROJECT_DATA"[\s\S]*?\x3C\/script>\s*/gi, '');
 
-            // Inject new data script before the end of body (or specific placeholder if desired)
-            // Ideally replace valid placeholder or append to body
             if (html.includes('<!-- EMBEDDED_DATA_PLACEHOLDER -->')) {
-                html = html.replace('<!-- EMBEDDED_DATA_PLACEHOLDER -->', initialDataScript + '\n<!-- EMBEDDED_DATA_PLACEHOLDER -->');
+                html = html.replace('<!-- EMBEDDED_DATA_PLACEHOLDER -->', () => initialDataScript + '\n    <!-- EMBEDDED_DATA_PLACEHOLDER -->');
             } else {
-                // Fallback: Insert before 
-    
-
-                html = html.replace('\x3C/body>', initialDataScript + '\n\x3C/body\x3E');
+                html = html.replace('\x3C/body>', () => initialDataScript + '\n\x3C/body\x3E');
             }
 
             // 5. Doctype \ud655\uc778
@@ -74902,7 +74939,10 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
 
                     // [UNIFIED] CRITICAL: Sync with DataManager as the single source of truth
                     if (window.DataManager && typeof window.DataManager.set === 'function') {
-                        window.DataManager.set(projectData, { source: 'INITIAL_PROJECT_DATA', silent: true });
+                        projectData = window.DataManager.set(projectData, { source: 'INITIAL_PROJECT_DATA', silent: true });
+                        window.projectData = projectData;
+                        if (window.AppStore) window.AppStore.projectData = projectData;
+                        if (window.AppState) window.AppState.allData = projectData;
                         console.log('[INIT] DataManager initialized from INITIAL_PROJECT_DATA:', projectData.length, 'projects');
                     }
 
@@ -74914,7 +74954,7 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                     // \uba3c\uc800 \ub808\uc9c0\uc2a4\ud2b8\ub9ac\ub97c \uc644\uc804\ud788 \ucd08\uae30\ud654
                     originalDateRegistry.clear();
                     // \uadf8 \ub2e4\uc74c \ubaa8\ub4e0 \ud504\ub85c\uc81d\ud2b8\uc758 \uc6d0\ubcf8 \ub0a0\uc9dc\ub97c \ud604\uc7ac \ub0a0\uc9dc\ub85c \uc124\uc815
-                    rebaselineOriginalDates(true, false);
+                    resetOriginalDatesForProjects(projectData);
 
                     // [\uac1c\uc120 \uc0ac\ud56d 2] \ub370\uc774\ud130 \ub85c\ub4dc \uacb0\uacfc \ubcf4\uace0
                     const invalidCount = parsedData.length - projectData.length;
@@ -75004,9 +75044,8 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
             // 페이지 초기 로드 시 자동 업로드 시도 (온라인이면)
             setTimeout(() => {
                 try {
-                    // [FIX] 독립 실행형 파일이 아닐 때만 자동 업로드를 시도합니다.
-                    /* [FIX-v11] removed 'if (window.isStandalone) return;' to allow auto-load on local */
-                    // if (window.isStandalone) return;
+                    // [FIX] 독립 실행형 파일이 내장 데이터를 이미 보유한 경우 자동 원격 업로드를 생략합니다.
+                    if (window.isStandalone && (window.projectData?.length || window.embeddedData?.length || document.getElementById('INITIAL_PROJECT_DATA'))) return;
 
                     // [개선] GitHub에서 배포된 코드를 웹에서 열면 자동으로 모든 데이터가 자동 업로딩되도록 개선
                     // GitHub 환경 감지 (github.io 또는 github.com에서 열릴 때)
@@ -75092,7 +75131,7 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                 // 먼저 레지스트리를 완전히 초기화
                 originalDateRegistry.clear();
                 // 그 다음 모든 프로젝트의 원본 날짜를 현재 날짜로 설정
-                rebaselineOriginalDates(true, false);
+                resetOriginalDatesForProjects(projectData);
             }
 
             if (window.embeddedSettings) {
@@ -75372,9 +75411,8 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
             // \ud398\uc774\uc9c0 \ucd08\uae30 \ub85c\ub4dc \uc2dc \uc790\ub3d9 \uc5c5\ub85c\ub4dc \uc2dc\ub3c4 (\uc628\ub77c\uc778\uc774\uba74)
             setTimeout(() => {
                 try {
-                    // [FIX] \ub3c5\ub9bd \uc2e4\ud589\ud615 \ud30c\uc77c\uc774 \uc544\ub2d0 \ub54c\ub9cc \uc790\ub3d9 \uc5c5\ub85c\ub4dc\ub97c \uc2dc\ub3c4\ud569\ub2c8\ub2e4.
-                    /* [FIX-v11] removed 'if (window.isStandalone) return;' to allow auto-load on local */
-                    // if (window.isStandalone) return;
+                    // [FIX] \ub3c5\ub9bd \uc2e4\ud589\ud615 \ud30c\uc77c\uc774 \ub0b4\uc7a5 \ub370\uc774\ud130\ub97c \uc774\ubbf8 \ubcf4\uc720\ud55c \uacbd\uc6b0 \uc790\ub3d9 \uc6d0\uaca9 \uc5c5\ub85c\ub4dc\ub97c \uc0dd\ub7b5\ud569\ub2c8\ub2e4.
+                    if (window.isStandalone && (window.projectData?.length || window.embeddedData?.length || document.getElementById('INITIAL_PROJECT_DATA'))) return;
 
                     // [\uac1c\uc120] GitHub\uc5d0\uc11c \ubc30\ud3ec\ub41c \ucf54\ub4dc\ub97c \uc6f9\uc5d0\uc11c \uc5f4\uba74 \uc790\ub3d9\uc73c\ub85c \ubaa8\ub4e0 \ub370\uc774\ud130\uac00 \uc790\ub3d9 \uc5c5\ub85c\ub529\ub418\ub3c4\ub85d \uac1c\uc120
                     // GitHub \ud658\uacbd \uac10\uc9c0 (github.io \ub610\ub294 github.com\uc5d0\uc11c \uc5f4\ub9b4 \ub54c)
@@ -75890,7 +75928,7 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                 // \uba3c\uc800 \ub808\uc9c0\uc2a4\ud2b8\ub9ac\ub97c \uc644\uc804\ud788 \ucd08\uae30\ud654
                 originalDateRegistry.clear();
                 // \uadf8 \ub2e4\uc74c \ubaa8\ub4e0 \ud504\ub85c\uc81d\ud2b8\uc758 \uc6d0\ubcf8 \ub0a0\uc9dc\ub97c \ud604\uc7ac \ub0a0\uc9dc\ub85c \uc124\uc815
-                rebaselineOriginalDates(true, false);
+                resetOriginalDatesForProjects(projectData);
 
                 // Initialize revision history if not already initialized
                 if (revisionHistory.length === 0) {
@@ -77542,6 +77580,16 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
 
             let workdateOutOfPlanNoticeBound = false;
             const formatWorkdatePlanDate = (value) => {
+                if (typeof value === 'string' && value.length === 10 && value.charCodeAt(4) === 45 && value.charCodeAt(7) === 45) {
+                    const y = Number(value.slice(0, 4));
+                    const m = Number(value.slice(5, 7));
+                    const d = Number(value.slice(8, 10));
+                    if (y >= 1900 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 28) return value;
+                    if (y >= 1900 && y <= 2100 && m >= 1 && m <= 12 && d >= 29 && d <= 31) {
+                        const maxD = m === 2 ? ((y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 29 : 28) : ((m === 4 || m === 6 || m === 9 || m === 11) ? 30 : 31);
+                        if (d <= maxD) return value;
+                    }
+                }
                 const parsed = normalizeDate(value);
                 if (!parsed || isNaN(parsed.getTime())) return '';
                 if (typeof formatDateYMD === 'function') return formatDateYMD(parsed);
@@ -77594,7 +77642,22 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                 try {
                     const directDate = project && (project.workDate || project.workDates || project.workdate);
                     const directDetail = project && (project.workDetail || project.workDetails || project.workdetail);
-                    if (directDate || directDetail) {
+                    if (Array.isArray(directDate)) {
+                        const detailArr = Array.isArray(directDetail) ? directDetail : null;
+                        const hasCustomDetailStr = !detailArr && typeof directDetail === 'string' && directDetail.trim().length > 0;
+                        let hasUnseenCustomDetail = false;
+                        for (let i = 0; i < directDate.length; i++) {
+                            const keyDate = formatWorkdatePlanDate(directDate[i]);
+                            if (!keyDate || seen.has(keyDate)) continue;
+                            if (hasCustomDetailStr) { hasUnseenCustomDetail = true; break; }
+                            pushEntry(keyDate, detailArr ? detailArr[i] : '', 'project');
+                        }
+                        if (hasUnseenCustomDetail) {
+                            parseWorkDateStrings(directDate, directDetail || '').forEach(item => {
+                                pushEntry(item.date, item.detail, 'project');
+                            });
+                        }
+                    } else if (directDate || directDetail) {
                         parseWorkDateStrings(directDate || '', directDetail || '').forEach(item => {
                             pushEntry(item.date, item.detail, 'project');
                         });
@@ -77628,25 +77691,27 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
             const getWorkdatePlanPinIssue = (project, indexedWorkItems = undefined, year = 'all') => {
                 const pid = getWorkdateAuditProjectId(project);
                 if (!project || !pid) return null;
-                const planStart = normalizeDate(project.startDate || project.startDateStr);
-                const planEnd = normalizeDate(project.endDate || project.endDateStr);
-                if (!planStart || !planEnd || isNaN(planStart.getTime()) || isNaN(planEnd.getTime())) return null;
-                const minPlan = planStart <= planEnd ? planStart : planEnd;
-                const maxPlan = planStart <= planEnd ? planEnd : planStart;
+                const planStartStr = formatWorkdatePlanDate(project.startDate || project.startDateStr);
+                const planEndStr = formatWorkdatePlanDate(project.endDate || project.endDateStr);
+                if (!planStartStr || !planEndStr) return null;
+                const minPlanStr = planStartStr <= planEndStr ? planStartStr : planEndStr;
+                const maxPlanStr = planStartStr <= planEndStr ? planEndStr : planStartStr;
+                const yearNum = year === 'all' ? null : Number(year);
                 const entries = getWorkdateAuditEntries(project, indexedWorkItems);
                 const outOfPlanEntries = entries.filter(item => {
-                    const parsed = normalizeDate(item.date);
-                    return (year === 'all' || Number(item.date.slice(0, 4)) === Number(year)) && parsed && !isNaN(parsed.getTime()) && (parsed < minPlan || parsed > maxPlan);
+                    const d = item && item.date;
+                    if (!d) return false;
+                    return (yearNum === null || Number(d.slice(0, 4)) === yearNum) && (d < minPlanStr || d > maxPlanStr);
                 });
-                if (!entries.length && minPlan && maxPlan) {
+                if (!entries.length) {
                     return {
                         projectId: pid,
                         projectName: project.name || project.taskName || '',
                         type: 'missing-pin',
                         missingPin: true,
                         outOfPlanEntries: [],
-                        planStart: formatWorkdatePlanDate(minPlan),
-                        planEnd: formatWorkdatePlanDate(maxPlan)
+                        planStart: minPlanStr,
+                        planEnd: maxPlanStr
                     };
                 }
                 if (outOfPlanEntries.length) {
@@ -77656,8 +77721,8 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                         type: 'out-of-plan',
                         missingPin: false,
                         outOfPlanEntries,
-                        planStart: formatWorkdatePlanDate(minPlan),
-                        planEnd: formatWorkdatePlanDate(maxPlan)
+                        planStart: minPlanStr,
+                        planEnd: maxPlanStr
                     };
                 }
                 return null;
@@ -114516,30 +114581,61 @@ function showPendingSettlementModal(periodType, projects) {
                         if (!window.projectLinkStore || typeof window.projectLinkStore.setProjectLink !== 'function') return false;
                         if (window.projectLinkStore.__setProjectLinkWrapped) return false;
                         var _origSet = window.projectLinkStore.setProjectLink.bind(window.projectLinkStore);
+                        var _turnIndex = null;
+                        var _turnSig = '';
+                        var _turnResetScheduled = false;
+                        var _scheduleTurnReset = function() {
+                            if (_turnResetScheduled) return;
+                            _turnResetScheduled = true;
+                            var _clear = function() { _turnIndex = null; _turnSig = ''; _turnResetScheduled = false; };
+                            if (typeof queueMicrotask === 'function') queueMicrotask(_clear);
+                            else Promise.resolve().then(_clear);
+                        };
                         window.projectLinkStore.setProjectLink = function(id, url) {
                             _origSet(id, url);
-                            // 메모리 저장소의 링크 아이콘 표시용 필드만 동기화
+                            // 메모리 저장소의 링크 아이콘 표시용 필드만 동기화 (O(1) 마이크로태스크 인덱스)
                             try {
                                 var _rawUrl = String(url || '').trim();
                                 var _targetId = String(id || '').trim();
                                 if (!_targetId) return;
                                 var _stores = [];
-                                try { if (Array.isArray(window.projectData)) _stores.push(window.projectData); } catch(e0) {}
-                                try { if (window.AppStore && Array.isArray(window.AppStore.projectData)) _stores.push(window.AppStore.projectData); } catch(e1) {}
-                                try { if (window.AppState && Array.isArray(window.AppState.projectData)) _stores.push(window.AppState.projectData); } catch(e2) {}
-                                try { if (window.DataManager && Array.isArray(window.DataManager.projects)) _stores.push(window.DataManager.projects); } catch(e3) {}
-                                var _seen = [];
-                                _stores.forEach(function(_arr) {
-                                    _arr.forEach(function(_proj) {
-                                        if (!_proj || _seen.indexOf(_proj) > -1) return;
-                                        var _pid = String(_proj.id || '').trim();
-                                        var _mid = String(_proj.maintenanceCode || _proj['유지관리번호'] || '').trim();
-                                        if (_pid === _targetId || _mid === _targetId) {
-                                            _seen.push(_proj);
-                                            _proj.link = _rawUrl;
+                                var _pushStore = function(a) { if (Array.isArray(a) && _stores.indexOf(a) === -1) _stores.push(a); };
+                                try { _pushStore(window.projectData); } catch(e0) {}
+                                try { if (window.AppStore) _pushStore(window.AppStore.projectData); } catch(e1) {}
+                                try { if (window.AppState) _pushStore(window.AppState.projectData); } catch(e2) {}
+                                try { if (window.DataManager) _pushStore(window.DataManager.projects); } catch(e3) {}
+                                if (!_stores.length) return;
+                                var _sig = '';
+                                for (var _si = 0; _si < _stores.length; _si++) _sig += _stores[_si].length + '|';
+                                if (!_turnIndex || _turnSig !== _sig) {
+                                    var _map = new Map();
+                                    var _seenObj = new Set();
+                                    var _addKey = function(k, proj) {
+                                        if (!k) return;
+                                        var list = _map.get(k);
+                                        if (!list) { _map.set(k, [proj]); }
+                                        else if (list.indexOf(proj) === -1) { list.push(proj); }
+                                    };
+                                    for (var _i = 0; _i < _stores.length; _i++) {
+                                        var _arr = _stores[_i];
+                                        for (var _j = 0; _j < _arr.length; _j++) {
+                                            var _proj = _arr[_j];
+                                            if (!_proj || _seenObj.has(_proj)) continue;
+                                            _seenObj.add(_proj);
+                                            _addKey(String(_proj.id || '').trim(), _proj);
+                                            _addKey(String(_proj.maintenanceCode || _proj['유지관리번호'] || '').trim(), _proj);
                                         }
-                                    });
-                                });
+                                    }
+                                    _turnIndex = _map;
+                                    _turnSig = _sig;
+                                    _scheduleTurnReset();
+                                }
+                                var _matches = _turnIndex.get(_targetId);
+                                if (_matches) {
+                                    for (var _m = 0; _m < _matches.length; _m++) {
+                                        _matches[_m].link = _rawUrl;
+                                    }
+                                }
                             } catch(_wrapErr) { /* ignore */ }
                         };
                         window.projectLinkStore.__setProjectLinkWrapped = true;
@@ -115350,18 +115446,23 @@ function showPendingSettlementModal(periodType, projects) {
         window.addEventListener('resize', function() {
             ganttWidthLastKey = '';
             scheduleDesktopGanttAutoTitleWidth('resize');
+            scheduleDataDetailModalFit();
         }, { passive: true });
 
         function syncDataDetailModalFit() {
             var modal = document.getElementById('dataDetailModal');
             if (!modal) return;
             if (!isDesktop()) {
-                modal.classList.remove('codex-fit-detail-modal');
+                if (modal.classList.contains('codex-fit-detail-modal')) {
+                    modal.classList.remove('codex-fit-detail-modal');
+                }
                 return;
             }
-            var visible = !modal.classList.contains('hidden') && window.getComputedStyle(modal).display !== 'none';
+            var visible = !modal.classList.contains('hidden') && modal.style.display !== 'none' && window.getComputedStyle(modal).display !== 'none';
             if (!visible) {
-                modal.classList.remove('codex-fit-detail-modal');
+                if (modal.classList.contains('codex-fit-detail-modal')) {
+                    modal.classList.remove('codex-fit-detail-modal');
+                }
                 return;
             }
             var titleText = '';
@@ -115369,17 +115470,35 @@ function showPendingSettlementModal(periodType, projects) {
             if (titleNode) titleText = titleNode.textContent || '';
             var hasTable = !!modal.querySelector('#dataDetailTableContainer table, #dataDetailTableContainer .detail-table');
             var shouldFit = hasTable || /상세|현황|내역|목록/.test(titleText);
-            modal.classList.toggle('codex-fit-detail-modal', shouldFit);
+            if (modal.classList.contains('codex-fit-detail-modal') !== shouldFit) {
+                modal.classList.toggle('codex-fit-detail-modal', shouldFit);
+            }
+        }
+
+        var dataDetailModalFitRaf = 0;
+        function scheduleDataDetailModalFit() {
+            if (dataDetailModalFitRaf) return;
+            dataDetailModalFitRaf = requestAnimationFrame(function() {
+                dataDetailModalFitRaf = 0;
+                syncDataDetailModalFit();
+            });
         }
 
         var dataDetailModal = document.getElementById('dataDetailModal');
         if (dataDetailModal) {
             new MutationObserver(function() {
-                requestAnimationFrame(syncDataDetailModalFit);
+                if (!isDesktop() && !dataDetailModal.classList.contains('codex-fit-detail-modal')) return;
+                scheduleDataDetailModalFit();
             }).observe(dataDetailModal, { attributes: true, attributeFilter: ['class', 'style'], childList: true, subtree: true });
         }
+        var dataDetailModalClickTimer = 0;
         document.addEventListener('click', function() {
-            setTimeout(syncDataDetailModalFit, 80);
+            if (!isDesktop() && !(dataDetailModal && dataDetailModal.classList.contains('codex-fit-detail-modal'))) return;
+            if (dataDetailModalClickTimer) clearTimeout(dataDetailModalClickTimer);
+            dataDetailModalClickTimer = setTimeout(function() {
+                dataDetailModalClickTimer = 0;
+                syncDataDetailModalFit();
+            }, 80);
         }, true);
 
         setTimeout(function() {
@@ -145921,13 +146040,16 @@ window.openAddNewProjectModal = function(editProject) {
         };
 
         observeGanttShell();
-        [300, 800, 1500, 2500].forEach(function(delay) {
-            setTimeout(function() {
-                observeCurrentWrapper();
-                schedule('startup-wrapper-retry', 80);
-            }, delay);
-        });
-        schedule('startup', 300);
+        var runStartupWrapperCheck = function(reason) {
+            if (!isDesktop()) return;
+            observeCurrentWrapper();
+            schedule(reason || 'startup-wrapper-retry', 80);
+        };
+        document.addEventListener('data:loaded', function() { runStartupWrapperCheck('startup-data-loaded'); }, { passive: true });
+        if (isDesktop()) {
+            setTimeout(function() { runStartupWrapperCheck('startup-wrapper-retry'); }, 300);
+            schedule('startup', 300);
+        }
     })();
     </script>
 
@@ -152156,6 +152278,7 @@ window.openAddNewProjectModal = function(editProject) {
             if (!isMobilePortrait() || userInteracted) return;
             var el = elements();
             if (!el.item || !el.panel || !el.title) return;
+            if (el.item.classList.contains('codex-mobile-schedule-boot-collapsed') && !el.item.classList.contains('open') && el.panel.style.display === 'none' && el.title.getAttribute('aria-expanded') === 'false') return;
             el.item.classList.remove('open', 'is-focused', 'schedule-header-collapsed', 'codex-schedule-closing-instant');
             el.item.classList.add('codex-mobile-schedule-boot-collapsed');
             el.panel.style.display = 'none';
@@ -152181,12 +152304,16 @@ window.openAddNewProjectModal = function(editProject) {
             ['display','visibility','opacity','maxHeight','height','minHeight','overflow','pointerEvents'].forEach(function (key) { el.panel.style[key] = ''; });
         }
         function scheduleBootCollapse() {
-            [0, 40, 160, 420, 900, 1600].forEach(function (delay) { window.setTimeout(collapseForBoot, delay); });
+            collapseForBoot();
+            window.setTimeout(collapseForBoot, 300);
         }
         function bind() {
             document.addEventListener('pointerdown', releaseForUser, true);
             document.addEventListener('click', releaseForUser, true);
             scheduleBootCollapse();
+            document.addEventListener('data:loaded', collapseForBoot, { passive: true });
+            document.addEventListener('render:complete', collapseForBoot, { passive: true });
+            window.addEventListener('pageshow', collapseForBoot, { passive: true });
             window.addEventListener('orientationchange', function () { userInteracted = false; scheduleBootCollapse(); }, { passive: true });
             window.addEventListener('resize', function () { if (isMobilePortrait() && !userInteracted) collapseForBoot(); }, { passive: true });
             window.__codexMobileScheduleBootCollapse20260920 = { apply: collapseForBoot, release: releaseForUser };
@@ -152269,6 +152396,7 @@ window.openAddNewProjectModal = function(editProject) {
     if (!desktop() || interacted || released) return;
     var e = elements();
     if (!e.item || !e.panel) return;
+    if (e.item.classList.contains('codex-desktop-schedule-boot-collapsed') && !e.item.classList.contains('open') && e.panel.style.display === 'none' && (!e.title || e.title.getAttribute('aria-expanded') === 'false')) return;
     e.item.classList.remove('open', 'is-focused', 'schedule-header-collapsed', 'codex-schedule-closing-instant');
     e.item.classList.add('codex-desktop-schedule-boot-collapsed');
     e.panel.style.display = 'none';
@@ -152301,7 +152429,11 @@ window.openAddNewProjectModal = function(editProject) {
   function install() {
     document.addEventListener('pointerdown', markInteraction, true);
     document.addEventListener('click', markInteraction, true);
-    [0, 40, 160, 420, 900, 1600].forEach(function (delay) { window.setTimeout(collapse, delay); });
+    collapse();
+    window.setTimeout(collapse, 300);
+    document.addEventListener('data:loaded', collapse, { passive: true });
+    document.addEventListener('render:complete', collapse, { passive: true });
+    window.addEventListener('pageshow', collapse, { passive: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
   else install();
@@ -152330,7 +152462,9 @@ window.openAddNewProjectModal = function(editProject) {
         window.setTimeout(sync, 80);
       }
     }, true);
-    [0, 80, 300, 900, 1600].forEach(function (delay) { window.setTimeout(sync, delay); });
+    sync();
+    window.setTimeout(sync, 300);
+    document.addEventListener('data:loaded', sync, { passive: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install, { once: true });
   else install();
