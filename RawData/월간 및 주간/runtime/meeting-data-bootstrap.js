@@ -2,11 +2,11 @@
 window.MEETING_DATA_BOOTSTRAP=Object.freeze({
   "schemaVersion": 1,
   "generatedFrom": "RawData/월간 및 주간/*.xlsb",
-  "sourceSha256": "6175040f38454a96306fdbc9c3371cb610a0a17148ed58b955615740be3091af",
+  "sourceSha256": "f6587ed7d1349980bc41347e15d6db43e78d006818460715f22464fa70f83451",
   "sourceFiles": {
     "status": {
-      "sha256": "9ac88b2cd51dd2a3dea3ca49a00adff4fe63f9479388cc436f17e966b74a7676",
-      "byteLength": 124868
+      "sha256": "817129f052b89b728a3adefe6e017cb2c34c4ff856432faa5d80082bd96ed0c4",
+      "byteLength": 125241
     },
     "memo": {
       "sha256": "2cc828190b87419e57df89aef087cb315cb38a878a08268e09bd171e33003c3f",
@@ -5386,6 +5386,21 @@ window.MEETING_DATA_BOOTSTRAP=Object.freeze({
         "note": "2026-11-30 기준 회의록 파일 없음"
       },
       {
+        "key": "2026-12-2",
+        "type": "주간",
+        "year": 2026,
+        "month": 12,
+        "week": 2,
+        "status": "미작성",
+        "counterIncluded": "Y",
+        "cardVisible": "Y",
+        "referenceDate": "2026-12-10",
+        "updatedAt": "2026-12-06T19:20:40.000Z",
+        "source": "GitHub 회의록 파일 자동 점검",
+        "exceptionCode": "",
+        "note": "2026-12-07 기준 회의록 파일 없음"
+      },
+      {
         "key": "2027-2",
         "type": "월간",
         "year": 2027,
@@ -9985,6 +10000,16 @@ window.MEETING_DATA_BOOTSTRAP=Object.freeze({
         "beforeValue": "미작성",
         "afterValue": "작성",
         "source": "월간 회의 내비게이션 수동 상태 관리",
+        "syncStatus": "완료"
+      },
+      {
+        "eventId": "ed8e6241-2c99-494f-a57e-512c846ac327",
+        "changedAt": "2026-12-06T19:20:40.000Z",
+        "key": "2026-12-2",
+        "type": "주간",
+        "beforeValue": "{\"type\":null,\"year\":null,\"month\":null,\"week\":null,\"status\":null,\"counterIncluded\":null,\"cardVisible\":null,\"referenceDate\":null,\"source\":null,\"exceptionCode\":null,\"note\":null}",
+        "afterValue": "{\"type\":\"주간\",\"year\":2026,\"month\":12,\"week\":2,\"status\":\"미작성\",\"counterIncluded\":\"Y\",\"cardVisible\":\"Y\",\"referenceDate\":\"2026-12-10\",\"source\":\"GitHub 회의록 파일 자동 점검\",\"exceptionCode\":\"\",\"note\":\"2026-12-07 기준 회의록 파일 없음\"}",
+        "source": "GitHub 회의록 파일 자동 점검",
         "syncStatus": "완료"
       }
     ]
