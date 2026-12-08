@@ -9261,9 +9261,15 @@
 
         window.AppLayers = AppLayers;
 
-        window.addEventListener('DOMContentLoaded', () => {
+        const initMainMonthlyApp = () => {
+            if (window.__mainMonthlyAppBooted) return;
+            window.__mainMonthlyAppBooted = true;
 
-            if (window.self !== window.top) {
+            try {
+                if (window.self !== window.top) {
+                    document.body.classList.add('is-in-iframe');
+                }
+            } catch (_) {
                 document.body.classList.add('is-in-iframe');
             }
 
@@ -16658,10 +16664,20 @@ function clampImagesToContainers(scope = contentArea) {
 
             function buildCleanHtmlSnapshot() {
                 cleanCurrentDocumentOfDuplicateToolbars();
-                if (menuPanel.style.display === "flex") togglePanel();
+                if (menuPanel && menuPanel.style.display === "flex") togglePanel();
                 const focusedOverlay = document.getElementById('focusedEditorOverlay');
                 if (focusedOverlay && focusedOverlay.classList.contains('active')) {
                     if (typeof window.saveAndCloseFocusedEditor === 'function') window.saveAndCloseFocusedEditor(); else if (typeof saveAndCloseFocusedEditor === 'function') saveAndCloseFocusedEditor();
+                }
+                // 브라우저 내 임시 편집 중 포커스된 contenteditable(제목/본문)의 미확정 입력(IME 등) 즉시 반영
+                try {
+                    const activeEl = document.activeElement;
+                    if (activeEl && activeEl.isContentEditable && !activeEl.closest('#webSaveModal, #webSavePatPrompt')) {
+                        activeEl.blur();
+                    }
+                } catch (_) {}
+                if (typeof syncDocumentTitleMeta === 'function') {
+                    try { syncDocumentTitleMeta(); } catch (_) {}
                 }
                 if (currentlyActiveItemControlsElement) activateControls(null);
                 if (isCompareModeActive) toggleCompareMode(true);
@@ -16674,8 +16690,12 @@ function clampImagesToContainers(scope = contentArea) {
                     ? Boolean(window.MeetingFormatEngine.isFormatBarEnabled())
                     : Boolean(document.getElementById('showFormatInspectorBarCheckbox')?.checked);
 
+                const safeMeetingStartTs = (meetingStartTime instanceof Date && !Number.isNaN(meetingStartTime.getTime()))
+                    ? meetingStartTime.getTime()
+                    : Date.now();
+
                 const appSaveState = {
-                    meetingStartTimestamp: meetingStartTime.getTime(),
+                    meetingStartTimestamp: safeMeetingStartTs,
                     monthlyNavigatorConfig: monthlyNavigatorConfig,
                     displayedYearInNav: displayedYearInNav,
                     drawnStrokes: drawnStrokes,
@@ -16764,10 +16784,235 @@ function clampImagesToContainers(scope = contentArea) {
                     vaultFetchTimeoutMs: 12000
                 };
                 let customSessionToken = '';
+                let lastTokenSource = '';
+                let lastUsedPin = '';
                 let remoteTokenVault = null;
                 let remoteTokenVaultPromise = null;
                 let isDeploying = false;
                 let cachedSnapshot = null;
+
+                // 비보안 컨텍스트(http://, content://, data:, blob:null, 브라우저 임시 캐시/웹뷰)에서
+                // window.crypto.subtle이 없을 때도 encrypted-pat.json(PBKDF2-SHA256 + AES-256-GCM)을
+                // 100% 동일하게 복호화하기 위한 무의존성 순수 JS 폴백 (WebCrypto 가용 시 0ms 미실행)
+                function decryptVaultPureJs(pin, salt, iv, cipherWithTag, iterations) {
+                    if (iv.length !== 12 || cipherWithTag.length < 16) throw new Error('PAT 보관함 암호문 길이가 올바르지 않습니다.');
+                    const K = new Uint32Array([
+                        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+                        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+                        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+                        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+                        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+                        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+                        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+                        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+                    ]);
+                    const H0 = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+                    const W = new Uint32Array(64);
+                    const sha256 = (msg) => {
+                        const len = msg.length;
+                        const bitLen = len * 8;
+                        const padLen = ((len + 9 + 63) & ~63);
+                        const buf = new Uint8Array(padLen);
+                        buf.set(msg);
+                        buf[len] = 0x80;
+                        const dv = new DataView(buf.buffer);
+                        dv.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000), false);
+                        dv.setUint32(padLen - 4, bitLen >>> 0, false);
+                        let h0=H0[0],h1=H0[1],h2=H0[2],h3=H0[3],h4=H0[4],h5=H0[5],h6=H0[6],h7=H0[7];
+                        for (let off = 0; off < padLen; off += 64) {
+                            for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4, false);
+                            for (let i = 16; i < 64; i++) {
+                                const w15 = W[i - 15], w2 = W[i - 2];
+                                const s0 = ((w15 >>> 7) | (w15 << 25)) ^ ((w15 >>> 18) | (w15 << 14)) ^ (w15 >>> 3);
+                                const s1 = ((w2 >>> 17) | (w2 << 15)) ^ ((w2 >>> 19) | (w2 << 13)) ^ (w2 >>> 10);
+                                W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0;
+                            }
+                            let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+                            for (let i = 0; i < 64; i++) {
+                                const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+                                const ch = (e & f) ^ (~e & g);
+                                const t1 = (h + S1 + ch + K[i] + W[i]) | 0;
+                                const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+                                const maj = (a & b) ^ (a & c) ^ (b & c);
+                                const t2 = (S0 + maj) | 0;
+                                h=g; g=f; f=e; e=(d + t1)|0; d=c; c=b; b=a; a=(t1 + t2)|0;
+                            }
+                            h0=(h0+a)|0; h1=(h1+b)|0; h2=(h2+c)|0; h3=(h3+d)|0;
+                            h4=(h4+e)|0; h5=(h5+f)|0; h6=(h6+g)|0; h7=(h7+h)|0;
+                        }
+                        const out = new Uint8Array(32);
+                        const odv = new DataView(out.buffer);
+                        odv.setUint32(0,h0); odv.setUint32(4,h1); odv.setUint32(8,h2); odv.setUint32(12,h3);
+                        odv.setUint32(16,h4); odv.setUint32(20,h5); odv.setUint32(24,h6); odv.setUint32(28,h7);
+                        return out;
+                    };
+                    const hmacSha256 = (key, data) => {
+                        const kb = new Uint8Array(64);
+                        kb.set(key.length > 64 ? sha256(key) : key);
+                        const ipad = new Uint8Array(64 + data.length);
+                        const opad = new Uint8Array(64 + 32);
+                        for (let i = 0; i < 64; i++) { ipad[i] = kb[i] ^ 0x36; opad[i] = kb[i] ^ 0x5c; }
+                        ipad.set(data, 64);
+                        opad.set(sha256(ipad), 64);
+                        return sha256(opad);
+                    };
+                    const pbkdf2Sha256 = (pwBytes, saltBytes, iters) => {
+                        const saltBlock = new Uint8Array(saltBytes.length + 4);
+                        saltBlock.set(saltBytes);
+                        saltBlock[saltBytes.length + 3] = 1;
+                        let u = hmacSha256(pwBytes, saltBlock);
+                        const out = new Uint8Array(u);
+                        for (let i = 1; i < iters; i++) {
+                            u = hmacSha256(pwBytes, u);
+                            for (let j = 0; j < 32; j++) out[j] ^= u[j];
+                        }
+                        return out;
+                    };
+                    const SBOX = new Uint8Array([
+                        0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
+                        0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
+                        0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,
+                        0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,
+                        0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,
+                        0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,
+                        0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,
+                        0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,
+                        0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,
+                        0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,
+                        0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,
+                        0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,
+                        0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,
+                        0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,
+                        0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,
+                        0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16
+                    ]);
+                    const RCON = [0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36];
+                    const xtime = a => ((a << 1) ^ (a & 0x80 ? 0x1b : 0)) & 0xff;
+                    const expandKey256 = (key) => {
+                        const rk = new Uint8Array(240);
+                        rk.set(key);
+                        let r = 0;
+                        for (let i = 32; i < 240; i += 4) {
+                            let t0=rk[i-4], t1=rk[i-3], t2=rk[i-2], t3=rk[i-1];
+                            if (i % 32 === 0) {
+                                const tmp = t0;
+                                t0 = SBOX[t1] ^ RCON[r++]; t1 = SBOX[t2]; t2 = SBOX[t3]; t3 = SBOX[tmp];
+                            } else if (i % 32 === 16) {
+                                t0 = SBOX[t0]; t1 = SBOX[t1]; t2 = SBOX[t2]; t3 = SBOX[t3];
+                            }
+                            rk[i]=rk[i-32]^t0; rk[i+1]=rk[i-31]^t1; rk[i+2]=rk[i-30]^t2; rk[i+3]=rk[i-29]^t3;
+                        }
+                        return rk;
+                    };
+                    const aesEncryptBlock = (inp, rk) => {
+                        const s = new Uint8Array(16);
+                        for (let i = 0; i < 16; i++) s[i] = inp[i] ^ rk[i];
+                        for (let round = 1; round <= 14; round++) {
+                            for (let i = 0; i < 16; i++) s[i] = SBOX[s[i]];
+                            let t = s[1]; s[1]=s[5]; s[5]=s[9]; s[9]=s[13]; s[13]=t;
+                            t = s[2]; s[2]=s[10]; s[10]=t; t = s[6]; s[6]=s[14]; s[14]=t;
+                            t = s[15]; s[15]=s[11]; s[11]=s[7]; s[7]=s[3]; s[3]=t;
+                            if (round < 14) {
+                                for (let c = 0; c < 16; c += 4) {
+                                    const a0=s[c], a1=s[c+1], a2=s[c+2], a3=s[c+3], x=a0^a1^a2^a3;
+                                    s[c]^=x^xtime(a0^a1); s[c+1]^=x^xtime(a1^a2); s[c+2]^=x^xtime(a2^a3); s[c+3]^=x^xtime(a3^a0);
+                                }
+                            }
+                            const ro = round * 16;
+                            for (let i = 0; i < 16; i++) s[i] ^= rk[ro + i];
+                        }
+                        return s;
+                    };
+                    const gfMul = (x, y) => {
+                        const z = new Uint8Array(16);
+                        const v = new Uint8Array(y);
+                        for (let i = 0; i < 128; i++) {
+                            if ((x[i >> 3] >>> (7 - (i & 7))) & 1) {
+                                for (let j = 0; j < 16; j++) z[j] ^= v[j];
+                            }
+                            const lsb = v[15] & 1;
+                            for (let j = 15; j > 0; j--) v[j] = (v[j] >>> 1) | ((v[j - 1] & 1) << 7);
+                            v[0] = v[0] >>> 1;
+                            if (lsb) v[0] ^= 0xe1;
+                        }
+                        return z;
+                    };
+                    const ghash = (H, ct) => {
+                        let y = new Uint8Array(16);
+                        for (let off = 0; off < ct.length; off += 16) {
+                            const blk = new Uint8Array(16);
+                            blk.set(ct.subarray(off, Math.min(off + 16, ct.length)));
+                            for (let j = 0; j < 16; j++) y[j] ^= blk[j];
+                            y = gfMul(y, H);
+                        }
+                        const lenBlk = new Uint8Array(16);
+                        const dv = new DataView(lenBlk.buffer);
+                        const ctBits = ct.length * 8;
+                        dv.setUint32(8, Math.floor(ctBits / 0x100000000), false);
+                        dv.setUint32(12, ctBits >>> 0, false);
+                        for (let j = 0; j < 16; j++) y[j] ^= lenBlk[j];
+                        return gfMul(y, H);
+                    };
+                    const pwBytes = new TextEncoder().encode(String(pin || ''));
+                    const rawKey = pbkdf2Sha256(pwBytes, salt, Number(iterations) || 120000);
+                    const rk = expandKey256(rawKey);
+                    const H = aesEncryptBlock(new Uint8Array(16), rk);
+                    const j0 = new Uint8Array(16);
+                    j0.set(iv, 0); j0[15] = 1;
+                    const ct = cipherWithTag.subarray(0, cipherWithTag.length - 16);
+                    const tag = cipherWithTag.subarray(cipherWithTag.length - 16);
+                    const s = ghash(H, ct);
+                    const ej0 = aesEncryptBlock(j0, rk);
+                    let diff = 0;
+                    for (let i = 0; i < 16; i++) diff |= ((s[i] ^ ej0[i]) ^ tag[i]);
+                    if (diff !== 0) {
+                        const err = new Error('간편키가 일치하지 않습니다.');
+                        err.code = 'PIN_MISMATCH';
+                        throw err;
+                    }
+                    const out = new Uint8Array(ct.length);
+                    const ctr = new Uint8Array(j0);
+                    const cdv = new DataView(ctr.buffer);
+                    for (let off = 0; off < ct.length; off += 16) {
+                        cdv.setUint32(12, (cdv.getUint32(12, false) + 1) >>> 0, false);
+                        const ks = aesEncryptBlock(ctr, rk);
+                        const n = Math.min(16, ct.length - off);
+                        for (let i = 0; i < n; i++) out[off + i] = ct[off + i] ^ ks[i];
+                    }
+                    return new TextDecoder().decode(out);
+                }
+
+                // 브라우저 임시 캐시/붙여넣기 세션에서 남아 있는 blob: 이미지를 영구 data: URL로 인라인 변환
+                async function inlineEphemeralBlobImages(root = contentArea) {
+                    if (!root) return 0;
+                    const blobImgs = Array.from(root.querySelectorAll('img')).filter(img => {
+                        const src = img.getAttribute('src') || img.src || '';
+                        return src.startsWith('blob:');
+                    });
+                    if (!blobImgs.length) return 0;
+                    let converted = 0;
+                    await Promise.all(blobImgs.map(async (img) => {
+                        try {
+                            const src = img.getAttribute('src') || img.src || '';
+                            const resp = await fetch(src);
+                            if (!resp.ok) return;
+                            const blob = await resp.blob();
+                            const dataUrl = await new Promise((resolve, reject) => {
+                                const reader = new FileReader();
+                                reader.onload = () => resolve(String(reader.result || ''));
+                                reader.onerror = reject;
+                                reader.readAsDataURL(blob);
+                            });
+                            if (dataUrl && dataUrl.startsWith('data:')) {
+                                img.setAttribute('src', dataUrl);
+                                converted += 1;
+                            }
+                        } catch (e) {
+                            console.warn('[WebSave] 임시 blob 이미지 인라인 변환 건너뜀:', e);
+                        }
+                    }));
+                    return converted;
+                }
 
                 function formatCompactTimestamp(date = new Date()) {
                     const pad = n => String(n).padStart(2, '0');
@@ -16878,40 +17123,47 @@ function clampImagesToContainers(scope = contentArea) {
                 }
 
                 async function saveTokenVault(token, pin, storageKeyOverride) {
-                    if (!webCryptoAvailable()) throw new Error('이 브라우저는 암호화 보관함을 지원하지 않습니다.');
                     if (!isLikelyGithubToken(token)) throw new Error('GitHub PAT 형식이 아닙니다.');
                     const normalizedPin = String(pin || '').trim() || config.defaultPin;
                     if (!validVaultPin(normalizedPin)) throw new Error('간편키는 4~12자리 영문/숫자로 입력하세요.');
-                    const salt = new Uint8Array(16);
-                    const iv = new Uint8Array(12);
-                    crypto.getRandomValues(salt);
-                    crypto.getRandomValues(iv);
-                    const key = await deriveVaultKey(normalizedPin, salt, 120000);
-                    const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(token));
-                    const vault = {
-                        v: 1,
-                        alg: 'AES-GCM',
-                        kdf: 'PBKDF2-SHA256',
-                        iterations: 120000,
-                        salt: vaultBytesToBase64(salt),
-                        iv: vaultBytesToBase64(iv),
-                        cipher: vaultBytesToBase64(new Uint8Array(cipher)),
-                        createdAt: new Date().toISOString()
-                    };
-                    localStorage.setItem(storageKeyOverride || config.patVaultKey, JSON.stringify(vault));
-                    localStorage.removeItem(config.patKey);
                     customSessionToken = token;
+                    lastUsedPin = normalizedPin;
+                    if (webCryptoAvailable()) {
+                        try {
+                            const salt = new Uint8Array(16);
+                            const iv = new Uint8Array(12);
+                            crypto.getRandomValues(salt);
+                            crypto.getRandomValues(iv);
+                            const key = await deriveVaultKey(normalizedPin, salt, 120000);
+                            const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(token));
+                            const vault = {
+                                v: 1,
+                                alg: 'AES-GCM',
+                                kdf: 'PBKDF2-SHA256',
+                                iterations: 120000,
+                                salt: vaultBytesToBase64(salt),
+                                iv: vaultBytesToBase64(iv),
+                                cipher: vaultBytesToBase64(new Uint8Array(cipher)),
+                                createdAt: new Date().toISOString()
+                            };
+                            localStorage.setItem(storageKeyOverride || config.patVaultKey, JSON.stringify(vault));
+                            localStorage.removeItem(config.patKey);
+                        } catch (storageErr) {
+                            // 브라우저 임시 캐시/opaque origin(data:, blob:null 등)에서 localStorage가 차단되어도 세션 메모리 인증으로 정상 진행
+                            console.warn('[WebSave] 브라우저 로컬 보관함 저장 불가 (세션 메모리 모드로 계속 진행):', storageErr?.message || storageErr);
+                        }
+                    }
                     try { window.MeetingGithubCredential?.adoptToken?.(token); } catch (_) { }
                     return token;
                 }
 
                 async function unlockTokenVault(pin, vaultOverride, storageKeyOverride) {
-                    if (!webCryptoAvailable()) throw new Error('이 브라우저는 암호화 보관함을 지원하지 않습니다.');
                     const normalizedPin = String(pin || '').trim() || config.defaultPin;
                     if (!validVaultPin(normalizedPin)) throw new Error('간편키는 4~12자리 영문/숫자로 입력하세요.');
                     let vault = vaultOverride || null;
                     if (!vault) {
-                        const raw = localStorage.getItem(storageKeyOverride || config.patVaultKey);
+                        let raw = '';
+                        try { raw = localStorage.getItem(storageKeyOverride || config.patVaultKey) || ''; } catch (_) { raw = ''; }
                         if (!raw) return '';
                         vault = JSON.parse(raw);
                     }
@@ -16919,11 +17171,18 @@ function clampImagesToContainers(scope = contentArea) {
                     const salt = vaultBase64ToBytes(vault.salt);
                     const iv = vaultBase64ToBytes(vault.iv);
                     const cipher = vaultBase64ToBytes(vault.cipher);
-                    const key = await deriveVaultKey(normalizedPin, salt, Number(vault.iterations) || 120000);
-                    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
-                    const token = new TextDecoder().decode(plain).trim();
+                    const iterations = Number(vault.iterations) || 120000;
+                    let token = '';
+                    if (webCryptoAvailable()) {
+                        const key = await deriveVaultKey(normalizedPin, salt, iterations);
+                        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
+                        token = new TextDecoder().decode(plain).trim();
+                    } else {
+                        token = decryptVaultPureJs(normalizedPin, salt, iv, cipher, iterations).trim();
+                    }
                     if (!isLikelyGithubToken(token)) throw new Error('보관함의 PAT 형식이 올바르지 않습니다.');
                     customSessionToken = token;
+                    lastUsedPin = normalizedPin;
                     try { window.MeetingGithubCredential?.adoptToken?.(token); } catch (_) { }
                     return token;
                 }
@@ -17137,8 +17396,11 @@ function clampImagesToContainers(scope = contentArea) {
                                 const token = await unlockTokenVault(pin, vaultOverride);
                                 setRememberedVaultPin(pin, rememberInput && rememberInput.checked);
                                 close(token);
-                            } catch (_) {
-                                help.textContent = '간편키가 맞지 않습니다. (기본 간편키: ' + config.defaultPin + ')';
+                            } catch (unlockErr) {
+                                const isPinErr = !unlockErr || unlockErr.name === 'OperationError' || unlockErr.code === 'PIN_MISMATCH' || /간편키|형식/.test(unlockErr.message || '');
+                                help.textContent = isPinErr
+                                    ? '간편키가 맞지 않습니다. (기본 간편키: ' + config.defaultPin + ')'
+                                    : ('복호화 오류: ' + (unlockErr.message || String(unlockErr)));
                                 help.style.display = 'block';
                             }
                         });
@@ -17167,21 +17429,26 @@ function clampImagesToContainers(scope = contentArea) {
                             }
                         }
                         customSessionToken = enteredPat;
+                        lastTokenSource = 'manual';
                         return customSessionToken;
                     }
                     if (options.token) {
                         customSessionToken = String(options.token).trim();
+                        lastTokenSource = 'option';
                         return customSessionToken;
                     }
                     if (!options.forcePrompt) {
                         const stored = getTokenFromStorage();
-                        if (stored) return stored;
+                        if (stored) {
+                            if (!lastTokenSource) lastTokenSource = 'session';
+                            return stored;
+                        }
                     }
                     if (options.allowPrompt === false) return '';
 
                     // 2. 벤치마킹 코드와 동일한 순서: wyggkr 전용 로컬 보관함 -> 공용 로컬 보관함 -> 원격 encrypted-pat.json(wyggkr04/RawData/공정관리) -> 최초 등록
                     let entered = '';
-                    if (hasRepoTokenVault()) {
+                    if (!options.skipLocalVault && hasRepoTokenVault()) {
                         try {
                             const repoVault = JSON.parse(localStorage.getItem(config.repoPatVaultKey));
                             entered = await requestTokenUnlock('local', repoVault);
@@ -17190,25 +17457,30 @@ function clampImagesToContainers(scope = contentArea) {
                                 entered = '';
                             } else if (!entered) {
                                 return '';
+                            } else {
+                                lastTokenSource = 'repo-vault';
                             }
                         } catch (_) {
                             try { localStorage.removeItem(config.repoPatVaultKey); } catch (__) {}
                         }
                     }
-                    if (!entered && hasTokenVault()) {
+                    if (!entered && !options.skipLocalVault && hasTokenVault()) {
                         entered = await requestTokenUnlock('local');
                         if (entered === '__reset__') entered = '';
                         else if (!entered) return '';
+                        else lastTokenSource = 'local-vault';
                     }
                     if (!entered) {
-                        const remoteVault = await fetchRemoteTokenVault({ fetchImpl: options.vaultFetchImpl || null });
+                        const remoteVault = await fetchRemoteTokenVault({ fetchImpl: options.vaultFetchImpl || null, force: Boolean(options.forceRemoteVault) });
                         if (remoteVault) {
                             entered = await requestTokenUnlock('remote', remoteVault);
                             if (!entered) return '';
+                            lastTokenSource = 'remote-vault';
                         }
                     }
                     if (!entered) {
                         entered = await requestTokenSetup();
+                        if (entered) lastTokenSource = 'setup';
                     }
                     if (!entered || !String(entered).trim()) return '';
                     customSessionToken = String(entered).trim();
@@ -17227,12 +17499,16 @@ function clampImagesToContainers(scope = contentArea) {
                         if (y < 100) y += 2000;
                         year = String(y);
                         month = String(parseInt(match[2], 10)).padStart(2, '0');
+                    } else if (window.__PRESET_MEETING_DATE__ && window.__PRESET_MEETING_DATE__.year && window.__PRESET_MEETING_DATE__.month) {
+                        year = String(window.__PRESET_MEETING_DATE__.year);
+                        month = String(window.__PRESET_MEETING_DATE__.month).padStart(2, '0');
                     } else {
                         const fallback = getFormattedDateForFilename();
                         year = String(fallback.yearYYYY);
                         month = String(fallback.monthMM).padStart(2, '0');
                     }
-                    const fileName = getSaveFileName('html', rawTitle) || `${year}_${month}_회의록.html`;
+                    const computedName = match ? getSaveFileName('html', rawTitle) : `${year}_${month}_회의록.html`;
+                    const fileName = computedName || `${year}_${month}_회의록.html`;
                     const dotIdx = fileName.lastIndexOf('.');
                     const baseName = dotIdx > 0 ? fileName.slice(0, dotIdx) : fileName;
                     const ext = dotIdx > 0 ? fileName.slice(dotIdx) : '.html';
@@ -17317,7 +17593,7 @@ function clampImagesToContainers(scope = contentArea) {
                     return ensureToken(options);
                 }
 
-                async function githubRequest(endpoint, { method = 'GET', token = '', body = null, allow404 = false, fetchImpl = null } = {}) {
+                async function githubRequest(endpoint, { method = 'GET', token = '', body = null, allow404 = false, fetchImpl = null, timeoutMs = 0 } = {}) {
                     const fn = fetchImpl || window.fetch.bind(window);
                     const url = `${config.apiBaseUrl.replace(/\/+$/, '')}${endpoint}`;
                     const headers = {
@@ -17326,25 +17602,60 @@ function clampImagesToContainers(scope = contentArea) {
                     };
                     if (token) headers['Authorization'] = `Bearer ${token}`;
                     if (body !== null) headers['Content-Type'] = 'application/json';
-                    const res = await fn(url, {
-                        method,
-                        headers,
-                        body: body !== null ? JSON.stringify(body) : undefined,
-                        cache: 'no-store'
-                    });
-                    if (allow404 && res.status === 404) {
-                        return { status: 404, ok: false, data: null };
+                    const payloadStr = body !== null ? JSON.stringify(body) : undefined;
+                    const effectiveTimeout = timeoutMs || (endpoint.includes('/git/blobs') ? 45000 : 15000);
+                    const maxRetries = fetchImpl ? 1 : 3;
+                    let lastError = null;
+
+                    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+                        let timer = 0;
+                        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                        if (controller && effectiveTimeout > 0) {
+                            timer = setTimeout(() => { try { controller.abort(); } catch (_) {} }, effectiveTimeout);
+                        }
+                        try {
+                            const res = await fn(url, {
+                                method,
+                                headers,
+                                body: payloadStr,
+                                cache: 'no-store',
+                                signal: controller ? controller.signal : undefined
+                            });
+                            if (timer) clearTimeout(timer);
+                            if (allow404 && res.status === 404) {
+                                return { status: 404, ok: false, data: null };
+                            }
+                            let data = null;
+                            const text = await res.text();
+                            try { data = text ? JSON.parse(text) : null; } catch (_) { data = { message: text }; }
+                            if (!res.ok) {
+                                const retryable = (res.status === 408 || res.status === 429 || (res.status >= 500 && res.status <= 599));
+                                const err = new Error(data?.message || `GitHub API 오류 (HTTP ${res.status})`);
+                                err.status = res.status;
+                                err.data = data;
+                                if (retryable && attempt < maxRetries) {
+                                    lastError = err;
+                                    await new Promise(r => setTimeout(r, attempt * 700));
+                                    continue;
+                                }
+                                throw err;
+                            }
+                            return { status: res.status, ok: true, data };
+                        } catch (netErr) {
+                            if (timer) clearTimeout(timer);
+                            const isTransient = netErr && (netErr.name === 'TypeError' || netErr.name === 'AbortError');
+                            if (isTransient && attempt < maxRetries) {
+                                lastError = netErr;
+                                await new Promise(r => setTimeout(r, attempt * 700));
+                                continue;
+                            }
+                            if (netErr && netErr.name === 'AbortError') {
+                                throw new Error('GitHub 응답 시간이 초과되었습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.');
+                            }
+                            throw netErr;
+                        }
                     }
-                    let data = null;
-                    const text = await res.text();
-                    try { data = text ? JSON.parse(text) : null; } catch (_) { data = { message: text }; }
-                    if (!res.ok) {
-                        const err = new Error(data?.message || `GitHub API 오류 (HTTP ${res.status})`);
-                        err.status = res.status;
-                        err.data = data;
-                        throw err;
-                    }
-                    return { status: res.status, ok: true, data };
+                    throw lastError || new Error('GitHub API 요청에 실패했습니다.');
                 }
 
                 async function inspectRemoteState({ target, token = '', fetchImpl = null } = {}) {
@@ -17405,15 +17716,19 @@ function clampImagesToContainers(scope = contentArea) {
                     if (resultLinks) { resultLinks.classList.remove('visible'); resultLinks.replaceChildren(); }
                     resetModalSteps();
 
-                    // 반드시 모달 상태 변경 전/후가 아닌, 깨끗한 문서 스냅샷 1회 생성 (오프라인 saveHTML()과 100% 동일 바이트)
-                    const snapshot = options.snapshot || cachedSnapshot || buildCleanHtmlSnapshot();
+                    // 브라우저 임시 세션의 blob: 이미지를 먼저 영구 data: URL로 인라인화한 뒤 깨끗한 문서 스냅샷 생성 (오프라인 saveHTML()과 100% 동일 바이트)
+                    let inlinedBlobCount = 0;
+                    if (!options.snapshot) {
+                        inlinedBlobCount = await inlineEphemeralBlobImages(contentArea);
+                    }
+                    const snapshot = options.snapshot || (inlinedBlobCount > 0 ? buildCleanHtmlSnapshot() : (cachedSnapshot || buildCleanHtmlSnapshot()));
                     const target = resolveTarget(snapshot.titleText);
                     setPanelStatus('working', 'GitHub 인증 및 배포 준비 중…', target);
 
                     try {
                         // STEP 1: 인증 토큰 확보
                         setStepState('auth', 'active', '1. GitHub 인증(PAT) 확인 중…');
-                        const token = await acquireGithubToken({ token: options.token, allowPrompt: options.allowPrompt !== false });
+                        let token = await acquireGithubToken({ token: options.token, allowPrompt: options.allowPrompt !== false, vaultFetchImpl: options.vaultFetchImpl || null });
                         if (!token) {
                             setStepState('auth', 'error', '1. GitHub 인증이 취소되었거나 PAT가 필요합니다.');
                             const patBox = document.getElementById('webSavePatBox');
@@ -17424,139 +17739,171 @@ function clampImagesToContainers(scope = contentArea) {
                         setStepState('auth', 'done', '1. GitHub 인증(PAT) 확인 완료');
 
                         const repoBase = `/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}`;
-                        const maxAttempts = 2;
+                        const maxAttempts = 3;
                         let newBlobSha = '';
+                        let recoveredFromStaleCache = false;
                         let finalResult = null;
 
                         for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-                            // STEP 2: 원격 연도 폴더 / 기존 파일 / 00 BAK 폴더 상태 확인
-                            setStepState('inspect', 'active', `2. 원격 폴더(${target.year}) 및 기존 회의록 확인 중…`);
-                            const remote = await inspectRemoteState({ target, token, fetchImpl });
-                            const modeLabel = remote.existingFileSha
-                                ? `기존 파일 감지(N차수) → ${target.backupDirPath} 백업 후 덮어쓰기`
-                                : (remote.yearFolderExists
-                                    ? `신규 회의록 저장${remote.backupFolderExists ? '' : ` + ${target.backupDirPath} 자동 생성`}`
-                                    : `신규 연도 폴더(${target.year}) 및 ${target.backupDirPath} 자동 생성`);
-                            setStepState('inspect', 'done', `2. 확인 완료: ${modeLabel}`);
+                            try {
+                                // STEP 2: 원격 연도 폴더 / 기존 파일 / 00 BAK 폴더 상태 확인
+                                setStepState('inspect', 'active', `2. 원격 폴더(${target.year}) 및 기존 회의록 확인 중…`);
+                                const remote = await inspectRemoteState({ target, token, fetchImpl });
+                                const modeLabel = remote.existingFileSha
+                                    ? `기존 파일 감지(N차수) → ${target.backupDirPath} 백업 후 덮어쓰기`
+                                    : (remote.yearFolderExists
+                                        ? `신규 회의록 저장${remote.backupFolderExists ? '' : ` + ${target.backupDirPath} 자동 생성`}`
+                                        : `신규 연도 폴더(${target.year}) 및 ${target.backupDirPath} 자동 생성`);
+                                setStepState('inspect', 'done', `2. 확인 완료: ${modeLabel}`);
 
-                            // STEP 3: 새 HTML Blob 업로드 (UTF-8 직전송, 2MB~100MB 안전) + 원자적 트리 구성
-                            setStepState('upload', 'active', '3. 무결성 HTML 업로드 및 백업 트리 구성 중…');
-                            if (!newBlobSha) {
-                                const blobRes = await githubRequest(`${repoBase}/git/blobs`, {
+                                // STEP 3: 새 HTML Blob 업로드 (UTF-8 직전송, 2MB~100MB 안전) + 원자적 트리 구성
+                                setStepState('upload', 'active', '3. 무결성 HTML 업로드 및 백업 트리 구성 중…');
+                                if (!newBlobSha) {
+                                    const blobRes = await githubRequest(`${repoBase}/git/blobs`, {
+                                        method: 'POST',
+                                        token,
+                                        body: {
+                                            content: snapshot.htmlOutput,
+                                            encoding: 'utf-8'
+                                        },
+                                        fetchImpl
+                                    });
+                                    newBlobSha = blobRes.data?.sha;
+                                    if (!newBlobSha) throw new Error('HTML Blob 업로드 응답에서 SHA를 받지 못했습니다.');
+                                }
+
+                                const timestamp = options.timestamp || formatCompactTimestamp(new Date());
+                                const treeEntries = [];
+                                let backupPathCreated = null;
+                                let createdBackupFolderInit = false;
+
+                                if (remote.existingFileSha) {
+                                    // N차수 웹저장: 기존 원격 파일의 SHA를 그대로 00 BAK/파일명_YYYYMMDDHHMMSS.html에 백업 (재다운로드 0바이트, 100% 무손실)
+                                    backupPathCreated = target.makeBackupPath(timestamp);
+                                    treeEntries.push({
+                                        path: backupPathCreated,
+                                        mode: '100644',
+                                        type: 'blob',
+                                        sha: remote.existingFileSha
+                                    });
+                                } else if (!remote.backupFolderExists) {
+                                    // 신규 저장 시 해당년도 및 00 BAK 폴더가 없으면 함께 자동 생성
+                                    createdBackupFolderInit = true;
+                                    treeEntries.push({
+                                        path: `${target.backupDirPath}/.gitkeep`,
+                                        mode: '100644',
+                                        type: 'blob',
+                                        content: ''
+                                    });
+                                }
+
+                                treeEntries.push({
+                                    path: target.repoPath,
+                                    mode: '100644',
+                                    type: 'blob',
+                                    sha: newBlobSha
+                                });
+
+                                const treeRes = await githubRequest(`${repoBase}/git/trees`, {
                                     method: 'POST',
                                     token,
                                     body: {
-                                        content: snapshot.htmlOutput,
-                                        encoding: 'utf-8'
+                                        base_tree: remote.baseTreeSha,
+                                        tree: treeEntries
                                     },
                                     fetchImpl
                                 });
-                                newBlobSha = blobRes.data?.sha;
-                                if (!newBlobSha) throw new Error('HTML Blob 업로드 응답에서 SHA를 받지 못했습니다.');
-                            }
+                                const newTreeSha = treeRes.data?.sha;
+                                if (!newTreeSha) throw new Error('Git 트리 생성에 실패했습니다.');
+                                setStepState('upload', 'done', backupPathCreated
+                                    ? `3. 백업(${backupPathCreated}) + 신규 HTML 트리 구성 완료`
+                                    : `3. 신규 HTML${createdBackupFolderInit ? ` + ${target.backupDirPath} 폴더` : ''} 트리 구성 완료`);
 
-                            const timestamp = options.timestamp || formatCompactTimestamp(new Date());
-                            const treeEntries = [];
-                            let backupPathCreated = null;
-                            let createdBackupFolderInit = false;
-
-                            if (remote.existingFileSha) {
-                                // N차수 웹저장: 기존 원격 파일의 SHA를 그대로 00 BAK/파일명_YYYYMMDDHHMMSS.html에 백업 (재다운로드 0바이트, 100% 무손실)
-                                backupPathCreated = target.makeBackupPath(timestamp);
-                                treeEntries.push({
-                                    path: backupPathCreated,
-                                    mode: '100644',
-                                    type: 'blob',
-                                    sha: remote.existingFileSha
-                                });
-                            } else if (!remote.backupFolderExists) {
-                                // 신규 저장 시 해당년도 및 00 BAK 폴더가 없으면 함께 자동 생성
-                                createdBackupFolderInit = true;
-                                treeEntries.push({
-                                    path: `${target.backupDirPath}/.gitkeep`,
-                                    mode: '100644',
-                                    type: 'blob',
-                                    content: ''
-                                });
-                            }
-
-                            treeEntries.push({
-                                path: target.repoPath,
-                                mode: '100644',
-                                type: 'blob',
-                                sha: newBlobSha
-                            });
-
-                            const treeRes = await githubRequest(`${repoBase}/git/trees`, {
-                                method: 'POST',
-                                token,
-                                body: {
-                                    base_tree: remote.baseTreeSha,
-                                    tree: treeEntries
-                                },
-                                fetchImpl
-                            });
-                            const newTreeSha = treeRes.data?.sha;
-                            if (!newTreeSha) throw new Error('Git 트리 생성에 실패했습니다.');
-                            setStepState('upload', 'done', backupPathCreated
-                                ? `3. 백업(${backupPathCreated}) + 신규 HTML 트리 구성 완료`
-                                : `3. 신규 HTML${createdBackupFolderInit ? ` + ${target.backupDirPath} 폴더` : ''} 트리 구성 완료`);
-
-                            // STEP 4: 원자적 커밋 & 브랜치 Fast-Forward 업데이트
-                            setStepState('commit', 'active', '4. GitHub 커밋 및 배포 반영 중…');
-                            const commitMessage = backupPathCreated
-                                ? `[WebSave] N차 업데이트: ${target.repoPath} (백업: ${backupPathCreated})`
-                                : `[WebSave] 신규 배포: ${target.repoPath}`;
-                            const newCommitRes = await githubRequest(`${repoBase}/git/commits`, {
-                                method: 'POST',
-                                token,
-                                body: {
-                                    message: commitMessage,
-                                    tree: newTreeSha,
-                                    parents: [remote.headCommitSha]
-                                },
-                                fetchImpl
-                            });
-                            const newCommitSha = newCommitRes.data?.sha;
-                            if (!newCommitSha) throw new Error('Git 커밋 생성에 실패했습니다.');
-
-                            try {
-                                await githubRequest(`${repoBase}/git/refs/heads/${encodeURIComponent(config.branch)}`, {
-                                    method: 'PATCH',
+                                // STEP 4: 원자적 커밋 & 브랜치 Fast-Forward 업데이트
+                                setStepState('commit', 'active', '4. GitHub 커밋 및 배포 반영 중…');
+                                const commitMessage = backupPathCreated
+                                    ? `[WebSave] N차 업데이트: ${target.repoPath} (백업: ${backupPathCreated})`
+                                    : `[WebSave] 신규 배포: ${target.repoPath}`;
+                                const newCommitRes = await githubRequest(`${repoBase}/git/commits`, {
+                                    method: 'POST',
                                     token,
                                     body: {
-                                        sha: newCommitSha,
-                                        force: false
+                                        message: commitMessage,
+                                        tree: newTreeSha,
+                                        parents: [remote.headCommitSha]
                                     },
                                     fetchImpl
                                 });
-                            } catch (refErr) {
-                                if (refErr.status === 422 && attempt < maxAttempts) {
-                                    continue;
-                                }
-                                throw refErr;
-                            }
+                                const newCommitSha = newCommitRes.data?.sha;
+                                if (!newCommitSha) throw new Error('Git 커밋 생성에 실패했습니다.');
 
-                            finalResult = {
-                                ok: true,
-                                mode: backupPathCreated ? 'update' : 'create',
-                                repo: `${config.owner}/${config.repo}`,
-                                branch: config.branch,
-                                repoPath: target.repoPath,
-                                backupPath: backupPathCreated,
-                                createdYearFolder: !remote.yearFolderExists,
-                                createdBackupFolder: !remote.backupFolderExists,
-                                commitSha: newCommitSha,
-                                blobSha: newBlobSha,
-                                previousSha: remote.existingFileSha,
-                                byteLength: new TextEncoder().encode(snapshot.htmlOutput).length,
-                                pagesUrl: target.pagesUrl,
-                                githubFileUrl: target.githubFileUrl,
-                                githubBackupUrl: backupPathCreated
-                                    ? `https://github.com/${config.owner}/${config.repo}/blob/${encodeURIComponent(config.branch)}/${encodeRepoPath(backupPathCreated)}`
-                                    : null
-                            };
-                            break;
+                                try {
+                                    await githubRequest(`${repoBase}/git/refs/heads/${encodeURIComponent(config.branch)}`, {
+                                        method: 'PATCH',
+                                        token,
+                                        body: {
+                                            sha: newCommitSha,
+                                            force: false
+                                        },
+                                        fetchImpl
+                                    });
+                                } catch (refErr) {
+                                    if (refErr.status === 422 && attempt < maxAttempts) {
+                                        continue;
+                                    }
+                                    throw refErr;
+                                }
+
+                                finalResult = {
+                                    ok: true,
+                                    mode: backupPathCreated ? 'update' : 'create',
+                                    repo: `${config.owner}/${config.repo}`,
+                                    branch: config.branch,
+                                    repoPath: target.repoPath,
+                                    backupPath: backupPathCreated,
+                                    createdYearFolder: !remote.yearFolderExists,
+                                    createdBackupFolder: !remote.backupFolderExists,
+                                    commitSha: newCommitSha,
+                                    blobSha: newBlobSha,
+                                    previousSha: remote.existingFileSha,
+                                    recoveredFromStaleCache,
+                                    byteLength: new TextEncoder().encode(snapshot.htmlOutput).length,
+                                    pagesUrl: target.pagesUrl,
+                                    githubFileUrl: target.githubFileUrl,
+                                    githubBackupUrl: backupPathCreated
+                                        ? `https://github.com/${config.owner}/${config.repo}/blob/${encodeURIComponent(config.branch)}/${encodeRepoPath(backupPathCreated)}`
+                                        : null
+                                };
+                                break;
+                            } catch (stepErr) {
+                                // 브라우저 캐시(localStorage)에 남아 있던 구형 PAT가 401/403을 반환한 경우,
+                                // 자동으로 구형 캐시를 정리하고 GitHub 최신 encrypted-pat.json을 복호화해 즉시 1회 재시도
+                                const isAuthFail = stepErr && (stepErr.status === 401 || stepErr.status === 403);
+                                const isCachedLocalSource = (lastTokenSource === 'repo-vault' || lastTokenSource === 'local-vault' || lastTokenSource === 'session');
+                                if (isAuthFail && isCachedLocalSource && !recoveredFromStaleCache && attempt < maxAttempts) {
+                                    recoveredFromStaleCache = true;
+                                    try { localStorage.removeItem(config.repoPatVaultKey); } catch (_) {}
+                                    try { localStorage.removeItem(config.patVaultKey); } catch (_) {}
+                                    try { localStorage.removeItem(config.patKey); } catch (_) {}
+                                    customSessionToken = '';
+                                    newBlobSha = '';
+                                    setStepState('auth', 'active', '1. 브라우저 구형 캐시 토큰 감지 → 최신 원격 PAT 보관함으로 자동 복구 중…');
+                                    const freshVault = await fetchRemoteTokenVault({ force: true, fetchImpl: options.vaultFetchImpl || null });
+                                    if (freshVault) {
+                                        try {
+                                            const pinToTry = lastUsedPin || getRememberedVaultPin() || config.defaultPin;
+                                            const recoveredToken = await unlockTokenVault(pinToTry, freshVault);
+                                            if (recoveredToken) {
+                                                token = recoveredToken;
+                                                lastTokenSource = 'remote-vault';
+                                                setStepState('auth', 'done', '1. 최신 원격 PAT 보관함으로 자동 복구 완료');
+                                                continue;
+                                            }
+                                        } catch (_) {}
+                                    }
+                                }
+                                throw stepErr;
+                            }
                         }
 
                         setStepState('commit', 'done', `4. 커밋 및 GitHub 배포 완료 (${finalResult.commitSha.slice(0, 7)})`);
@@ -17667,11 +18014,17 @@ function clampImagesToContainers(scope = contentArea) {
                 }
 
                 function openModal() {
-                    // 모달을 열기 전에 먼저 편집 중인 상태·오버레이·메뉴를 정리하고 깨끗한 스냅샷을 생성
-                    cachedSnapshot = buildCleanHtmlSnapshot();
-                    const target = resolveTarget(cachedSnapshot.titleText);
                     const modal = document.getElementById('webSaveModal');
                     if (!modal) return;
+                    try {
+                        // 모달을 열기 전에 먼저 편집 중인 상태·오버레이·메뉴를 정리하고 깨끗한 스냅샷을 생성
+                        cachedSnapshot = buildCleanHtmlSnapshot();
+                    } catch (snapErr) {
+                        console.error('[WebSave] 스냅샷 생성 오류:', snapErr);
+                        showMessage('문서 스냅샷 준비 중 오류가 발생했습니다: ' + (snapErr?.message || snapErr), 'error', 4000);
+                        return;
+                    }
+                    const target = resolveTarget(cachedSnapshot.titleText);
                     const byteLen = new TextEncoder().encode(cachedSnapshot.htmlOutput).length;
                     const repoEl = document.getElementById('webSaveMetaRepo');
                     const pathEl = document.getElementById('webSaveMetaPath');
@@ -17880,7 +18233,7 @@ function clampImagesToContainers(scope = contentArea) {
 
             function toggleEditIconsVisibility(mode) {
                 if (!mode) return;
-                localStorage.setItem('editIconsMode', mode);
+                try { localStorage.setItem('editIconsMode', mode); } catch (_) {}
 
                 document.body.classList.remove('show-icons-all', 'show-icons-selected');
 
@@ -19305,7 +19658,7 @@ function clampImagesToContainers(scope = contentArea) {
                     button.style.right = 'auto';
                     button.style.bottom = 'auto';
                     if (shouldPersist) {
-                        localStorage.setItem(FOCUSED_EDITOR_BUTTON_POS_KEY, JSON.stringify(pos));
+                        try { localStorage.setItem(FOCUSED_EDITOR_BUTTON_POS_KEY, JSON.stringify(pos)); } catch (_) {}
                     }
                 }
 
@@ -20184,7 +20537,7 @@ function clampImagesToContainers(scope = contentArea) {
                     toolbar.style.left = `${pos.left}px`;
                     toolbar.style.top = `${pos.top}px`;
                     if (shouldPersist) {
-                        localStorage.setItem(FLOW_CHIP_TOOLBAR_POS_KEY, JSON.stringify(pos));
+                        try { localStorage.setItem(FLOW_CHIP_TOOLBAR_POS_KEY, JSON.stringify(pos)); } catch (_) {}
                     }
                 }
 
@@ -22574,7 +22927,12 @@ document.addEventListener('focusin', e => {
                     });
                 }
             }
-        });
+        };
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', initMainMonthlyApp, { once: true });
+        } else {
+            initMainMonthlyApp();
+        }
 
         // ═══════════════════════════════════════════════════════════════════════════════
         // GLOBAL INTERACTION HANDLERS (Custom Cursor Support)
