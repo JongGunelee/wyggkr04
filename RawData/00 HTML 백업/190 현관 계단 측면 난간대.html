@@ -10867,6 +10867,7 @@ body.is-3d-moving #btnExpand4dHandle {
     ];
 
     // 방식 B (공장 완제품 선조립 · 현장 무용접 즉시시공) 0~7단계 공정 정의
+    const WET_CORE_START = 14, WET_CORE_END = 32;
     const STAGE_INFO_PREFAB = [
   {
     "step": 0,
@@ -10879,18 +10880,18 @@ body.is-3d-moving #btnExpand4dHandle {
   {
     "step": 1,
     "min": 5,
-    "max": 18,
+    "max": WET_CORE_START,
     "pill": "1. 실측·지그 마킹·방수 보양",
     "title": "[방식 B · 1단계] 실측·지그 마킹·방수 보양",
     "desc": "계단 단차(150×300mm)와 경사각(26.6°)을 실측하고 P1~P4에 지그 마킹·방수 보양을 합니다. 공장 제작 치수와 현장 위치를 대조합니다."
   },
   {
     "step": 2,
-    "min": 14,
-    "max": 32,
+    "min": WET_CORE_START,
+    "max": WET_CORE_END,
     "pill": "2. 사전 급수 천공·코어/슬러지 회수",
     "title": "[방식 B · 2단계] 사전 급수 천공·코어/슬러지 회수",
-    "desc": "완제품 반입 전 P1~P4를 Ø68×깊이 130mm로 습식 천공합니다. 각 홀의 코어를 인양하고 슬러지를 흡입 회수한 뒤 충진재 시방에 맞게 홀 상태를 준비합니다."
+    "desc": "상단 참의 상단 물통에 수중펌프와 호스를 설치하고 드릴과 펌프 전원을 5구 어댑터에 연결한 뒤 P1~P4를 Ø68×깊이 130mm로 습식 천공합니다. 각 홀의 코어를 인양하고 슬러지를 흡입 회수한 뒤 충진재 시방에 맞게 홀 상태를 준비합니다."
   },
   {
     "step": 3,
@@ -10947,18 +10948,18 @@ body.is-3d-moving #btnExpand4dHandle {
   {
     "step": 1,
     "min": 5,
-    "max": 18,
+    "max": WET_CORE_START,
     "pill": "1. 먹매김·방수 보양",
     "title": "[방식 A · 1단계] 먹매김·방수 보양",
     "desc": "지주 중심과 코어 위치를 표시하고, 바닥에 보호 필름·마스킹 테이프를 설치합니다. 코어 주변을 보양한 뒤 급수·오수 회수 경로를 준비합니다."
   },
   {
     "step": 2,
-    "min": 14,
-    "max": 32,
+    "min": WET_CORE_START,
+    "max": WET_CORE_END,
     "pill": "2. 급수 습식 천공·코어/슬러지 회수",
     "title": "[방식 A · 2단계] 급수 습식 천공·코어/슬러지 회수",
-    "desc": "물통·호스를 연결해 Ø68×깊이 130mm까지 습식 천공합니다. 홀마다 비트를 인양하고 원형 코어와 슬러지를 회수한 뒤 청소 상태를 확인합니다."
+    "desc": "상단 참에 물통 2개를 쌓고 위쪽 통의 수중펌프에 호스를 연결하고 드릴과 펌프를 차단기형 5구 어댑터에 꽂아 Ø68×깊이 130mm까지 습식 천공합니다. 홀마다 비트를 인양하고 원형 코어와 슬러지를 회수한 뒤 청소 상태를 확인합니다."
   },
   {
     "step": 3,
@@ -11617,7 +11618,12 @@ body.is-3d-moving #btnExpand4dHandle {
       toolTrigger: new THREE.MeshStandardMaterial({color:new THREE.Color(0xac3930).convertSRGBToLinear(),roughness:.6}),
       hammerGrip: new THREE.MeshStandardMaterial({color:0xdca721,roughness:.62}),
       hoseBlue: new THREE.MeshStandardMaterial({color:0x2575ac,roughness:.43}),
+      wetPowerYellow: new THREE.MeshStandardMaterial({color:0xf4bd12,roughness:.66}),
+      wetPowerSwitch: new THREE.MeshStandardMaterial({color:0x9e341b,roughness:.48}),
+      wetBrass: new THREE.MeshStandardMaterial({color:0xb7a365,metalness:.65,roughness:.35}),
       tankWhite: new THREE.MeshStandardMaterial({color:0xe6edf0,roughness:.46}),
+      waterPail: new THREE.MeshStandardMaterial({color:0xf2f0eb,roughness:.58}),
+      pailWater: new THREE.MeshStandardMaterial({color:0x8cbdcb,roughness:.17,transparent:true,opacity:.43,depthWrite:false}),
       waterSpray: new THREE.MeshBasicMaterial({color:0x93ddf3,transparent:true,opacity:.42,depthWrite:false,side:THREE.DoubleSide}),
       coreHoleWall: new THREE.MeshStandardMaterial({
         color: 0x1e293b,
@@ -12058,6 +12064,11 @@ body.is-3d-moving #btnExpand4dHandle {
     }
 
     const LANDING_DEPTH = 2.2;
+    function getEntranceJamb(stairWidth, landingBackZ) {
+      const centerX = -stairWidth * .43;
+      const width = 2.35;
+      return {centerX, width, rightX:centerX + width / 2, z:landingBackZ + .03, sillDepth:.06};
+    }
     // 판석·붙임 페이스트·된비빔 모르타르의 합계는 기존 매립 기준 65mm.
     const STONE_BED = Object.freeze({stone:.030, paste:.004, mortar:.031, total:.065, rubble:.120, sand:.050, soil:.150});
     let pendingModelBuild = false;
@@ -12067,6 +12078,210 @@ body.is-3d-moving #btnExpand4dHandle {
       requestRender(true);
     }
 
+
+    // 국내 16L 페일의 입구·높이를 기준으로, 사진의 테이퍼가 보이도록 하부 반경을 조정했다.
+    const WATER_PAIL = Object.freeze({topRadius:.148, baseRadius:.120, height:.298, waterY:.254});
+    function findWetPailPosition(site,posts,sideSign){
+      const width=state.stairWidth/1000, margin=WATER_PAIL.topRadius+.008;
+      const front=-site.stairRun, split=-width*.58;
+      const leftRail=sideSign>0, xMin=leftRail?-width+margin:split+margin;
+      const xMax=leftRail?split-margin:-margin;
+      const preferredX=leftRail?-width+.49:posts[0].x-.72;
+      const matX=-width*.48, matZ=front-.65;
+      const mat=[matX-.675,matX+.675,matZ-.375,matZ+.375];
+      const rigEnvelopes=posts.map(pt=>[
+        pt.x+(leftRail?-.068:-.224),pt.x+(leftRail?.224:.068),pt.z-.067,pt.z+.167
+      ]);
+      const fits=(x,z,[lx,rx,bz,fz])=>Math.hypot(Math.max(lx-x,0,x-rx),Math.max(bz-z,0,z-fz))>=margin;
+      const xs=[THREE.MathUtils.clamp(preferredX,xMin,xMax)];
+      for(let x=xMin;x<xMax;x+=.020)xs.push(x);
+      xs.push(xMax);
+      xs.sort((a,b)=>Math.abs(a-preferredX)-Math.abs(b-preferredX));
+      for(let back=margin;back<=1.35;back+=.015){
+        const z=front-back;
+        const x=xs.find(x=>fits(x,z,mat)&&rigEnvelopes.every(bounds=>fits(x,z,bounds)));
+        if(x!==undefined)return new THREE.Vector3(x,site.height,z);
+      }
+      return new THREE.Vector3(xs[0],site.height,front-1.35);
+    }
+
+    function wetPowerCord(points, segments, radius, material, name, floorAt) {
+      const path = floorAt
+        ? new THREE.CatmullRomCurve3(points, false, 'catmullrom', .12)
+        : new THREE.CatmullRomCurve3(points);
+      if (floorAt) {
+        const pointOnCurve = path.getPoint.bind(path);
+        path.getPoint = (t, target) => {
+          const point = pointOnCurve(t, target);
+          point.y = Math.max(point.y, floorAt(point.x, point.z) + .012);
+          return point;
+        };
+      }
+      const cord = new THREE.Mesh(new THREE.TubeGeometry(path, segments, radius, 6, false), material);
+      cord.name = name;
+      return cord;
+    }
+
+    function getWetPowerSupply(site) {
+      const cached = envGroup.userData.wetPowerSupply;
+      if (cached?.root.parent === envGroup) return cached;
+
+      const v = (x, y, z) => new THREE.Vector3(x, y, z);
+      const floor = site.height;
+      const jamb = getEntranceJamb(state.stairWidth / 1000, -site.stairRun - LANDING_DEPTH);
+      const cordRadius = .006;
+      const cordY = floor + cordRadius + .0015;
+      const sillFrontZ = jamb.z + jamb.sillDepth / 2;
+      // 우측 문틀 바로 아래의 문턱 전면에서 바닥을 따라 인출한다.
+      const source = v(jamb.rightX, cordY, sillFrontZ + .001);
+      const root = new THREE.Group();
+      root.name = 'wet-work-power-station';
+      root.visible = false;
+      envGroup.add(root);
+
+      const strip = new THREE.Group();
+      strip.name = 'breaker-power-strip-five-sockets';
+      strip.position.set(jamb.rightX + .135, floor, jamb.z + .57);
+      root.add(strip);
+      const box = (parent, name, w, h, d, x, y, z, material) => {
+        const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+        part.name = name;
+        part.position.set(x, y, z);
+        parent.add(part);
+        return part;
+      };
+      const disk = (parent, name, radius, height, x, y, z, material) => {
+        const part = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 16), material);
+        part.name = name;
+        part.position.set(x, y, z);
+        parent.add(part);
+        return part;
+      };
+      const black = materials.toolBlack;
+      const white = materials.tankWhite;
+      const casing = new THREE.Group();
+      strip.add(casing);
+      box(casing, 'strip-base', .108, .015, .456, 0, .0075, 0, black);
+      box(casing, 'strip-insulated-body', .104, .028, .447, 0, .027, 0, white);
+      box(casing, 'breaker-switch-surround', .056, .005, .046, 0, .044, -.185, black);
+      box(casing, 'breaker-rocker', .035, .007, .031, 0, .050, -.185, materials.wetPowerSwitch).rotation.x = -.13;
+
+      const ports = Array.from({length: 5}, (_, index) => {
+        const z = -.113 + index * .072;
+        const socket = new THREE.Group();
+        socket.name = 'power-socket-' + (index + 1);
+        socket.position.z = z;
+        strip.add(socket);
+        disk(socket, 'socket-recess', .029, .004, 0, .043, 0, black);
+        disk(socket, 'insulating-recess-face', .022, .002, 0, .045, 0, white);
+        for (const x of [-.009, .009]) disk(socket, 'pin-hole', .0032, .001, x, .0465, 0, black);
+        const plug = new THREE.Group();
+        plug.name = 'inserted-plug-' + (index + 1);
+        plug.position.z = z;
+        plug.visible = false;
+        strip.add(plug);
+        box(plug, 'right-angle-plug-body', .056, .024, .037, -.008, .056, 0, black);
+        box(plug, 'plug-cable-strain-relief', .026, .010, .012, -.048, .054, 0, black);
+        mergeStaticGroup(socket);
+        mergeStaticGroup(plug);
+        return {plug, exit: v(strip.position.x - .061, floor + .054, strip.position.z + z)};
+      });
+      mergeStaticGroup(casing);
+
+      const end = v(strip.position.x, cordY, strip.position.z - .228);
+      const inlet = disk(root, 'strip-input-strain-relief', .0075, .028, end.x, end.y, end.z - .006, black);
+      inlet.rotation.x = Math.PI / 2;
+      root.add(wetPowerCord([
+        source, v(source.x, cordY, source.z + .072),
+        v(end.x - .022, cordY, end.z - .096), end
+      ], 30, cordRadius, materials.wetPowerYellow, 'yellow-jamb-supply-cord'));
+      const supply = {root, ports};
+      envGroup.userData.wetPowerSupply = supply;
+      return supply;
+    }
+
+    function connectWetEquipmentPower({parent, site, sideSign, tank, pumpPort, floorAt}) {
+      const supply = getWetPowerSupply(site);
+      const firstPort = sideSign < 0 ? 0 : 2;
+      const drillPort = supply.ports[firstPort];
+      const pumpSocket = supply.ports[firstPort + 1];
+      const v = (x, y, z) => new THREE.Vector3(x, y, z);
+      const rubber = materials.toolRubber;
+      const black = materials.toolBlack;
+      const root = new THREE.Group();
+      root.name = 'wet-tool-power-leads';
+      parent.add(root);
+      const x = tank.position.x, z = tank.position.z, floor = site.height;
+      const rimY = tank.position.y + 2 * WATER_PAIL.height;
+      const pumpExit = pumpSocket.exit;
+      const rearZ = Math.min(pumpExit.z - .045, z - .29);
+      const pumpLead = wetPowerCord([
+        pumpExit, v(pumpExit.x - .089, floor + .027, pumpExit.z),
+        v(pumpExit.x - .17, floor + .021, rearZ),
+        v(x, floor + .022, rearZ), v(x, floor + .026, z - .219),
+        v(x, rimY - .033, z - .174), v(x, rimY + .021, z - .161),
+        v(x, rimY + .023, z - .091), v(pumpPort.x, rimY - .035, z - .072),
+        v(pumpPort.x, pumpPort.y + .033, z - .075), pumpPort
+      ], 104, .0031, black, 'pump-mains-cord', () => floor);
+      root.add(pumpLead);
+
+      // 저점에서 모터까지 이어지는 여유선은 양끝을 고정하고 피드 높이만 반영한다.
+      const rise = .465;
+      const motorLead = wetPowerCord([
+        v(0, 0, 0), v(0, .115, -.011), v(0, .31, -.023),
+        v(0, rise, -.019), v(0, rise, .043)
+      ], 22, .0039, rubber, 'moving-drill-mains-cord');
+      root.add(motorLead);
+      const trunks = new Map();
+      let shownTrunk = null;
+      let shownPoint = null;
+      const matCenterX = -state.stairWidth / 1000 * .48;
+      const edgeLane = sideSign < 0
+        ? Math.min(-.035, Math.max(x + .22, matCenterX + .740))
+        : Math.max(-state.stairWidth / 1000 + .075, Math.min(x - .22, matCenterX - .740));
+      const laneX = Math.abs(edgeLane - x) >= .22 ? edgeLane : x + sideSign * .24;
+      const drillExit = drillPort.exit;
+      const backZ = Math.min(drillExit.z, z - .30);
+      const update = (point, cut, showDrill) => {
+        root.visible = pumpSocket.plug.visible = supply.root.visible = true;
+        drillPort.plug.visible = motorLead.visible = showDrill;
+        if (!showDrill) {
+          if (shownTrunk) shownTrunk.visible = false;
+          return;
+        }
+        if (shownPoint !== point) {
+          const motorX = point.x - .024 * sideSign;
+          const endZ = point.z - .105;
+          const endY = Math.max(point.floorY + .10, floorAt(motorX, endZ) + .012);
+          motorLead.position.set(motorX, endY, endZ);
+          let trunk = trunks.get(point);
+          if (!trunk) {
+            const crossZ = point.z - .225;
+            const approachZ = Math.abs(crossZ - z) < .245 ? Math.min(crossZ, z - .245) : crossZ;
+            trunk = wetPowerCord([
+              drillExit, v(drillExit.x - .085, floor + .031, drillExit.z),
+              v(drillExit.x - .13, floor + .020, backZ),
+              v(laneX, floor + .020, backZ),
+              v(laneX, point.floorY + .039, approachZ),
+              v(motorX, point.floorY + .112, approachZ),
+              v(motorX, point.floorY + .102, point.z - .146), motorLead.position.clone()
+            ], 104, .0039, rubber, 'drill-floor-mains-cord', floorAt);
+            trunks.set(point, trunk);
+            root.add(trunk);
+          }
+          if (shownTrunk) shownTrunk.visible = false;
+          shownTrunk = trunk;
+          shownPoint = point;
+        }
+        shownTrunk.visible = true;
+        motorLead.scale.y = (point.floorY + .565 + cut - motorLead.position.y) / rise;
+      };
+      const hide = () => {
+        root.visible = drillPort.plug.visible = pumpSocket.plug.visible = false;
+        supply.root.visible = supply.ports.some(({plug}) => plug.visible);
+      };
+      return {update, hide};
+    }
 
     // 사진의 고정식 습식 코어드릴: 베이스·마스트는 고정, 이송대·모터·비트만 하강한다. (구역 ①/② 공용 파라미터화)
     function createWetCoreEquipment(diameter,depth,postPositions,opts=null){
@@ -12103,6 +12318,8 @@ body.is-3d-moving #btnExpand4dHandle {
       cylinder(feed,.043,.058,.028,0,.307,0,paint,'tapered-spindle-housing');
       box(feed,.040,.063,.002,-.015,.553,.056,materials.tankWhite,'motor-rating-label');
       const switchMesh=box(feed,.014,.037,.017,.051,.510,.020,black,'motor-power-switch');switchMesh.rotation.z=-.08;
+      const motorGland=cylinder(feed,.009,.009,.020,-.024,.565,-.052,rubber,'drill-mains-gland',12);
+      motorGland.rotation.x=Math.PI/2;
       const handlePath=new THREE.CatmullRomCurve3([new THREE.Vector3(-.038,.665,0),new THREE.Vector3(-.034,.698,0),new THREE.Vector3(.034,.710,0),new THREE.Vector3(.040,.669,0)]);
       mesh(feed,new THREE.TubeGeometry(handlePath,12,.007,6,false),rubber,0,0,0,'top-carry-handle');
       box(feed,.075,.14,.075,.100,.491,.065,paint,'feed-carriage');
@@ -12123,73 +12340,147 @@ body.is-3d-moving #btnExpand4dHandle {
         const tooth=box(barrel,.008,.006,.004,Math.cos(angle)*radius,.004,Math.sin(angle)*radius,metal,'diamond-cutting-segment');tooth.rotation.y=-angle;
       }
       // 모터 측면 급수 스위블, 황동 커플링과 푸른 짧은 연결관 (공유 캐시 머티리얼로 추가 셰이더 0개)
-      if(!materials._wetBrass) materials._wetBrass = new THREE.MeshStandardMaterial({color:0xb7a365,metalness:.65,roughness:.35});
-      const brass = materials._wetBrass;
+      const brass = materials.wetBrass;
       const coupling=cylinder(feed,.008,.008,.044,.034,.291,.012,brass,'water-inlet-coupling',12);coupling.rotation.z=-Math.PI/2;
       const inletPath=new THREE.CatmullRomCurve3([new THREE.Vector3(.050,.291,.012),new THREE.Vector3(.067,.289,.014),new THREE.Vector3(.082,.268,.018)]);
       mesh(feed,new THREE.TubeGeometry(inletPath,8,.0055,8,false),materials.hoseBlue,0,0,0,'blue-inlet-tail');
       cylinder(feed,.0075,.0075,.017,.082,.264,.018,metal,'hose-quick-connector',12);
-      // 물통은 첫 타공점 근처의 안전 바닥에 놓이고 장비 이동과 무관하게 고정한다.
-      const tank=new THREE.Group();tank.name='portable-water-tank';const p0=postPositions[0];
-      if(opts?.tankPos) tank.position.copy(opts.tankPos);
-      else tank.position.set(p0.x-.48,p0.floorY,p0.z+.10);
-      cylinder(tank,.070,.065,.150,0,.075,0,materials.tankWhite,'water-tank-body',24);
-      cylinder(tank,.074,.074,.014,0,.157,0,materials.hoseBlue,'water-tank-lid',24);
-      cylinder(tank,.008,.008,.064,0,.193,0,black,'manual-pressure-pump',12);
-      cylinder(tank,.024,.024,.008,0,.228,0,rubber,'pump-handle',12);
-      const carry=mesh(tank,new THREE.TorusGeometry(.065,.0045,6,16,Math.PI),black,0,.137,0,'tank-carry-handle');
-      box(tank,.012,.085,.003,0,.083,.068,materials.hoseBlue,'water-level-gauge');
-      const outletDir = sideSign < 0 ? 1 : -1;
-      const outlet=cylinder(tank,.007,.007,.026,.068*outletDir,.153,0,metal,'water-tank-outlet',12);outlet.rotation.z=Math.PI/2;
-      // 호스 버퍼를 재사용해 재생 중 지오메트리·재질을 만들지 않는다.
-      const segments=40,radial=8,positions=new Float32Array((segments+1)*(radial+1)*3),normals=new Float32Array(positions.length),indices=[];
-      for(let i=0;i<segments;i++)for(let j=0;j<radial;j++){const a=i*(radial+1)+j,b=a+radial+1;indices.push(a,b,a+1,b,b+1,a+1);}
+      const site=getSiteProfile(), topPost=postPositions[postPositions.length-1];
+      const {topRadius,baseRadius,height,waterY}=WATER_PAIL;
+      const tank=new THREE.Group();tank.name='landing-gravity-water-supply';
+      tank.position.copy(findWetPailPosition(site,postPositions,sideSign));
+      const pailProfile=[
+        [0,0],[baseRadius-.004,0],[baseRadius,.004],[baseRadius+.001,.011],
+        [.138,.231],[.139,.242],[.145,.244],[.145,.249],[.140,.251],
+        [.143,.260],[.147,.262],[.147,.267],[.143,.269],
+        [.144,.284],[topRadius,.287],[topRadius,.294],[.146,height],
+        [.142,height],[.141,.294],[.136,.241],[baseRadius-.002,.016],[baseRadius-.005,.009],[0,.009]
+      ].map(([r,y])=>new THREE.Vector2(r,y));
+      const pailGeometry=new THREE.LatheGeometry(pailProfile,40);
+      mesh(tank,pailGeometry,materials.waterPail,0,height,0,'inverted-support-pail').rotation.x=Math.PI;
+      mesh(tank,pailGeometry,materials.waterPail,0,height,0,'open-water-pail');
+      const water=cylinder(tank,.136,.136,.001,0,height+waterY,0,materials.pailWater,'pail-water-surface',40);
+      water.castShadow=false;
+
+      // 재사용 버퍼. 공이 바뀔 때만 전체 경로를 표본화하고 천공 중에는 연결부 쪽 링만 변형한다.
+      const spacing=.024, capacity=88+Math.ceil((site.stairRun+2.5)/spacing), radial=8;
+      const positions=new Float32Array((capacity+1)*(radial+1)*3), normals=new Float32Array(positions.length), indices=[];
+      const ring=Array.from({length:radial+1},(_,j)=>[Math.cos(j*2*Math.PI/radial),Math.sin(j*2*Math.PI/radial)]);
+      for(let i=0;i<capacity;i++)for(let j=0;j<radial;j++){const a=i*(radial+1)+j,b=a+radial+1;indices.push(a,a+1,b,b,a+1,b+1);}
       const hoseGeometry=new THREE.BufferGeometry();hoseGeometry.setIndex(indices);
-      hoseGeometry.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));
-      hoseGeometry.setAttribute('normal',new THREE.BufferAttribute(normals,3).setUsage(THREE.DynamicDrawUsage));
+      const positionAttr=new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage);
+      const normalAttr=new THREE.BufferAttribute(normals,3).setUsage(THREE.DynamicDrawUsage);
+      hoseGeometry.setAttribute('position',positionAttr);hoseGeometry.setAttribute('normal',normalAttr);
       const hose=new THREE.Mesh(hoseGeometry,materials.hoseBlue);hose.name='continuous-water-supply-hose';hose.frustumCulled=false;
-      const flow=new THREE.InstancedMesh(new THREE.SphereGeometry(.0065,6,4),materials.waterSpray,4);flow.name='hose-water-flow';flow.frustumCulled=false;
       const spray=new THREE.Group();spray.name='wet-cut-cooling-water';
       const splash=mesh(spray,new THREE.RingGeometry(radius*.9,radius*1.7,24),materials.waterSpray,0,.002,0,'cooling-water-film');splash.rotation.x=-Math.PI/2;
       const drops=new THREE.InstancedMesh(new THREE.SphereGeometry(.003,5,4),materials.waterSpray,10);drops.frustumCulled=false;spray.add(drops);
-      const pathPoints=Array.from({length:5},()=>new THREE.Vector3()),curve=new THREE.CatmullRomCurve3(pathPoints);
-      const samples=Array.from({length:segments+1},()=>new THREE.Vector3()),normal=new THREE.Vector3(),binormal=new THREE.Vector3(),tangent=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),dummy=new THREE.Object3D();
-      const site=getSiteProfile();
-      const floorAt=z=>{let y=0;for(let i=0;i<site.count;i++)y+=site.rise*THREE.MathUtils.smoothstep(-i*site.tread-z,0,.045);return y;};
-      const clampFloor=v=>{
-        const minY = opts?.floorAtFn ? opts.floorAtFn(v.x, v.z) : floorAt(v.z-.045);
-        v.y=Math.max(v.y,minY+.012);
-        return v;
+      const pathPoints=Array.from({length:10},()=>new THREE.Vector3()),curve=new THREE.CatmullRomCurve3(pathPoints);
+      const samples=Array.from({length:capacity+1},()=>new THREE.Vector3());
+      const baseY=new Float32Array(capacity+1), minY=new Float32Array(capacity+1), weight=new Float32Array(capacity+1);
+      const normal=new THREE.Vector3(),binormal=new THREE.Vector3(),tangent=new THREE.Vector3(),up=new THREE.Vector3(0,1,0),dummy=new THREE.Object3D();
+      const floorAt=z=>{
+        let y=0;
+        for(let i=0;i<site.count;i++)y+=site.rise*THREE.MathUtils.smoothstep(.058-i*site.tread-z,0,.040);
+        return y;
       };
-      const update=(pt,subT,progress)=>{
-        rig.position.set(pt.x,pt.floorY,pt.z);
-        const cut=subT<.12?.04*(1-subT/.12):subT<.72?-depth*(subT-.12)/.60:-depth+(depth+.04)*(subT-.72)/.28;
-        feed.position.y=cut;barrel.rotation.y=progress*9;
-        const pumping=subT>=.10&&subT<.82;flow.visible=spray.visible=pumping;spray.position.set(pt.x,pt.floorY+.004,pt.z);
-        pathPoints[0].set(tank.position.x+.081*outletDir,tank.position.y+.153,tank.position.z);
-        pathPoints[1].set(tank.position.x+.17*outletDir,tank.position.y+.07,tank.position.z-.04);
-        pathPoints[2].set((tank.position.x+pt.x)/2,Math.min(tank.position.y,pt.floorY)+.04,(tank.position.z+pt.z)/2);
-        pathPoints[3].set(pt.x+.15*sideSign,pt.floorY+.12,pt.z-.045);
-        pathPoints[4].set(pt.x+.082*sideSign,pt.floorY+cut+.255,pt.z+.018);
-        for(let i=0;i<=segments;i++)clampFloor(curve.getPoint(i/segments,samples[i]));
-        for(let i=0;i<=segments;i++){
-          tangent.subVectors(samples[Math.min(segments,i+1)],samples[Math.max(0,i-1)]).normalize();
+      const defaultLane=topPost.x-.36, sourceX=tank.position.x, sourceZ=tank.position.z;
+      const laneX=sideSign>0?sourceX+.36:Math.abs(defaultLane-sourceX)>=.34?defaultLane:sourceX-.36;
+      const exitDir=Math.sign(laneX-sourceX);
+      const pump=new THREE.Group();pump.name='submersible-water-pump';
+      pump.position.set(.075*exitDir,height+.011,0);tank.add(pump);
+      box(pump,.059,.007,.066,0,.0035,0,rubber,'pump-base');
+      box(pump,.050,.046,.058,0,.027,0,black,'pump-casing');
+      cylinder(pump,.019,.019,.005,0,.0525,0,metal,'pump-head',16);
+      const pumpOutlet=cylinder(pump,.007,.008,.013,0,.0615,0,brass,'pump-hose-outlet',12);
+      for(const y of [.015,.024,.033])box(pump,.033,.004,.003,0,y,.030,rubber,'pump-intake-slot');
+      const pumpGland=cylinder(pump,.0045,.0045,.012,0,.031,-.029,rubber,'pump-mains-gland',10);
+      pumpGland.rotation.x=Math.PI/2;
+      const pumpPort=new THREE.Vector3(sourceX+pump.position.x,tank.position.y+pump.position.y+.031,sourceZ-.035);
+      const pumpHoseY=tank.position.y+pump.position.y+pumpOutlet.position.y+.0065;
+      mergeStaticGroup(pump);
+      let currentPoint=null, lastCut, endRing=0, movingStart=0;
+      const buildRoute=pt=>{
+        const rimY=tank.position.y+2*height;
+        // 수중펌프 토출구에서 시작한 호스를 상단 테두리 위로 넘겨 드릴 급수구에 연결한다.
+        pathPoints[0].set(sourceX+pump.position.x,pumpHoseY,sourceZ);
+        pathPoints[1].set(sourceX+.081*exitDir,rimY-.062,sourceZ);
+        pathPoints[2].set(sourceX+.101*exitDir,rimY+.022,sourceZ);
+        pathPoints[3].set(sourceX+.178*exitDir,rimY+.025,sourceZ);
+        pathPoints[4].set(sourceX+.225*exitDir,rimY-.062,sourceZ);
+        pathPoints[5].set(laneX,tank.position.y+.035,sourceZ);
+        // 최상단 작업점이 통 옆에 있을 때는 통 뒤쪽을 돌아 장비에 접근한다.
+        const approachZ=Math.abs(pt.z-sourceZ)<.25?Math.min(pt.z-.092,sourceZ-.215):pt.z-.092;
+        pathPoints[6].set(laneX,pt.floorY+.034,approachZ);
+        pathPoints[7].set(pt.x+.108*sideSign,pt.floorY+.129,approachZ);
+        pathPoints[8].set(pt.x+.103*sideSign,pt.floorY+.263,pt.z-.075);
+        pathPoints[9].set(pt.x+.082*sideSign,pt.floorY+.295,pt.z+.018);
+        const spanSegments=[8,8,8,8,15,Math.max(8,Math.ceil(Math.abs(sourceZ-approachZ)/spacing)),16,9,8];
+        endRing=0;
+        for(let span=0;span<spanSegments.length;span++){
+          const steps=spanSegments[span];
+          if(span===7)movingStart=endRing;
+          for(let i=0;i<steps;i++,endRing++){
+            const t=i/steps, v=curve.getPoint((span+t)/9,samples[endRing]);
+            // 참→계단 방향 코너를 여유 있게 넘고 석재 턱·매트 표면 위를 지난다.
+            const floor=opts?.floorAtFn ? opts.floorAtFn(v.x,v.z) : floorAt(v.z);
+            minY[endRing]=floor+.020;
+            baseY[endRing]=v.y;
+            weight[endRing]=span<7?0:span===7?THREE.MathUtils.smoothstep(t,0,1):1;
+          }
+        }
+        samples[endRing].copy(pathPoints[9]);baseY[endRing]=pathPoints[9].y;
+        minY[endRing]=pt.floorY+.020;weight[endRing]=1;
+        hoseGeometry.setDrawRange(0,endRing*radial*6);
+        currentPoint=pt;
+      };
+      const updateHose=(pt,cut)=>{
+        const rebuild=pt!==currentPoint;
+        if(rebuild)buildRoute(pt);
+        if(!rebuild&&cut===lastCut)return;
+        lastCut=cut;
+        const start=rebuild?0:movingStart;
+        for(let i=start;i<=endRing;i++)samples[i].y=Math.max(minY[i],baseY[i]+weight[i]*(cut-.04));
+        for(let i=Math.max(0,start-1);i<=endRing;i++){
+          tangent.subVectors(samples[Math.min(endRing,i+1)],samples[Math.max(0,i-1)]).normalize();
           if(Math.abs(tangent.y)>.98)normal.set(1,0,0);else normal.crossVectors(tangent,up).normalize();
           binormal.crossVectors(tangent,normal).normalize();
-          for(let j=0;j<=radial;j++){const angle=j*Math.PI*2/radial,c=Math.cos(angle),s=Math.sin(angle),k=(i*(radial+1)+j)*3;
+          for(let j=0;j<=radial;j++){const [c,s]=ring[j],k=(i*(radial+1)+j)*3;
             normals[k]=normal.x*c+binormal.x*s;normals[k+1]=normal.y*c+binormal.y*s;normals[k+2]=normal.z*c+binormal.z*s;
             positions[k]=samples[i].x+normals[k]*.0045;positions[k+1]=samples[i].y+normals[k+1]*.0045;positions[k+2]=samples[i].z+normals[k+2]*.0045;
           }
         }
-        hoseGeometry.attributes.position.needsUpdate=hoseGeometry.attributes.normal.needsUpdate=true;
-        for(let i=0;i<4;i++){clampFloor(curve.getPoint((progress*.35+i/4)%1,dummy.position));dummy.updateMatrix();flow.setMatrixAt(i,dummy.matrix);}flow.instanceMatrix.needsUpdate=true;
-        for(let i=0;i<10;i++){const a=i*Math.PI*.2,t=(progress*3+i*.1)%1;dummy.position.set(Math.cos(a)*(radius+.010+t*.016),.036*(1-t),Math.sin(a)*(radius+.010+t*.016));dummy.updateMatrix();drops.setMatrixAt(i,dummy.matrix);}drops.instanceMatrix.needsUpdate=true;
+        positionAttr.needsUpdate=normalAttr.needsUpdate=true;
       };
-      mergeStaticGroup(fixed);mergeStaticGroup(feed);mergeStaticGroup(barrel);mergeStaticGroup(tank);
+      let power;
+      const update=(pt,holePhase,progress)=>{
+        tank.visible=true;
+        rig.visible=holePhase<.82;
+        hose.visible=holePhase<.78;
+        rig.position.set(pt.x,pt.floorY,pt.z);
+        const subT=Math.min(1,holePhase/.78);
+        const cut=subT<.12?.04*(1-subT/.12):subT<.72?-depth*(subT-.12)/.60:-depth+(depth+.04)*(subT-.72)/.28;
+        feed.position.y=cut;barrel.rotation.y=progress*9;
+        power ??= connectWetEquipmentPower({parent:targetGroup,site,sideSign,tank,pumpPort,
+          floorAt:(x,z)=>sideSign>0 && x < -state.stairWidth/1000 ? opts.floorAtFn(x,z) : floorAt(z)});
+        power.update(pt,cut,rig.visible);
+        spray.visible=hose.visible&&subT>=.10&&subT<.82;
+        if(hose.visible)updateHose(pt,cut);
+        if(spray.visible){
+          spray.position.set(pt.x,pt.floorY+.004,pt.z);
+          for(let i=0;i<10;i++){const a=i*Math.PI*.2,t=(progress*3+i*.1)%1;dummy.position.set(Math.cos(a)*(radius+.010+t*.016),.036*(1-t),Math.sin(a)*(radius+.010+t*.016));dummy.updateMatrix();drops.setMatrixAt(i,dummy.matrix);}
+          drops.instanceMatrix.needsUpdate=true;
+        }
+      };
+      const hide=()=>{
+        rig.visible=tank.visible=hose.visible=spray.visible=false;
+        power?.hide();
+      };
+      mergeStaticGroup(fixed);mergeStaticGroup(feed);mergeStaticGroup(barrel);
       rig.userData.features=['cylindrical-orange-motor','gear-housing','top-handle','black-guide-mast','feed-carriage','dual-grip-crank','four-leveling-screws','U-base','hollow-black-core-barrel','diamond-cutting-segments','side-water-inlet'];
-      tank.visible=hose.visible=flow.visible=spray.visible=false;
-      targetGroup.add(tank,hose,flow,spray);
-      return {rig,fixed,feed,barrel,tank,hose,flow,spray,curve,update,depth,sideSign};
+      hide();
+      targetGroup.add(tank,hose,spray);
+      return {rig,fixed,feed,barrel,tank,hose,spray,update,hide,depth,sideSign};
     }
 
 
@@ -12209,6 +12500,7 @@ body.is-3d-moving #btnExpand4dHandle {
           levelMat: new THREE.MeshStandardMaterial({color:new THREE.Color(0xc8a93b).convertSRGBToLinear(),roughness:.5}),
           sealMat: new THREE.MeshStandardMaterial({color:0x1f2326,roughness:0.35,metalness:0.08}) // 진한 옥외용 흑회색 비오염성 실리콘 코킹
         };
+        Object.values(materials._wetProcMats).forEach(material=>sharedMaterials.add(material));
       }
       const {local,tapeMat,filmMat,slurryMat,levelMat,sealMat} = materials._wetProcMats;
       const mesh=(parent,geo,mat,x=0,y=0,z=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=false;parent.add(m);return m;};
@@ -12489,7 +12781,11 @@ body.is-3d-moving #btnExpand4dHandle {
       const environmentKey=JSON.stringify([state.stepCount,state.riserHeight,state.treadDepth,state.stairWidth,state.rampWidth,
         state.coreHoleDia,state.coreHoleDepth,state.edgeOffset,state.xrayMode||state.activeCamPreset==='coreCutaway',state.activeCamPreset==='underside',state.activeCamPreset==='rampCutaway',isAnchorMethod()]);
       const rebuildEnvironment=environmentKey!==cachedEnvironmentKey;
-      if(rebuildEnvironment)clearGroup(envGroup);
+      simRefs.wetDrill?.hide();
+      if(rebuildEnvironment){
+        clearGroup(envGroup);
+        delete envGroup.userData.wetPowerSupply;
+      }
       clearGroup(railingGroup);
       clearGroup(coreAssemblyGroup);
       clearGroup(sim4DGroup);
@@ -12933,8 +13229,9 @@ body.is-3d-moving #btnExpand4dHandle {
         }
       }
       const backZ=-totalRun-landingDepth-.15,wallFront=pillarZ-pillarD/2;
-      const frontFace=backZ+.16,doorCenter=-W_stair*.43,doorWidth=2.35,doorBase=totalRise,doorHeight=2.22;
-      const leftDoor=doorCenter-doorWidth/2,rightDoor=doorCenter+doorWidth/2;
+      const entranceJamb=getEntranceJamb(W_stair,-totalRun-landingDepth);
+      const frontFace=backZ+.16,doorCenter=entranceJamb.centerX,doorWidth=entranceJamb.width,doorBase=totalRise,doorHeight=2.22;
+      const leftDoor=doorCenter-doorWidth/2,rightDoor=entranceJamb.rightX;
       const facadeTop=4.95;
 
       // =====================================================================
@@ -13322,12 +13619,12 @@ body.is-3d-moving #btnExpand4dHandle {
         envGroup.add(unit);
       }
       // 외부 출입문: 상부 고정 유리, 양측 고정창, 얇은 금속 프레임, 열린 양개 강화유리문.
-      const doorZ=frontFace+.02,transomY=doorBase+2.0;
+      const doorZ=entranceJamb.z,transomY=doorBase+2.0;
       const entranceGlass = darkGlass.clone();
       entranceGlass.opacity = state.outdoorLight ? darkGlass.opacity : .24;
       envGroup.userData.entranceGlass = entranceGlass;
       for(const x of [leftDoor,leftDoor+.4,rightDoor-.4,rightDoor])piece('door-frame',.035,doorHeight,.055,x,doorBase+doorHeight/2,doorZ,steelMat);
-      for(const y of [doorBase,transomY,doorBase+doorHeight])piece('door-frame',doorWidth,.035,.06,doorCenter,y,doorZ,steelMat);
+      for(const y of [doorBase,transomY,doorBase+doorHeight])piece('door-frame',doorWidth,.035,entranceJamb.sillDepth,doorCenter,y,doorZ,steelMat);
       const transomGapH = Math.max(0.14, doorHeight - 2.00 - 0.04);
       piece('door-transom-glass',doorWidth-.07,transomGapH,.016,doorCenter,transomY+(doorHeight-2.00)/2,doorZ,entranceGlass).userData.mergeTransparent=true;
       for(const x of [leftDoor+.2,rightDoor-.2])piece('door-fixed-glass',.36,1.94,.016,x,doorBase+1.0,doorZ,entranceGlass).userData.mergeTransparent=true;
@@ -14836,6 +15133,7 @@ body.is-3d-moving #btnExpand4dHandle {
     }
 
     function buildLeftOpeningRailingScene() {
+      leftSimRefs.wetDrill?.hide();
       clearGroup(leftRailingGroup);
       clearGroup(leftCoreAssemblyGroup);
       clearGroup(leftSim4DGroup);
@@ -15245,13 +15543,11 @@ body.is-3d-moving #btnExpand4dHandle {
         leftEquipReady = true;
         leftSim4DGroup.remove(leftSimRefs.drillRig);
         if (!isAnchor) {
-          const p0 = leftSimRefs.postPositions[0];
-          const tankPos = new THREE.Vector3(p0.x + 0.46, totalRise, p0.z + 0.16);
-          const floorAtFn = (x) => (x <= curbRightEdgeX + 0.025 ? floorY : totalRise);
+          // 포치 안쪽 평탄면을 따라 배관하고, 끝 부분만 석재 턱 위의 급수구에 연결한다.
+          const floorAtFn = x => x < curbRightEdgeX+.025 ? floorY : totalRise;
           leftSimRefs.wetDrill = createWetCoreEquipment(D_core, H_core, leftSimRefs.postPositions, {
             parentGroup: leftSim4DGroup,
             sideSign: 1,
-            tankPos,
             floorAtFn
           });
           leftSimRefs.drillRig = leftSimRefs.wetDrill.rig;
@@ -15370,6 +15666,7 @@ body.is-3d-moving #btnExpand4dHandle {
 
       leftRailingRoot.visible = state.leftRailEnabled !== false;
       if (!leftRailingRoot.visible) {
+        leftSimRefs.wetDrill?.hide();
         requestRender(true);
         return;
       }
@@ -15389,26 +15686,23 @@ body.is-3d-moving #btnExpand4dHandle {
       const sectionView = Boolean(state.xrayMode || state.activeCamPreset === 'coreCutaway' || state.activeCamPreset === 'underside');
       const totalPosts = leftSimRefs.postPositions.length || 3;
       if (!anchorMode) {
-        const localCoreT = p >= 14 && p < 32 ? (p - 14) / 18 : 0;
+        const drilling=p>=WET_CORE_START&&p<WET_CORE_END;
+        const localCoreT=drilling?(p-WET_CORE_START)/(WET_CORE_END-WET_CORE_START):0;
         const activeCoreIdx = Math.min(totalPosts - 1, Math.floor(localCoreT * totalPosts));
         const subCoreT = (localCoreT * totalPosts) - activeCoreIdx;
         const showSubsurfaceCore = sectionView || p < 95;
 
         leftSimRefs.coreHoleLiners.forEach((liner, idx) => {
-          const isHoleDrilled = p >= 32 || (p >= 14 && (idx < activeCoreIdx || (idx === activeCoreIdx && subCoreT >= 0.12)));
+          const isHoleDrilled = p >= WET_CORE_END || (drilling && (idx < activeCoreIdx || (idx === activeCoreIdx && subCoreT >= 0.12)));
           liner.visible = showSubsurfaceCore && isHoleDrilled;
         });
 
-        // 습식 다이아몬드 코어드릴 + 가압 물통 + 연속 급수 호스 + 냉각수 분사 + 코어 슬러그 인양 (14% ~ 32%)
+        // 습식 코어드릴의 상부 참 낙차 급수와 코어 슬러그 인양 (14% ~ 32%)
         if (leftSimRefs.drillRig) {
-          if (p >= 14 && p < 32 && totalPosts > 0) {
+          if (drilling && totalPosts > 0) {
             const pt = leftSimRefs.postPositions[activeCoreIdx];
             if (leftSimRefs.wetDrill) {
-              const wet = leftSimRefs.wetDrill;
-              wet.tank.visible = wet.hose.visible = subCoreT < 0.78;
-              wet.update(pt, Math.min(1, subCoreT / 0.78), p);
-              wet.rig.visible = subCoreT < 0.82;
-              if (subCoreT >= 0.78) wet.flow.visible = wet.spray.visible = false;
+              leftSimRefs.wetDrill.update(pt, subCoreT, p);
             } else {
               leftSimRefs.drillRig.visible = true;
               leftSimRefs.drillRig.position.set(pt.x, pt.floorY, pt.z);
@@ -15425,10 +15719,7 @@ body.is-3d-moving #btnExpand4dHandle {
             });
           } else {
             leftSimRefs.drillRig.visible = false;
-            if (leftSimRefs.wetDrill) {
-              const wet = leftSimRefs.wetDrill;
-              wet.tank.visible = wet.hose.visible = wet.flow.visible = wet.spray.visible = false;
-            }
+            leftSimRefs.wetDrill?.hide();
             leftSimRefs.coreSlugs.forEach(s => { s.mesh.visible = false; });
           }
         }
@@ -16498,10 +16789,10 @@ body.is-3d-moving #btnExpand4dHandle {
 
       // 2) 습식 코어드릴 장비 및 코어 슬러그 인양 애니메이션 (Step 2: 14 ~ 32%)
       if (simRefs.drillRig) {
-        if (!anchorMode && p >= 14 && p < 32 && simRefs.postPositions.length > 0) {
+        if (!anchorMode && p >= WET_CORE_START && p < WET_CORE_END && simRefs.postPositions.length > 0) {
           simRefs.drillRig.visible = true;
-          const localT = (p - 14) / (32 - 14); // 0 ~ 1
-          const drillPoints=anchorMode?simRefs.anchorPositions:simRefs.postPositions;
+          const localT = (p-WET_CORE_START)/(WET_CORE_END-WET_CORE_START);
+          const drillPoints=simRefs.postPositions;
           const totalPosts = drillPoints.length;
           const activeIdx = Math.min(totalPosts - 1, Math.floor(localT * totalPosts));
           const subT = (localT * totalPosts) - activeIdx; // 0 ~ 1 per hole
@@ -16509,9 +16800,7 @@ body.is-3d-moving #btnExpand4dHandle {
           // 전반부(0~0.6)는 타공 하강, 후반부(0.6~1.0)는 코어 슬러그 인양 상승
           const drillOffset = subT < 0.6 ? -(subT / 0.6) * 0.11 : -0.11 + ((subT - 0.6) / 0.4) * 0.22;
           if(simRefs.wetDrill){
-            const wet=simRefs.wetDrill;wet.tank.visible=wet.hose.visible=true;wet.update(pt,Math.min(1,subT/.78),p);
-            wet.rig.visible=subT<.82;wet.tank.visible=wet.hose.visible=subT<.78;
-            if(subT>=.78)wet.flow.visible=wet.spray.visible=false;
+            simRefs.wetDrill.update(pt,subT,p);
           }else simRefs.drillRig.position.set(pt.x, pt.floorY + Math.max(0, drillOffset), pt.z);
 
           simRefs.coreSlugs.forEach((slug, idx) => {
@@ -16526,7 +16815,7 @@ body.is-3d-moving #btnExpand4dHandle {
           });
         } else {
           simRefs.drillRig.visible = false;
-          if(simRefs.wetDrill){const wet=simRefs.wetDrill;wet.tank.visible=wet.hose.visible=wet.flow.visible=wet.spray.visible=false;}
+          simRefs.wetDrill?.hide();
           simRefs.coreSlugs.forEach((s) => { s.mesh.visible = false; });
         }
       }
@@ -16886,7 +17175,7 @@ body.is-3d-moving #btnExpand4dHandle {
       }
       if(!isAnchorMethod())bomRows.push(
         {name:'방수 보양·마스킹',spec:'보호 필름·테이프 · 천공·충진 중 바닥 보호',qty:postCount+'개소'},
-        {name:'급수·오수 회수',spec:'급수 호스·물통·습식 흡입 · 코어/슬러지 회수',qty:'1식'},
+        {name:'급수·오수 회수',spec:'상단 참 급수통 2개·수중펌프·급수 호스·차단기형 5구 전원 어댑터·습식 흡입',qty:'1식'},
         {name:'비오염성 코킹',spec:'좌대·바닥 접점 둘레 마감 · 보양 제거',qty:postCount+'개소'}
       );
       document.getElementById('bomTableBody').innerHTML = bomRows.map((r) => `
@@ -24197,7 +24486,7 @@ body.is-3d-moving #btnExpand4dHandle {
           admin: '27,448'
         },
         savingBreakdown: [
-          { cat: '공도구·장비 1회 동원 공유', amt: '₩ 108,000', detail: '습식 코어드릴·가압물통·슬러지청소기·레이저·실리콘건 1회 렌탈/동원 공유(자재렌탈 -90,000 + 경비손료 -18,000)' },
+          { cat: '공도구·장비 1회 동원 공유', amt: '₩ 108,000', detail: '습식 코어드릴·낙차 급수통·슬러지청소기·레이저·실리콘건 1회 렌탈/동원 공유(자재렌탈 -90,000 + 경비손료 -18,000)' },
           { cat: '6m 정척 네스팅·지그·운송 통합', amt: '₩ 90,000', detail: 'STS304 Ø50.8/Ø25.4 6m 정척 파이프 합산 절단(로스율 10%→4%) + 공장 지그 1회 세팅 + 화물 1회 통합 반입' },
           { cat: 'KICT 표준품셈 중복 공량 제거', amt: '₩ 104,872', detail: '동일 현장 연속 시공으로 보양·양중·세팅·청소 준비율 중복 -0.46인(220.8분) 제거 (노임단가 100% 유지)' },
           { cat: '법정 7종 간접비 비례 연동 절감', amt: '₩ 27,841', detail: '국민4.75%·건강3.595%·요양12.95%·고용1.01%·산재3.56%·산안비2.93%·일반관리비5.0% 원안 요율 100% 준수 자동 연동' }
@@ -24453,7 +24742,7 @@ body.is-3d-moving #btnExpand4dHandle {
         } else if (tipKey === 'expense') {
           title = '[①+② 동시합동] 3. 기계경비 (공도구 1회 동원 공유 절감)';
           formula = `${curData.expenseSpec} = <b>₩ ${curData.expenseCost}</b>`;
-          unitCost = `습식 코어드릴·가압물통·슬러지집진기·레이저·실리콘건(또는 해머드릴·토크지그) 1회 동원 공유로 중복 손료 제거`;
+          unitCost = `습식 코어드릴·낙차 급수통·슬러지집진기·레이저·실리콘건(또는 해머드릴·토크지그) 1회 동원 공유로 중복 손료 제거`;
           laborDeriv = `장비 가동 연동: 총 현장작업 <b>${drv.totalMin}</b> 동안 1회 세팅 장비 연속 가동`;
           conversion = `총 ${totalPosts}지주 기준 개소당 경비 <b>₩${Math.round(parseWonNum(curData.expenseCost) / totalPosts).toLocaleString()}</b>`;
         } else if (tipKey === 'indirect') {
@@ -24549,7 +24838,7 @@ body.is-3d-moving #btnExpand4dHandle {
               </span>
             </div>
             <p class="text-[11px] text-slate-200 leading-relaxed">
-              구역 ①(우측 경사로 4지주)과 구역 ②(좌측 석재턱 3지주)를 <b>동일 현장·동일 1일 공정으로 합동 시공</b>할 경우, <b>습식 코어드릴·가압물통·슬러지 집진기·레이저·실리콘건(또는 해머드릴·토크지그·TIG용접기)의 중복 동원·손료를 제거</b>하고, <b>STS304 6m 정척 파이프 합산 네스팅</b> 및 <b>KICT 표준품셈 중복 준비·보양 공량 제거</b>를 적용한 통합 적산표입니다. <b>4대보험·산업안전보건관리비(2.93%)·시중노임단가·KDS 구조안전 기준은 100% 법령 원안 준수</b>했습니다.
+              구역 ①(우측 경사로 4지주)과 구역 ②(좌측 석재턱 3지주)를 <b>동일 현장·동일 1일 공정으로 합동 시공</b>할 경우, <b>습식 코어드릴·낙차 급수통·슬러지 집진기·레이저·실리콘건(또는 해머드릴·토크지그·TIG용접기)의 중복 동원·손료를 제거</b>하고, <b>STS304 6m 정척 파이프 합산 네스팅</b> 및 <b>KICT 표준품셈 중복 준비·보양 공량 제거</b>를 적용한 통합 적산표입니다. <b>4대보험·산업안전보건관리비(2.93%)·시중노임단가·KDS 구조안전 기준은 100% 법령 원안 준수</b>했습니다.
             </p>
           </div>
 
@@ -24989,7 +25278,7 @@ body.is-3d-moving #btnExpand4dHandle {
               <div class="bg-slate-950/90 border border-sky-500/40 rounded-xl p-3 space-y-1.5">
                 <div class="font-extrabold text-sky-300">🛠️ 구역 ①+② 동시 시공 공도구·자재 공동 활용 내역 (B공법 기준)</div>
                 <ul class="space-y-1 text-slate-200">
-                  <li>• <b>습식 다이아몬드 코어드릴 (D68~70) + 가압 물통:</b> 구역① 4공 → 구역② 3공 연속 천공 (렌탈·운반 1회 공유 <b class="text-emerald-300">-₩90,000</b>, 추가 3공 비트 마모 실비 ₩18,000만 계상)</li>
+                  <li>• <b>습식 다이아몬드 코어드릴 (D68~70) + 낙차 급수통:</b> 구역① 4공 → 구역② 3공 연속 천공 (렌탈·운반 1회 공유 <b class="text-emerald-300">-₩90,000</b>, 추가 3공 비트 마모 실비 ₩18,000만 계상)</li>
                   <li>• <b>습식 슬러지 진공청소기 + 레이저 레벨기 + 360° 실리콘건:</b> 2개 구역 당일 연속 공동 투입 (중복 경비 손료 <b class="text-emerald-300">-₩18,000</b>)</li>
                   <li>• <b>60MPa 무수축 그라우트(25kg 1포) &amp; 비오염 실리콘:</b> 총 7공 소요량 20.1kg ≤ 1포(25kg) 단일 포장 공동 소진</li>
                   <li>• <b>STS304 6m 정척 파이프 합산 네스팅 + 공장 지그 1회 세팅:</b> Ø50.8 11.33m(2본)·Ø25.4 21.64m(4본) 잔재 12m 감축 (<b class="text-emerald-300">-₩90,000</b>)</li>
