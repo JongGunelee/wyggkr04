@@ -9,6 +9,7 @@
     <link rel="dns-prefetch" href="https://jonggunelee.github.io">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+    <link rel="preconnect" href="https://api.github.com" crossorigin>
     <link rel="dns-prefetch" href="https://api.github.com">
     <link rel="dns-prefetch" href="https://raw.githubusercontent.com">
     <title>2026년 8월 월간 회의 안건</title>
@@ -5819,6 +5820,10 @@
             border-radius: 7px;
             font-size: 12.5px;
         }
+        .web-save-pat-masked {
+            -webkit-text-security: disc;
+            text-security: disc;
+        }
         .web-save-result-links {
             display: none;
             flex-direction: column;
@@ -5884,6 +5889,11 @@
             .web-save-dialog-footer button {
                 min-height: 44px;
                 touch-action: manipulation;
+            }
+            .web-save-pat-box input[type="text"],
+            .web-save-pat-box input[type="password"] {
+                font-size: 16px;
+                min-height: 44px;
             }
             .web-save-dialog-footer {
                 padding-bottom: max(12px, env(safe-area-inset-bottom));
@@ -8089,7 +8099,7 @@
                 <div class="web-save-pat-box" id="webSavePatBox">
                     <div style="font-weight:700; color:#92400e; line-height:1.45;" id="webSavePatHint">GitHub PAT 직접 입력 (저장 HTML에는 절대 포함되지 않습니다)</div>
                     <div id="webSavePatGuide" style="display:none; font-size:11.5px; color:#78350f; line-height:1.5; background:#fef3c7; padding:7px 9px; border-radius:6px;"></div>
-                    <input type="password" id="webSavePatInput" placeholder="ghp_... 또는 github_pat_... (wyggkr Contents 쓰기 권한 필요)" autocomplete="off" spellcheck="false">
+                    <input type="text" id="webSavePatInput" class="web-save-pat-masked" placeholder="ghp_... 또는 github_pat_... (wyggkr Contents 쓰기 권한 필요)" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" readonly="">
                     <label style="display:flex; align-items:center; gap:6px; font-size:11.5px; color:#78350f; font-weight:700; cursor:pointer;">
                         <input type="checkbox" id="webSavePatSaveVaultCheck" checked style="width:14px; height:14px;">
                         이 브라우저에 암호화 보관 (기본 간편키 2026xlsb · 다음부터 재입력 불필요)
@@ -9078,8 +9088,18 @@
                 }
                 const clonedWebSavePatInput = targetDoc.getElementById('webSavePatInput');
                 if (clonedWebSavePatInput) {
+                    clonedWebSavePatInput.type = 'text';
+                    clonedWebSavePatInput.classList.add('web-save-pat-masked');
                     clonedWebSavePatInput.value = '';
                     clonedWebSavePatInput.removeAttribute('value');
+                    clonedWebSavePatInput.removeAttribute('name');
+                    clonedWebSavePatInput.removeAttribute('data-user-edited');
+                    clonedWebSavePatInput.removeAttribute('data-autofill-hardened');
+                    clonedWebSavePatInput.setAttribute('readonly', '');
+                    clonedWebSavePatInput.setAttribute('autocomplete', 'off');
+                    clonedWebSavePatInput.setAttribute('data-lpignore', 'true');
+                    clonedWebSavePatInput.setAttribute('data-1p-ignore', 'true');
+                    clonedWebSavePatInput.setAttribute('data-form-type', 'other');
                 }
                 const clonedWebSavePatSaveCheck = targetDoc.getElementById('webSavePatSaveVaultCheck');
                 if (clonedWebSavePatSaveCheck) clonedWebSavePatSaveCheck.setAttribute('checked', '');
@@ -9162,6 +9182,7 @@
                         img.style.objectFit = 'contain';
                         img.style.display = 'block';
                         img.removeAttribute('height');
+                        if (!img.getAttribute('decoding')) img.setAttribute('decoding', 'async');
                         if (img.naturalWidth && img.naturalHeight) {
                             img.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
                         }
@@ -12817,14 +12838,18 @@ function clampImagesToContainers(scope = contentArea) {
             }
 
             // --- START: 시각적 '미작성 월' 관리 기능 ---
-            function loadNavigatorStatusBridge() {
-                if (window.MeetingNavigatorStatusBridge) return Promise.resolve(window.MeetingNavigatorStatusBridge);
-                return navigatorStatusBridgeSources.reduce((promise, source) => promise.catch(() => new Promise((resolve, reject) => {
+            let _monthlyBridgeLoadPromise = null;
+            function loadSingleMonthlyBridgeScript(source, timeoutMs = 4500) {
+                return new Promise((resolve, reject) => {
+                    if (window.MeetingNavigatorStatusBridge) {
+                        resolve(window.MeetingNavigatorStatusBridge);
+                        return;
+                    }
                     const script = document.createElement('script');
                     const timeout = window.setTimeout(() => {
                         script.remove();
                         reject(new Error('GitHub 상태 연결 시간이 초과되었습니다.'));
-                    }, 5000);
+                    }, timeoutMs);
                     script.src = source;
                     script.async = true;
                     script.onload = () => {
@@ -12839,7 +12864,69 @@ function clampImagesToContainers(scope = contentArea) {
                         reject(new Error('GitHub 상태 연결 모듈을 불러오지 못했습니다.'));
                     };
                     document.head.appendChild(script);
-                })), Promise.reject(new Error('GitHub 상태 연결 시작')));
+                });
+            }
+
+            function loadNavigatorStatusBridge() {
+                if (window.MeetingNavigatorStatusBridge) return Promise.resolve(window.MeetingNavigatorStatusBridge);
+                if (_monthlyBridgeLoadPromise) return _monthlyBridgeLoadPromise;
+
+                // [부팅 지연 단축 최적화] 로컬 패키지 우선 -> 원격 소스는 900ms 헤지 병렬 레이스(최대 4.5초 타임아웃)
+                _monthlyBridgeLoadPromise = (async () => {
+                    const sources = navigatorStatusBridgeSources.slice();
+                    if (sources.length === 0) throw new Error('GitHub 상태 연결 소스가 없습니다.');
+
+                    if (localNavigatorStatusBridgeSource && sources[0] === localNavigatorStatusBridgeSource) {
+                        try {
+                            return await loadSingleMonthlyBridgeScript(sources.shift(), 1800);
+                        } catch (_) {}
+                    }
+                    if (sources.length === 1) {
+                        return await loadSingleMonthlyBridgeScript(sources[0], 4500);
+                    }
+
+                    return await new Promise((resolve, reject) => {
+                        let settled = false;
+                        let failures = 0;
+                        let hedgeTimer = null;
+                        let secondaryStarted = false;
+                        const errors = [];
+
+                        const finish = (bridge) => {
+                            if (settled) return;
+                            settled = true;
+                            if (hedgeTimer) window.clearTimeout(hedgeTimer);
+                            resolve(bridge);
+                        };
+                        const failOne = (err) => {
+                            errors.push(err);
+                            failures += 1;
+                            if (!secondaryStarted && sources.length > 1) {
+                                startSource(1);
+                                return;
+                            }
+                            if (!settled && failures >= sources.length) {
+                                settled = true;
+                                if (hedgeTimer) window.clearTimeout(hedgeTimer);
+                                reject(errors[errors.length - 1] || new Error('GitHub 상태 연결 모듈을 불러오지 못했습니다.'));
+                            }
+                        };
+                        const startSource = (idx) => {
+                            if (idx >= sources.length || settled) return;
+                            if (idx === 1) secondaryStarted = true;
+                            loadSingleMonthlyBridgeScript(sources[idx], 4500).then(finish, failOne);
+                        };
+
+                        startSource(0);
+                        hedgeTimer = window.setTimeout(() => {
+                            if (!settled && !secondaryStarted) startSource(1);
+                        }, 900);
+                    });
+                })().catch((err) => {
+                    _monthlyBridgeLoadPromise = null;
+                    throw err;
+                });
+                return _monthlyBridgeLoadPromise;
             }
 
             function setMonthlyGithubStatus(text, state = 'waiting') {
@@ -17100,6 +17187,11 @@ function clampImagesToContainers(scope = contentArea) {
                 function getTokenFromStorage() {
                     try {
                         if (isLikelyGithubToken(customSessionToken)) return String(customSessionToken).trim();
+                        const bridgeToken = String(window.MeetingGithubCredential?.getSessionToken?.() || '').trim();
+                        if (isLikelyGithubToken(bridgeToken)) {
+                            customSessionToken = bridgeToken;
+                            return bridgeToken;
+                        }
                         const legacyToken = String(localStorage.getItem(config.patKey) || '').trim();
                         if (!legacyToken) return '';
                         if (!isLikelyGithubToken(legacyToken)) {
@@ -17412,9 +17504,25 @@ function clampImagesToContainers(scope = contentArea) {
                 }
 
                 async function ensureToken(options = {}) {
-                    // 1. 모달에서 사용자가 직접 PAT를 입력한 경우 최우선 적용 (옵션 체크 시 브라우저 전용 볼트에 암호화 저장)
+                    // 1. 모달에서 사용자가 직접 PAT 입력창(#webSavePatBox)을 열고 입력한 경우에만 수동 PAT 우선 적용
+                    // (숨겨진 입력창에 브라우저 비밀번호 관리자가 자동완성한 값을 PAT로 오인하는 오류 원천 차단)
+                    const patBox = document.getElementById('webSavePatBox');
                     const patInput = document.getElementById('webSavePatInput');
-                    const enteredPat = String(patInput?.value || '').trim();
+                    const isPatBoxVisible = Boolean(patBox && patBox.classList.contains('visible'));
+                    let enteredPat = String(patInput?.value || '').trim();
+
+                    if (!isPatBoxVisible) {
+                        if (patInput && enteredPat) {
+                            patInput.value = '';
+                            delete patInput.dataset.userEdited;
+                            patInput.readOnly = true;
+                        }
+                        enteredPat = '';
+                    } else if (enteredPat && !isLikelyGithubToken(enteredPat) && patInput?.dataset?.userEdited !== 'true') {
+                        patInput.value = '';
+                        enteredPat = '';
+                    }
+
                     if (enteredPat) {
                         if (!isLikelyGithubToken(enteredPat)) {
                             throw new Error('입력한 GitHub PAT 형식이 올바르지 않습니다 (ghp_ 또는 github_pat_로 시작해야 합니다).');
@@ -18038,10 +18146,21 @@ function clampImagesToContainers(scope = contentArea) {
                     if (linksEl) { linksEl.classList.remove('visible'); linksEl.replaceChildren(); }
                     const guideEl = document.getElementById('webSavePatGuide');
                     if (guideEl) { guideEl.style.display = 'none'; guideEl.replaceChildren(); }
+                    const patBox = document.getElementById('webSavePatBox');
+                    const patInput = document.getElementById('webSavePatInput');
+                    if (patBox) patBox.classList.remove('visible');
+                    if (patInput) {
+                        patInput.value = '';
+                        delete patInput.dataset.userEdited;
+                        patInput.readOnly = true;
+                    }
                     resetModalSteps();
                     modal.classList.add('active');
                     modal.setAttribute('aria-hidden', 'false');
                     refreshTargetPreview();
+                    if (!getTokenFromStorage()) {
+                        void fetchRemoteTokenVault().catch(() => {});
+                    }
                 }
 
                 function closeModal() {
@@ -18054,6 +18173,14 @@ function clampImagesToContainers(scope = contentArea) {
                         modal.classList.remove('active');
                         modal.setAttribute('aria-hidden', 'true');
                     }
+                    const patBox = document.getElementById('webSavePatBox');
+                    const patInput = document.getElementById('webSavePatInput');
+                    if (patBox) patBox.classList.remove('visible');
+                    if (patInput) {
+                        patInput.value = '';
+                        delete patInput.dataset.userEdited;
+                        patInput.readOnly = true;
+                    }
                     cachedSnapshot = null;
                 }
 
@@ -18064,15 +18191,62 @@ function clampImagesToContainers(scope = contentArea) {
                         openBtn.dataset.webSaveBound = 'true';
                         openBtn.addEventListener('click', openModal);
                     }
+                    const patInput = document.getElementById('webSavePatInput');
+                    if (patInput && !patInput.dataset.autofillHardened) {
+                        patInput.dataset.autofillHardened = 'true';
+                        patInput.type = 'text';
+                        patInput.classList.add('web-save-pat-masked');
+                        hardenSensitivePromptInput(patInput, 'modal_pat');
+                        patInput.value = '';
+                        patInput.readOnly = true;
+                        const unlockPatInputIfVisible = () => {
+                            const pb = document.getElementById('webSavePatBox');
+                            if (pb && pb.classList.contains('visible')) {
+                                patInput.readOnly = false;
+                            }
+                        };
+                        patInput.addEventListener('pointerdown', unlockPatInputIfVisible);
+                        patInput.addEventListener('focus', unlockPatInputIfVisible);
+                        patInput.addEventListener('input', (ev) => {
+                            const pb = document.getElementById('webSavePatBox');
+                            if (!pb || !pb.classList.contains('visible')) {
+                                patInput.value = '';
+                                delete patInput.dataset.userEdited;
+                                return;
+                            }
+                            if (ev.isTrusted && patInput.value.trim()) {
+                                patInput.dataset.userEdited = 'true';
+                            } else if (!patInput.value.trim()) {
+                                delete patInput.dataset.userEdited;
+                            }
+                        });
+                        patInput.addEventListener('paste', () => {
+                            const pb = document.getElementById('webSavePatBox');
+                            if (pb && pb.classList.contains('visible')) {
+                                patInput.readOnly = false;
+                                patInput.dataset.userEdited = 'true';
+                            }
+                        });
+                    }
                     document.getElementById('webSaveModalCloseBtn')?.addEventListener('click', closeModal);
                     document.getElementById('webSaveCancelBtn')?.addEventListener('click', closeModal);
                     document.getElementById('webSaveConfirmBtn')?.addEventListener('click', () => { void deploy(); });
                     document.getElementById('webSaveTogglePatBtn')?.addEventListener('click', () => {
                         const patBox = document.getElementById('webSavePatBox');
+                        const inp = document.getElementById('webSavePatInput');
                         if (!patBox) return;
-                        patBox.classList.toggle('visible');
-                        if (patBox.classList.contains('visible')) {
-                            document.getElementById('webSavePatInput')?.focus();
+                        const willOpen = !patBox.classList.contains('visible');
+                        patBox.classList.toggle('visible', willOpen);
+                        if (inp) {
+                            if (willOpen) {
+                                if (inp.dataset.userEdited !== 'true') inp.value = '';
+                                inp.readOnly = false;
+                                inp.focus();
+                            } else {
+                                inp.value = '';
+                                delete inp.dataset.userEdited;
+                                inp.readOnly = true;
+                            }
                         }
                     });
                     modal?.addEventListener('click', (e) => {
