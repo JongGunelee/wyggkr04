@@ -63175,6 +63175,91 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
         // [FIX-S20] \uc804\uc5ed \ub178\ucd9c: getSettlementDataset()\uc5d0\uc11c \uc811\uadfc \ud544\uc694
         window.getFilterAwareDataset = getFilterAwareDataset;
 
+        // [SETTLEMENT-FILTER-SYNC-20261213] Canonical external-filter dataset & summary for '정산 검토' & '정산' modal
+        function getExternalFilteredProjectsForSettlement(options) {
+            const opts = options || {};
+            const yearBasis = opts.yearBasis || 'union';
+            const excludeReviewLegend = !!opts.excludeSettlementReviewLegend;
+            const hasReviewLegend = !!(legendStatusFilter && String(legendStatusFilter).indexOf('정산검토:') === 0);
+            if (excludeReviewLegend && hasReviewLegend) {
+                const prevLegend = legendStatusFilter;
+                const prevCache = filteredDataCache;
+                const prevCacheKey = filteredDataCacheKey;
+                legendStatusFilter = null;
+                try {
+                    const scoped = getFilteredAndSortedData(false, yearBasis);
+                    return Array.isArray(scoped) ? scoped.slice() : [];
+                } finally {
+                    legendStatusFilter = prevLegend;
+                    filteredDataCache = prevCache;
+                    filteredDataCacheKey = prevCacheKey;
+                }
+            }
+            const scoped = getFilteredAndSortedData(false, yearBasis);
+            return Array.isArray(scoped) ? scoped.slice() : [];
+        }
+
+        function getExternalFilterSummaryForSettlement(options) {
+            const opts = options || {};
+            const excludeReviewLegend = !!opts.excludeSettlementReviewLegend;
+            const items = [];
+            try {
+                const cfc = document.getElementById('customFilterContainer');
+                if (cfc) {
+                    cfc.querySelectorAll('select').forEach(sel => {
+                        const val = String(sel.value || '').trim();
+                        if (!val || val === 'all') return;
+                        let label = '';
+                        const fk = sel.dataset && sel.dataset.filterKey;
+                        if (sel.id === 'customer-filter' || fk === '__customer_direct__') label = '고객사';
+                        else if (sel.id === 'contractor-filter' || fk === '__contractor_direct__') label = '시공사';
+                        else if (fk === 'manualSettlementDate') label = '정산월';
+                        else {
+                            const firstOpt = sel.options && sel.options[0] ? String(sel.options[0].textContent || '').trim() : '';
+                            label = (firstOpt && firstOpt !== '전체') ? firstOpt : String(fk || '필터');
+                        }
+                        const optText = (sel.selectedOptions && sel.selectedOptions[0]) ? String(sel.selectedOptions[0].textContent || val).trim() : val;
+                        items.push(label + ': ' + optText);
+                    });
+                }
+            } catch (e) { }
+            try {
+                const tt = document.getElementById('taskTypeFilter');
+                if (tt && tt.value && tt.value !== 'all') {
+                    const txt = (tt.selectedOptions && tt.selectedOptions[0]) ? String(tt.selectedOptions[0].textContent || tt.value).trim() : tt.value;
+                    items.push('작업유형: ' + txt);
+                }
+            } catch (e) { }
+            try {
+                const pf = document.getElementById('progressFilter');
+                if (pf && pf.value && pf.value !== 'all') {
+                    const txt = (pf.selectedOptions && pf.selectedOptions[0]) ? String(pf.selectedOptions[0].textContent || pf.value).trim() : pf.value;
+                    items.push('진행률: ' + txt);
+                }
+            } catch (e) { }
+            try {
+                const si = document.getElementById('searchInput');
+                const term = String(si && si.value || '').trim();
+                if (term) items.push('검색: ' + term);
+            } catch (e) { }
+            try {
+                if (legendStatusFilter) {
+                    const lf = String(legendStatusFilter);
+                    if (!(excludeReviewLegend && lf.indexOf('정산검토:') === 0)) {
+                        items.push('범례: ' + lf.replace(/^정산검토:/, '정산검토 '));
+                    }
+                }
+            } catch (e) { }
+            try { if (showOnlyChanged) items.push('변경 항목만'); } catch (e) { }
+            try { if (window._viewFilterActive) items.push('선택 보기'); } catch (e) { }
+            try { if (window.WebLinkFilter && typeof window.WebLinkFilter.isEnabled === 'function' && window.WebLinkFilter.isEnabled()) items.push('웹링크'); } catch (e) { }
+            try { if (window.CodexWorkContentSearch && typeof window.CodexWorkContentSearch.isApplied === 'function' && window.CodexWorkContentSearch.isApplied()) items.push('작업내용 검색'); } catch (e) { }
+            try { if (typeof getZoomFilterRangeContext20260612 === 'function' && getZoomFilterRangeContext20260612()) items.push('기간 줌'); } catch (e) { }
+            return items;
+        }
+        window.getExternalFilteredProjectsForSettlement = getExternalFilteredProjectsForSettlement;
+        window.getExternalFilterSummaryForSettlement = getExternalFilterSummaryForSettlement;
+
         // [DATA-FLOW-FIX] FIX-S01: \uc815\uc0b0 \uc804\uc6a9 \ub370\uc774\ud130 \uc18c\uc2a4 \ud568\uc218 - \ud544\ud130\ub9c1\ub41c \ub370\uc774\ud130 \ubc18\ud658 (\ube44\uc988\ub2c8\uc2a4 \ud544\ud130 \uc5f0\ub3d9)
         // \uc815\uc0b0 \uce74\ub4dc\ub294 \uace0\uac1d\uc0ac/\uc2dc\uacf5\uc0ac \ub4f1 \ube44\uc988\ub2c8\uc2a4 \ud544\ud130\uc640 \uc5f0\ub3d9\ub418\uc5b4\uc57c \ud568
         // \ub2e8, \ub370\uc774\ud130 \ucc38\uc870 \ub2e8\uc808\uc744 \ubc29\uc9c0\ud558\uc5ec \uc548\uc815\uc801\uc778 \ub370\uc774\ud130 \ubc18\ud658 \ubcf4\uc7a5
@@ -87584,14 +87669,38 @@ function sortSiCenterCustomerRows(table, columnIndex, direction) {
                     }
                 });
 
-                let checkedIds = getCheckedSettlementProjectIds();
-                window.__modalPrecheckedIds = new Set(checkedIds.map(v => String(v))); // 간트 선택 상태 유지
-                
-                // [FIX] Always use all projects so that filters (like 'Unassigned') work across the entire project list.
-                let ids = allProjects.map(p => String(p.id));
+                // [SETTLEMENT-FILTER-SYNC-20261213] Respect active external filters (고객사/시공사/비용계정/운영연도/검색 등)
+                const scopedProjects = (typeof window.getExternalFilteredProjectsForSettlement === 'function')
+                    ? window.getExternalFilteredProjectsForSettlement({ excludeSettlementReviewLegend: false })
+                    : allProjects;
+                const ids = (Array.isArray(scopedProjects) ? scopedProjects : []).map(p => String(p.id));
+                const scopedIdSet = new Set(ids);
+
+                let checkedIds = getCheckedSettlementProjectIds().map(v => String(v)).filter(id => scopedIdSet.has(id));
+                window.__modalPrecheckedIds = new Set(checkedIds); // 현재 외부 필터 범위 내 간트 선택 상태만 유지
 
                 const countEl = document.getElementById('settlementSelectedCount');
                 if (countEl) countEl.textContent = String(window.__modalPrecheckedIds.size);
+
+                try {
+                    const activeFilters = (typeof window.getExternalFilterSummaryForSettlement === 'function')
+                        ? window.getExternalFilterSummaryForSettlement({ excludeSettlementReviewLegend: false })
+                        : [];
+                    let banner = document.getElementById('settlementAssignFilterBanner');
+                    const countBox = countEl ? countEl.closest('div') : null;
+                    if (activeFilters.length > 0 && countBox && countBox.parentNode) {
+                        if (!banner) {
+                            banner = document.createElement('div');
+                            banner.id = 'settlementAssignFilterBanner';
+                            banner.style.cssText = 'margin:0 0 10px 0;padding:7px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:12px;font-weight:700;line-height:1.4;word-break:keep-all;';
+                            countBox.parentNode.insertBefore(banner, countBox);
+                        }
+                        banner.textContent = `외부 필터 적용 중 (${activeFilters.join(' · ')}) — 대상 ${ids.length}건 / 전체 ${allProjects.length}건`;
+                        banner.style.display = 'block';
+                    } else if (banner) {
+                        banner.style.display = 'none';
+                    }
+                } catch (e) { }
 
                 lastSettlementAssignModalIds = (ids || []).map(v => String(v));
                 SettlementAssignSearchState.allIds = lastSettlementAssignModalIds;
@@ -99431,26 +99540,27 @@ function showPendingSettlementModal(periodType, projects) {
                 },
 
                 openSettlementModal: function () {
-                    // Get selected projects from checkboxes
+                    const scopedProjects = (typeof window.getExternalFilteredProjectsForSettlement === 'function')
+                        ? window.getExternalFilteredProjectsForSettlement({ excludeSettlementReviewLegend: false })
+                        : getProjects();
+                    const scopedIdSet = new Set((Array.isArray(scopedProjects) ? scopedProjects : []).map(p => String(p && p.id)));
+                    // Get selected projects from checkboxes within active external filter scope
                     const selectedCheckboxes = document.querySelectorAll('input[type="checkbox"][data-project-id]:checked');
-                    const projectIds = Array.from(selectedCheckboxes).map(cb => cb.dataset.projectId);
+                    const projectIds = Array.from(selectedCheckboxes).map(cb => String(cb.dataset.projectId)).filter(id => scopedIdSet.has(id));
 
                     if (projectIds.length === 0) {
-                        // If no checkboxes selected, try to get all visible projects
-                        const allProjects = getProjects();
-                        if (allProjects.length === 0) {
+                        if (!Array.isArray(scopedProjects) || scopedProjects.length === 0) {
                             toast('\ubc30\uc815\ud560 \ud504\ub85c\uc81d\ud2b8\uac00 \uc5c6\uc2b5\ub2c8\ub2e4.', 'warning');
                             return;
                         }
-                        // Show first 50 projects if none selected
-                        const visibleProjects = allProjects.slice(0, 50);
+                        // Show first 50 externally filtered projects if none selected
+                        const visibleProjects = scopedProjects.slice(0, 50);
                         toast(`\ud504\ub85c\uc81d\ud2b8\ub97c \uc120\ud0dd\ud558\uc9c0 \uc54a\uc544 \ucc98\uc74c ${visibleProjects.length}\uac1c \ud504\ub85c\uc81d\ud2b8\ub97c \ud45c\uc2dc\ud569\ub2c8\ub2e4.`, 'info');
                         SettlementModalUI.open(visibleProjects);
                         return;
                     }
 
-                    const projects = getProjects();
-                    const selectedProjects = projects.filter(p => p && projectIds.includes(String(p.id)));
+                    const selectedProjects = scopedProjects.filter(p => p && projectIds.includes(String(p.id)));
 
                     if (selectedProjects.length === 0) {
                         toast('\uc120\ud0dd\ub41c \ud504\ub85c\uc81d\ud2b8\ub97c \ucc3e\uc744 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.', 'warning');
@@ -135866,6 +135976,24 @@ window.openAddNewProjectModal = function(editProject) {
             letter-spacing: 0 !important;
         }
 
+        #settlementReviewModal .codex-review-external-filter-banner,
+        #settlementReviewDocFullscreen .codex-review-external-filter-banner {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            align-items: center !important;
+            gap: 4px 8px !important;
+            padding: 8px 12px !important;
+            border-radius: 8px !important;
+            background: #ecfdf5 !important;
+            border: 1px solid #a7f3d0 !important;
+            color: #065f46 !important;
+            font-size: 12px !important;
+            font-weight: 700 !important;
+            line-height: 1.4 !important;
+            word-break: keep-all !important;
+            flex: 0 0 auto !important;
+        }
+
         #settlementReviewModal .codex-review-filter-section {
             border: 1px solid #e2e8f0 !important;
             border-radius: 8px !important;
@@ -136892,6 +137020,27 @@ window.openAddNewProjectModal = function(editProject) {
                 return [];
             }
 
+            // [SETTLEMENT-FILTER-SYNC-20261213] External-filter-aware project list for '정산 검토' summary & doc table
+            function getFilteredReviewProjects() {
+                try {
+                    if (typeof window.getExternalFilteredProjectsForSettlement === 'function') {
+                        var scoped = window.getExternalFilteredProjectsForSettlement({ excludeSettlementReviewLegend: true });
+                        if (Array.isArray(scoped)) return scoped;
+                    }
+                } catch (e) { }
+                return getProjects();
+            }
+
+            function getExternalFilterSummaryText() {
+                try {
+                    if (typeof window.getExternalFilterSummaryForSettlement === 'function') {
+                        var list = window.getExternalFilterSummaryForSettlement({ excludeSettlementReviewLegend: true });
+                        if (Array.isArray(list) && list.length) return list.join(' · ');
+                    }
+                } catch (e) { }
+                return '';
+            }
+
             function collectProjectStores() {
                 var stores = [];
                 var seen = [];
@@ -137117,7 +137266,7 @@ window.openAddNewProjectModal = function(editProject) {
             }
 
             function computeSummary() {
-                var projects = getProjects();
+                var projects = getFilteredReviewProjects();
                 var summary = makeEmptySummary();
                 summary.total = projects.length;
                 for (var i = 0; i < projects.length; i += 1) {
@@ -137346,7 +137495,7 @@ window.openAddNewProjectModal = function(editProject) {
             function filteredDocProjects(scope, search) {
                 var key = scope || state.activeKey || 'assigned';
                 var keyword = String(search || '').trim().toLowerCase();
-                return getProjects().filter(function (project) {
+                return getFilteredReviewProjects().filter(function (project) {
                     if (!projectMatches(project, key)) return false;
                     if (!keyword) return true;
                     var haystack = [
@@ -137565,7 +137714,12 @@ window.openAddNewProjectModal = function(editProject) {
                 var visible = projects.slice(0, maxRows);
                 var panel = document.createElement('section');
                 panel.className = 'codex-review-doc-panel';
+                var extFilterText = renderOptions.fullscreen ? getExternalFilterSummaryText() : '';
+                var extBannerHtml = extFilterText
+                    ? '<div class="codex-review-external-filter-banner" data-codex-review-external-filter="1">외부 필터 적용 중 (' + escapeHtml(extFilterText) + ') — 대상 ' + String(summary.total || 0) + '건 / 전체 ' + String(getProjects().length) + '건</div>'
+                    : '';
                 panel.innerHTML =
+                    extBannerHtml +
                     '<div class="codex-review-doc-head">' +
                     '<div class="codex-review-doc-title-row"><h4 class="codex-review-doc-title">증빙 URL·정산 배정 관리</h4>' +
                     (renderOptions.fullscreen ? '<button type="button" class="codex-review-doc-fullscreen-btn" data-doc-fullscreen-close="1">이전 화면</button>' : '<button type="button" class="codex-review-doc-fullscreen-btn" data-doc-fullscreen-open="1">전체 화면</button>') +
@@ -137862,6 +138016,15 @@ window.openAddNewProjectModal = function(editProject) {
                 var summary = computeSummary();
                 body.textContent = '';
 
+                var extFilterText = getExternalFilterSummaryText();
+                if (extFilterText) {
+                    var extBanner = document.createElement('div');
+                    extBanner.className = 'codex-review-external-filter-banner';
+                    extBanner.setAttribute('data-codex-review-external-filter', '1');
+                    extBanner.textContent = '외부 필터 적용 중 (' + extFilterText + ') — 대상 ' + String(summary.total || 0) + '건 / 전체 ' + String(getProjects().length) + '건';
+                    body.appendChild(extBanner);
+                }
+
                 var totals = section('전체');
                 totals.grid.appendChild(makeFilterButton('배정 전체', summary.assigned, 'assigned'));
                 totals.grid.appendChild(makeFilterButton('미배정', summary.unassigned, 'unassigned'));
@@ -137908,6 +138071,16 @@ window.openAddNewProjectModal = function(editProject) {
                 var btn = document.getElementById('settlementReviewBtn');
                 var shim = document.getElementById('settlementReviewFilterShim');
                 var active = !!(shim && shim.classList && shim.classList.contains('legend-filter-active') && state.activeKey);
+                if (active) {
+                    try {
+                        var scoped = getFilteredReviewProjects();
+                        var liveCount = 0;
+                        for (var i = 0; i < scoped.length; i += 1) {
+                            if (projectMatches(scoped[i], state.activeKey)) liveCount += 1;
+                        }
+                        state.activeCount = liveCount;
+                    } catch (e) { }
+                }
                 if (btn) {
                     btn.setAttribute('data-review-active', active ? '1' : '0');
                     btn.title = active ? ('정산 검토: ' + indicatorLabel()) : '정산 검토';
