@@ -6091,7 +6091,7 @@ body.is-3d-moving #btnExpand4dHandle {
 #viewportContainer{--timeline-panel-top:10px}
 #workHub,#hubDrawer,#rightSidebar{--hub-border:#36516b;--hub-bg:#0e2033;--hub-accent:#65ddff}
 #workHub,#hubDrawer{position:fixed;z-index:75;color:#ebf6ff;font:700 12px/1.4 system-ui,sans-serif;user-select:none}
-#workHub{right:16px;bottom:16px;--d:min(222px,65vw,60dvh);width:var(--d);display:grid;justify-items:center;gap:6px}
+#workHub{right:16px;bottom:16px;--d:min(222px,65vw,60dvh);width:max-content;min-width:var(--d);display:grid;justify-items:center;gap:6px}
 #workHub [hidden],#hubDrawer[hidden],#hubDrawer [hidden]{display:none!important}
 #workHub button,#hubDrawer button,#hubDrawer select{cursor:pointer;touch-action:manipulation;font-size:12px;line-height:1.3}
 #workHub button:focus-visible,#hubDrawer :focus-visible{outline:2px solid #ffd776;outline-offset:-3px}
@@ -6101,7 +6101,7 @@ body.is-3d-moving #btnExpand4dHandle {
 #hubMove:active{cursor:grabbing}
 #hubLock[aria-pressed=true]{color:#ffda92;background:#4a3924}
 #hubLock[aria-pressed=false]{color:#79f1d1}
-#hubRing{position:relative;width:100%;aspect-ratio:1;border-radius:50%;background:#435c73;box-shadow:0 6px 22px #0b203c40,0 0 0 2px #162a42;overflow:hidden}
+#hubRing{position:relative;width:var(--d);aspect-ratio:1;border-radius:50%;background:#435c73;box-shadow:0 6px 22px #0b203c40,0 0 0 2px #162a42;overflow:hidden}
 #hubRing .sector{position:absolute;inset:0;width:100%;height:100%;background:#14283e;color:#f1f7ff;font-weight:700}
 #hubRing .sector>span{position:absolute;display:grid;justify-items:center;gap:3px;transform:translate(-50%,-50%);white-space:nowrap}
 #workHub svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -6235,6 +6235,52 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 @keyframes zone-selected-tint{from{background:var(--zone-bg-dark);color:#fff}to{background:var(--zone-bg-light);color:#340d19}}
 @keyframes zone-selected-ring{0%,15%{opacity:.9;transform:scale(.99)}80%,100%{opacity:0;transform:scale(1.17)}}
 @media(prefers-reduced-motion:reduce){[data-environment-pulse=pulse] :is(#hubZoneName,[data-hub-zone],[data-timeline-zone],[data-key-plan-zone]),[data-environment-pulse=pulse] :is(#hubZoneName,[data-hub-zone],[data-timeline-zone],[data-key-plan-zone])::after{animation:none!important}}
+/* [제113장] 4D 휠 상단 협의용 안내 배너 — 굵은 순백색 글자 + 키플랜 펄스 애니메이션 동기화 */
+#hubConsultNotice{
+  position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  box-sizing:border-box;width:max-content;max-width:min(242px,calc(100vw - 24px));
+  padding:6px 12px;border-radius:13px;border:1.5px solid color-mix(in srgb,var(--zone-pulse-color,#ff3333) 82%,#ffffff);
+  background:color-mix(in srgb,var(--zone-pulse-color,#ff3333) 50%,#19060e);
+  color:#ffffff;font:800 11.5px/1.32 system-ui,-apple-system,"Malgun Gothic",sans-serif;
+  letter-spacing:-0.015em;text-align:center;word-break:keep-all;white-space:nowrap;
+  text-shadow:0 1px 2px rgba(0,0,0,.8),0 0 6px rgba(0,0,0,.45);
+  box-shadow:0 4px 14px rgba(0,12,28,.45);
+  animation:hub-consult-tint var(--zone-pulse-period,1.9s) ease-in-out infinite alternate;
+}
+#hubConsultNotice>span{display:block;color:#ffffff;font-weight:800}
+#hubConsultNotice::after{
+  content:"";position:absolute;inset:-2px;pointer-events:none;
+  border:2px solid var(--zone-pulse-color,#ff3333);border-radius:inherit;
+  animation:hub-consult-ring var(--zone-pulse-period,1.9s) ease-out infinite;
+}
+@keyframes hub-consult-tint{
+  from{
+    background:color-mix(in srgb,var(--zone-pulse-color,#ff3333) 46%,#18060e);
+    border-color:color-mix(in srgb,var(--zone-pulse-color,#ff3333) 76%,#ffffff);
+    color:#ffffff;
+    box-shadow:0 4px 14px rgba(0,12,28,.48),0 0 0 1px rgba(255,255,255,.14) inset;
+  }
+  to{
+    background:color-mix(in srgb,var(--zone-pulse-color,#ff3333) 74%,#260711);
+    border-color:#ffd4da;
+    color:#ffffff;
+    box-shadow:0 4px 20px color-mix(in srgb,var(--zone-pulse-color,#ff3333) 58%,transparent),0 0 0 1px rgba(255,255,255,.32) inset;
+  }
+}
+@keyframes hub-consult-ring{
+  0%,15%{opacity:.95;transform:scale(.99)}
+  80%,100%{opacity:0;transform:scale(1.08,1.24)}
+}
+@media(max-width:640px){
+  #hubConsultNotice{font-size:10.5px;line-height:1.28;padding:5px 9px;max-width:min(216px,calc(100vw - 20px))}
+}
+@media(max-width:370px){
+  #hubConsultNotice{font-size:10px;padding:4px 8px;max-width:calc(100vw - 18px)}
+}
+@media(prefers-reduced-motion:reduce){
+  #hubConsultNotice,#hubConsultNotice::after{animation:none!important}
+  #hubConsultNotice::after{opacity:.75;transform:none}
+}
 #environmentDialog{position:fixed;inset:0;margin:auto;width:min(550px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:#102337;color:#eef8ff;border:1px solid #54718d;border-radius:14px;padding:12px;font:600 13px/1.4 system-ui,sans-serif}
 #environmentDialog::backdrop{background:#06142688}
 #environmentDialog .environment-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
@@ -7551,7 +7597,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           </div>
         </div>
         <div class="grid grid-cols-3 gap-1.5">
-          <button type="button" data-sidebar-zone="ramp" class="sidebar-zone-btn active py-1.5 px-2 rounded-lg text-[11px] font-extrabold shadow transition whitespace-nowrap" style="background:#0ea5e9;color:#020617;border:1px solid #7dd3fc;" title="기존 현관 우측 경사로·계단 측면 난간대 (㈜일성건축 원안)">
+          <button type="button" data-sidebar-zone="ramp" class="sidebar-zone-btn active py-1.5 px-2 rounded-lg text-[11px] font-extrabold shadow transition whitespace-nowrap" style="background:#0ea5e9;color:#020617;border:1px solid #7dd3fc;" title="현관 우측 경사로·계단 측면 난간대 (미상 · KICT 표준품셈 직접 적산)">
             구역① 경사로측
           </button>
           <button type="button" data-sidebar-zone="leftOpening" class="sidebar-zone-btn py-1.5 px-2 rounded-lg text-[11px] font-bold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 transition whitespace-nowrap" title="신규 좌측 개구부 하부 석재턱 상단 난간대 (국가공인 직접적산)">
@@ -8723,10 +8769,10 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         <!-- [시공 B방식 공식 견적서 및 4대 공법 비교 요약 카드 — 3컬럼 무스크롤·줄바꿈 0건] -->
         <div class="bg-gradient-to-br from-slate-900 via-amber-950/30 to-slate-900 border border-amber-500/50 rounded-xl p-2.5 shadow-lg space-y-2">
           <div class="sb-card-head border-b border-amber-500/30 pb-1.5">
-            <span class="sb-card-title font-black text-amber-300">📑 [구역①] 공식 견적서 (일성건축)</span>
+            <span class="sb-card-title font-black text-amber-300">📑 [구역①] 개산 견적서 (미상 · KICT 품셈)</span>
           </div>
           <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[10px] text-slate-400 whitespace-nowrap truncate min-w-0">2026.11.17 · 등록 314-86-35718</span>
+            <span class="text-[10px] text-slate-400 whitespace-nowrap truncate min-w-0">KICT 2026 표준품셈 · 2026 하반기 노임</span>
             <button id="btnOpenEstModalFromTab" type="button" class="text-[10px] px-2 py-1 rounded-md bg-amber-500/20 text-amber-200 border border-amber-500/50 hover:bg-amber-500/30 font-bold whitespace-nowrap shrink-0 transition">
               🔍 견적서 전문
             </button>
@@ -8736,11 +8782,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           <div class="bg-amber-950/60 border border-amber-400/60 rounded-lg p-2 space-y-1">
             <div class="flex items-center justify-between gap-1">
               <span class="text-[10px] font-bold text-amber-200 whitespace-nowrap truncate">갑지 총견적 <span class="text-emerald-400 font-extrabold">(Fee제외/VAT별도)</span></span>
-              <span id="zone1CardMethodBadge" class="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 whitespace-nowrap shrink-0">B방식 원안</span>
+              <span id="zone1CardMethodBadge" class="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 whitespace-nowrap shrink-0">B-코어+조립</span>
             </div>
             <div class="flex items-baseline justify-between gap-1.5">
-              <span id="zone1CardHangul" class="text-[11px] font-bold text-amber-200 whitespace-nowrap">일백팔십칠만일천원정</span>
-              <span id="zone1CardTotal" class="text-sm font-black text-white font-mono whitespace-nowrap">₩ 1,871,000</span>
+              <span id="zone1CardHangul" class="text-[11px] font-bold text-amber-200 whitespace-nowrap">단독 시공 · KICT 품셈</span>
+              <span id="zone1CardTotal" class="text-sm font-black text-white font-mono whitespace-nowrap">₩ 0</span>
             </div>
           </div>
 
@@ -8748,13 +8794,13 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           <div class="grid grid-cols-2 gap-1.5 text-[10.5px]">
             <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800 min-w-0">
               <div class="text-slate-400 text-[9.5px] whitespace-nowrap">직접공사비 소계</div>
-              <div id="zone1CardDirect" class="font-extrabold text-sky-300 text-xs mt-0.5 font-mono whitespace-nowrap">₩ 1,774,490</div>
-              <div id="zone1CardDirectBreakdown" class="text-[9px] text-slate-400 mt-0.5 whitespace-nowrap truncate">재료 155만 + 노무 22.4만</div>
+              <div id="zone1CardDirect" class="font-extrabold text-sky-300 text-xs mt-0.5 font-mono whitespace-nowrap">₩ 0</div>
+              <div id="zone1CardDirectBreakdown" class="text-[9px] text-slate-400 mt-0.5 whitespace-nowrap truncate">재료 + 노무 + 독립장비</div>
             </div>
             <div class="bg-slate-950/70 p-2 rounded-lg border border-slate-800 min-w-0">
               <div class="text-slate-400 text-[9.5px] whitespace-nowrap">법정 간접비 (7종)</div>
-              <div id="zone1CardIndirect" class="font-extrabold text-amber-300 text-xs mt-0.5 font-mono whitespace-nowrap">₩ 97,356</div>
-              <div class="text-[9px] text-slate-400 mt-0.5 whitespace-nowrap truncate">산안·4대보험·일반이윤</div>
+              <div id="zone1CardIndirect" class="font-extrabold text-amber-300 text-xs mt-0.5 font-mono whitespace-nowrap">₩ 0</div>
+              <div class="text-[9px] text-slate-400 mt-0.5 whitespace-nowrap truncate">산안·4대보험·일반관리비</div>
             </div>
           </div>
 
@@ -8809,11 +8855,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
               </table>
             </div>
 
-            <!-- 공법 B 원안 채택 및 공법 C 베이스플레이트 STS 부식 방지 비용 분석 미니 노트 -->
+            <!-- 공법 B 최적안 및 습식 코어·KICT 품셈 기준 안내 미니 노트 -->
             <div class="bg-slate-950/80 border border-amber-500/30 rounded-lg p-2 space-y-1 text-[9.5px] leading-snug text-slate-300">
-              <div class="font-bold text-amber-300 text-[10px]">🏛️ 공법 B 원안 채택 & 공법 C 숨은 STS 비용</div>
-              <p><b class="text-emerald-400">1. 전도 저항력:</b> Ø68 × 깊이 130mm 슬래브 매립 + 무수축 그라우팅을 가정합니다. 구조체와 정착부의 하중 저항은 별도 검증합니다.</p>
-              <p><b class="text-amber-300">2. 공법 C STS 보정:</b> 옥외 녹물 방지용 STS304 6~9T 베이스(+14만)·STS 앙카(+2.5만) 반영 시 <b>2,079,000원</b>으로 원안 대비 20.8만원 역전.</p>
+              <div class="font-bold text-amber-300 text-[10px]">🏛️ KICT 2026 표준품셈 · 전 구역 동일 기준</div>
+              <p><b class="text-emerald-400">1. 코어 매립 정착:</b> Ø68 × 깊이 130mm 습식 코어 매립 + 무수축 그라우팅 기준이며, 습식 코어 공법(A·B) 적용 시 전 구역(①~⑤)에 습식 코어 드릴 독립 임대료(₩120,000)를 동일 반영합니다.</p>
+              <p><b class="text-amber-300">2. 시공사 미상(공공 적산):</b> 전 5개 구역 동일하게 KICT 8-2-1/8-2-2 표준품셈 + 대한건설협회 2026 하반기 시중노임단가 + STS304 10% 할증·6m 정척 손실로 직접 산출합니다.</p>
             </div>
           </div>
         </div>
@@ -8874,7 +8920,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
               2026 하반기 한국 건설기준
             </span>
           </div>
-          <p id="estModalMainSubtitle" class="text-xs text-slate-400 mt-0.5 truncate">㈜일성건축 발행 원안 견적서(2026.11.17) 전수 분석 및 시공 A·B·C·D 4대 공법 비교적산</p>
+          <p id="estModalMainSubtitle" class="text-xs text-slate-400 mt-0.5 truncate">KICT 2026 표준품셈 · 대한건설협회 2026 하반기 국가공인 시중노임단가 기준 A·B·C·D 4대 공법 비교적산</p>
         </div>
         <div class="quote-header-actions">
           <button id="btnExportZoneQuote" type="button" class="quote-export" hidden>이 구역 엑셀</button>
@@ -8913,18 +8959,18 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       <div id="estModalBanner" class="bg-gradient-to-r from-amber-950/80 via-slate-900 to-amber-950/80 border-b border-amber-500/40 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div>
           <div class="text-[11px] font-extrabold text-amber-300 flex items-center gap-2">
-            <span id="estModalMethodBadge" class="px-2 py-0.5 rounded text-[10.5px] font-black bg-amber-500/30 text-amber-200 border border-amber-500/50">B-코어+조립(원안)</span>
+            <span id="estModalMethodBadge" class="px-2 py-0.5 rounded text-[10.5px] font-black bg-amber-500/30 text-amber-200 border border-amber-500/50">B-코어+조립</span>
             <span>총 견적금액</span>
             <span class="text-emerald-400 text-xs font-black">(Fee제외 / VAT별도)</span>
           </div>
           <div class="text-lg sm:text-2xl font-black text-amber-100 tracking-tight mt-0.5">
-            <span id="estModalHangulAmount">일백팔십칠만일천원정</span>
-            <span id="estModalNumAmount" class="text-emerald-300 text-xl sm:text-2xl ml-2 font-mono">₩ 1,871,000</span>
+            <span id="estModalHangulAmount">단독 시공 · KICT 표준품셈</span>
+            <span id="estModalNumAmount" class="text-emerald-300 text-xl sm:text-2xl ml-2 font-mono">₩ 0</span>
           </div>
         </div>
         <div class="quote-cost-actions flex flex-wrap items-center gap-2 text-xs">
           <div class="quote-method-buttons flex flex-wrap items-center gap-1 bg-slate-950/90 p-1 rounded-lg border border-slate-700 mr-1 sm:mr-2">
-            <button type="button" data-est-method="prefab" data-short="B 조립" class="btn-est-method-switch px-2 py-1 rounded text-[10.5px] font-bold transition whitespace-nowrap">B-코어+조립(원안)</button>
+            <button type="button" data-est-method="prefab" data-short="B 조립" class="btn-est-method-switch px-2 py-1 rounded text-[10.5px] font-bold transition whitespace-nowrap">B-코어+조립</button>
             <button type="button" data-est-method="onsite" data-short="A 용접" class="btn-est-method-switch px-2 py-1 rounded text-[10.5px] font-bold transition whitespace-nowrap">A-코어+용접</button>
             <button type="button" data-est-method="anchorWeld" data-short="C 용접" class="btn-est-method-switch px-2 py-1 rounded text-[10.5px] font-bold transition whitespace-nowrap">C-앙커+용접</button>
             <button type="button" data-est-method="anchorAssembly" data-short="D 조립" class="btn-est-method-switch px-2 py-1 rounded text-[10.5px] font-bold transition whitespace-nowrap">D-앙커+조립</button>
@@ -8985,32 +9031,32 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
               <div>
                 <div class="flex items-center justify-between mb-2">
                   <h3 id="estTab1SupplierTitle" class="text-sm font-bold text-white flex items-center gap-1.5">
-                    <span>🏢 공급자 정보 (원안 시공사 실거래 견적)</span>
+                    <span>🏢 공급자 정보 (미상 · 국가 공인 기준 직접 적산)</span>
                   </h3>
-                  <span id="estTab1SupplierBadge" class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">원안 시공사 실거래 견적</span>
+                  <span id="estTab1SupplierBadge" class="px-2 py-0.5 rounded text-[10px] font-black bg-teal-500/20 text-teal-200 border border-teal-400/50">공급자 미상 · KICT 품셈</span>
                 </div>
                 <table class="w-full text-slate-300 text-xs">
-                  <tr><td class="w-24 text-slate-500 py-1">상호</td><td id="estTab1SupplierCompany" class="font-bold text-white">㈜일성건축 (대표: 상석희)</td></tr>
-                  <tr><td class="text-slate-500 py-1">사업자등록번호</td><td id="estTab1SupplierBizNum" class="text-slate-200 font-mono">314-86-35718</td></tr>
-                  <tr><td class="text-slate-500 py-1">사업장소재지</td><td id="estTab1SupplierAddress" class="text-slate-200">대전 서구 도마6길 107 (도마동)</td></tr>
-                  <tr><td class="text-slate-500 py-1">업태 / 종목</td><td id="estTab1SupplierBizType" class="text-slate-200">건설업 / 실내건축, 인테리어공사</td></tr>
-                  <tr id="estTab1SupplierContactRow"><td class="text-slate-500 py-1">산출성격 / 연락처</td><td id="estTab1SupplierContact" class="text-slate-200 font-mono">TEL 042)527-0995 · FAX 042)527-0996</td></tr>
+                  <tr><td class="w-24 text-slate-500 py-1">상호</td><td id="estTab1SupplierCompany" class="font-bold text-amber-300">미상 (제출 시공사 없음)</td></tr>
+                  <tr><td class="text-slate-500 py-1">사업자등록번호</td><td id="estTab1SupplierBizNum" class="text-slate-200 font-mono">미상 (표준품셈·시중노임 기준)</td></tr>
+                  <tr><td class="text-slate-500 py-1">사업장소재지</td><td id="estTab1SupplierAddress" class="text-slate-200">미상 (대한민국 표준 건설공사 단가 기준)</td></tr>
+                  <tr><td class="text-slate-500 py-1">업태 / 종목</td><td id="estTab1SupplierBizType" class="text-slate-200">국가 공인 기준 직접 적산 (KICT 표준품셈 · 시중노임)</td></tr>
+                  <tr id="estTab1SupplierContactRow"><td class="text-slate-500 py-1">산출성격 / 연락처</td><td id="estTab1SupplierContact" class="text-slate-200">KICT 2026 표준품셈 8-2-1/8-2-2 · 2026 하반기 노임 · 3D 실측</td></tr>
                 </table>
                 <!-- 국가 공인 기준 핵심 적용 및 공급자 특기 안내 카드 (실시간 동적 렌더링) -->
                 <div id="estTab1SupplierNoticeCard" class="mt-2.5">
-                  <div class="bg-emerald-950/30 border border-emerald-500/40 p-2.5 rounded-lg text-emerald-200 text-[11px] space-y-1">
-                    <div class="font-bold flex items-center gap-1.5 text-emerald-300">
-                      <span>🏆</span> <span>[원안 확정 공급자] 시공사(㈜일성건축) 실거래 견적서(2026.11.17) 100% 반영</span>
+                  <div class="bg-teal-950/35 border border-teal-500/45 p-2.5 rounded-lg text-teal-100 text-[11px] space-y-1">
+                    <div class="font-bold flex items-center gap-1.5 text-teal-300">
+                      <span>🏛️</span> <span>[공급자 미상 · 국가 공인 기준 직접 적산] KICT 2026 표준품셈 · 대한건설협회 시중노임</span>
                     </div>
                     <p class="text-slate-300 text-[10.5px] leading-relaxed">
-                      본 공법 B(원안)의 견적서는 실제 시공사인 ㈜일성건축에서 현장 실사 후 제출한 실거래 계약 견적서의 세부 품명·규격·단가를 100% 반영한 공식 원안입니다.
+                      제출 시공사가 미정(미상)이므로 전 구역(①~⑤) 동일하게 한국건설기술연구원(KICT) 표준품셈과 대한건설협회 2026 하반기 시중노임단가, 3D 실측 물량으로 직접 적산했습니다.
                     </p>
                   </div>
                 </div>
               </div>
             </div>
 
-            <p class="quote-cover-note">간접비는 원안의 항목별 환산 조건을 사용한 비교 적산입니다. 실제 적용은 발주 범위와 보험·안전보건관리비 계상 조건을 확인해 확정합니다.</p>
+            <p class="quote-cover-note">직접공사비는 KICT 2026 표준품셈(8-2-1/8-2-2)·대한건설협회 2026 하반기 시중노임단가·전 구역 동일 독립장비 기준으로, 간접비는 기획재정부 계약예규 법정 7종 요율로 산출한 비교 적산입니다. 실제 계약 금액과 계상 조건은 발주 시 확정합니다.</p>
             <!-- 갑지 비목별 집계표 (각 행 클릭 시 품셈·일위대가·단위공량(인)·작업시간(분) 유도 공식 툴팁 연동) -->
             <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] text-sky-300/90 px-0.5">
               <span class="font-bold">📊 비목별 원가 집계표</span>
@@ -9031,9 +9077,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
                   <tr data-est-tip="direct" class="est-tip-row font-bold bg-slate-900/40"><td class="py-1.5 px-3 text-slate-500 whitespace-nowrap">I</td><td class="py-1.5 px-3 text-sky-300 whitespace-nowrap" colspan="2">직접공사비 소계 <span class="text-[9.5px] text-sky-400/70 font-normal ml-1">ⓘ</span></td><td id="estTab1DirectSubtotal" class="py-1.5 px-3 text-right text-sky-300 whitespace-nowrap">1,774,490</td><td class="whitespace-nowrap">직접비 합계</td></tr>
                   <tr data-est-tip="material" class="est-tip-row"><td class="py-1.5 px-3 text-slate-500 whitespace-nowrap">1</td><td class="py-1.5 px-3 whitespace-nowrap">재료비 <span class="text-[9.5px] text-sky-400/70 ml-0.5">ⓘ</span></td><td id="estTab1MaterialSpec" class="py-1.5 px-3 text-slate-400 whitespace-nowrap">난간대 세트 + 코어장비 렌탈비</td><td id="estTab1MaterialCost" class="py-1.5 px-3 text-right whitespace-nowrap">1,550,000</td><td class="whitespace-nowrap">내역서 참조</td></tr>
                   <tr data-est-tip="labor" class="est-tip-row"><td class="py-1.5 px-3 text-slate-500 whitespace-nowrap">2</td><td class="py-1.5 px-3 whitespace-nowrap">노무비 <span class="text-[9.5px] text-sky-400/70 ml-0.5">ⓘ</span></td><td id="estTab1LaborSpec" class="py-1.5 px-3 text-slate-400 whitespace-nowrap">보통인부 1인 (시중노임단가)</td><td id="estTab1LaborCost" class="py-1.5 px-3 text-right whitespace-nowrap">224,490</td><td class="whitespace-nowrap">내역서 참조</td></tr>
-                  <tr data-est-tip="expense" class="est-tip-row"><td class="py-1.5 px-3 text-slate-500 whitespace-nowrap">3</td><td class="py-1.5 px-3 whitespace-nowrap">기계/기타경비 <span class="text-[9.5px] text-sky-400/70 ml-0.5">ⓘ</span></td><td id="estTab1ExpenseSpec" class="py-1.5 px-3 text-slate-400 whitespace-nowrap">내역서 직영 경비</td><td id="estTab1ExpenseCost" class="py-1.5 px-3 text-right whitespace-nowrap">0</td><td class="whitespace-nowrap">재료비 포함</td></tr>
+                  <tr data-est-tip="expense" class="est-tip-row"><td class="py-1.5 px-3 text-slate-500 whitespace-nowrap">3</td><td class="py-1.5 px-3 whitespace-nowrap">기계/기타경비 <span class="text-[9.5px] text-sky-400/70 ml-0.5">ⓘ</span></td><td id="estTab1ExpenseSpec" class="py-1.5 px-3 text-slate-400 whitespace-nowrap">구역 단독 습식코어·용접기·공도구 독립 장비·손료</td><td id="estTab1ExpenseCost" class="py-1.5 px-3 text-right whitespace-nowrap">0</td><td id="estTab1ExpenseRemark" class="whitespace-nowrap">내역서 참조</td></tr>
                   
-                  <tr data-est-tip="indirect" class="est-tip-row font-bold bg-slate-900/40"><td class="py-1.5 px-3 text-slate-500 whitespace-nowrap">II</td><td class="py-1.5 px-3 text-amber-300 whitespace-nowrap" colspan="2">간접공사비 소계 (원안 7개 항목) <span class="text-[9.5px] text-amber-400/70 font-normal ml-1">ⓘ</span></td><td id="estTab1IndirectSubtotal" class="py-1.5 px-3 text-right text-amber-300 whitespace-nowrap">97,356</td><td class="whitespace-nowrap">법정 요율 적용</td></tr>
+                  <tr data-est-tip="indirect" class="est-tip-row font-bold bg-slate-900/40"><td class="py-1.5 px-3 text-slate-500 whitespace-nowrap">II</td><td class="py-1.5 px-3 text-amber-300 whitespace-nowrap" colspan="2">간접공사비 소계 (법정 7개 항목) <span class="text-[9.5px] text-amber-400/70 font-normal ml-1">ⓘ</span></td><td id="estTab1IndirectSubtotal" class="py-1.5 px-3 text-right text-amber-300 whitespace-nowrap">0</td><td class="whitespace-nowrap">법정 요율 적용</td></tr>
                   <tr data-est-tip="pension" class="est-tip-row"><td class="py-1.5 px-3 text-slate-500 whitespace-nowrap">4</td><td class="py-1.5 px-3 whitespace-nowrap">국민연금보험료 <span class="text-[9.5px] text-sky-400/70 ml-0.5">ⓘ</span></td><td class="py-1.5 px-3 text-slate-400 whitespace-nowrap">노무비 × 4.75%</td><td id="estTab1Pension" class="py-1.5 px-3 text-right whitespace-nowrap">10,663</td><td class="whitespace-nowrap">모든공사 적용</td></tr>
                   <tr data-est-tip="health" class="est-tip-row"><td class="py-1.5 px-3 text-slate-500 whitespace-nowrap">5</td><td class="py-1.5 px-3 whitespace-nowrap">건강보험료 <span class="text-[9.5px] text-sky-400/70 ml-0.5">ⓘ</span></td><td class="py-1.5 px-3 text-slate-400 whitespace-nowrap">노무비 × 3.595%</td><td id="estTab1Health" class="py-1.5 px-3 text-right whitespace-nowrap">8,070</td><td class="whitespace-nowrap">모든공사 적용</td></tr>
                   <tr data-est-tip="care" class="est-tip-row"><td class="py-1.5 px-3 text-slate-500 whitespace-nowrap">6</td><td class="py-1.5 px-3 whitespace-nowrap">노인장기요양보험료 <span class="text-[9.5px] text-sky-400/70 ml-0.5">ⓘ</span></td><td class="py-1.5 px-3 text-slate-400 whitespace-nowrap">건강보험료 × 12.95%</td><td id="estTab1Care" class="py-1.5 px-3 text-right whitespace-nowrap">1,045</td><td class="whitespace-nowrap">모든공사 적용</td></tr>
@@ -9158,13 +9204,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
                     <span>4대 공법 견적서 작성 기준 및 업체 정보 공시</span>
                   </span>
                   <div class="flex items-center gap-1.5 text-[10.5px]">
-                    <span class="px-2 py-0.5 rounded font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">원안 B: 시공사(㈜일성건축) 실견적</span>
-                    <span class="px-2 py-0.5 rounded font-black bg-amber-500/20 text-amber-300 border border-amber-500/40">공법 A·C·D: 업체 '미상' (국가 공인 기준 핵심 적용)</span>
+                    <span class="px-2 py-0.5 rounded font-black bg-amber-500/20 text-amber-300 border border-amber-500/40">전 4대 공법(A·B·C·D): 공급자 '미상' (KICT 표준품셈 · 국가공인 시중노임 직접 적산)</span>
                   </div>
                 </div>
                 <p class="text-slate-200 text-[11px] leading-relaxed">
-                  • <b>공법 B (원안 채택):</b> 실제 시공사인 <b>㈜일성건축</b>(등록: 314-86-35718, 대전 서구 도마6길 107)에서 현장 실사 후 2026.11.17에 제출한 공식 견적서를 100% 반영하였습니다.<br/>
-                  • <b>공법 A, C, D:</b> 특정 민간 시공업체의 제출 견적이 아니므로 상호·사업자등록번호·사업장소재지가 모두 <b class="text-amber-300">"미상"</b>이며, 국토교통부·한국건설기술연구원 건설공사 표준품셈, 조달청 가격정보·(사)한국물가정보 공인 자재단가, 대한건설협회 2026 건설업 시중노임단가 및 기획재정부 계약예규 7대 법정 간접공사비 요율을 <b class="text-amber-300">"국가 공인 기준 핵심 적용"</b>하여 객관적·공학적으로 직접 적산·산출한 비교 견적서입니다.
+                  • <b>전 구역(①~⑤) · 전 4대 공법(A·B·C·D) 공통 기준:</b> 특정 민간 시공업체의 제출 견적이 아니므로 상호·사업자등록번호·사업장소재지가 모두 <b class="text-amber-300">"미상"</b>이며, 국토교통부·한국건설기술연구원(KICT) 2026 건설공사 표준품셈(8-2-1/8-2-2), 조달청 가격정보·(사)한국물가정보 공인 자재단가, 대한건설협회 2026 하반기 건설업 시중노임단가 및 기획재정부 계약예규 7대 법정 간접공사비 요율을 적용하여 3D 실측 물량 기준으로 직접 적산한 비교 견적서입니다.
                 </p>
               </div>
             </div>
@@ -9210,9 +9254,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
                     <tr id="rowSummaryMethodB" class="bg-amber-950/30 border-l-4 border-amber-400 hover:bg-amber-950/50 transition">
                       <td class="py-3 px-3 font-bold text-amber-300 whitespace-nowrap align-top">
                         <div class="space-y-1">
-                          <span class="px-2 py-0.5 rounded bg-amber-500/30 text-amber-200 font-black text-[11px] inline-block border border-amber-400/40">B-코어+조립(원안)</span>
-                          <span class="block text-[10px] text-emerald-400 font-extrabold">🏆 최종 채택</span>
-                          <span class="block text-[9.5px] text-emerald-300 font-semibold mt-0.5">시공사: ㈜일성건축 (원안 실견적)</span>
+                          <span class="px-2 py-0.5 rounded bg-amber-500/30 text-amber-200 font-black text-[11px] inline-block border border-amber-400/40">B-코어+조립</span>
+                          <span class="block text-[10px] text-emerald-400 font-extrabold">🏆 최적 권고안</span>
+                          <span class="block text-[9.5px] text-amber-300 font-semibold mt-0.5">시공사: 미상 (KICT 표준품셈 적산)</span>
                         </div>
                       </td>
                       <td class="py-3 px-3 align-top">
@@ -9393,7 +9437,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
                     <td class="py-2.5 px-2.5 whitespace-nowrap">
                       <b class="text-white">습식 코어 매립 + 공장 선조립</b><br/>
                       <span class="text-slate-400 text-[10.5px]">공장 지그 완제품 제작 반입, 무수축 그라우팅 고정</span><br/>
-                      <span class="text-emerald-400 text-[10px] font-bold">시공사: ㈜일성건축 (원안 실거래 견적 반영)</span>
+                      <span class="text-amber-300 text-[10px] font-bold">시공사: 미상 (KICT 표준품셈 · 국가공인 노임 직접 적산)</span>
                     </td>
                     <td class="py-2.5 px-2 text-right whitespace-nowrap">1,550,000</td>
                     <td class="py-2.5 px-2 text-right whitespace-nowrap">224,490</td>
@@ -10621,7 +10665,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
                   <ul class="list-disc list-inside text-slate-300 mt-1 space-y-0.5">
                     <li>화강석 하부 콘크리트 코어홀에 기둥 130~140mm 직접 매립으로 <strong class="text-emerald-300">전도모멘트 저항력 극대화</strong></li>
                     <li>노출 베이스플레이트 및 앵커볼트가 없어 <strong class="text-emerald-300">볼트 풀림 및 부식 하자 원천 제거</strong></li>
-                    <li>시공사(㈜일성건축) 실거래 계약 견적 기준 총공사비 ₩ 1,871,000의 최고 경제성 달성</li>
+                    <li>KICT 2026 표준품셈 건축 8-2-2 · 대한건설협회 2026 하반기 시중노임단가 · 공급자 미상 기준 객관적 직접 적산</li>
                   </ul>
                 </div>
               </div>
@@ -11196,9 +11240,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
                     <tr id="rowCompareModalMethodB" class="bg-amber-950/30 border-l-4 border-amber-400 hover:bg-amber-950/50 transition">
                       <td class="py-3 px-3 font-bold text-amber-300 whitespace-nowrap align-top">
                         <div class="space-y-1">
-                          <span class="px-2 py-0.5 rounded bg-amber-500/30 text-amber-200 font-black text-[11px] inline-block border border-amber-400/40">공법 B (원안)</span>
-                          <span class="block text-[10px] text-emerald-400 font-extrabold">🏆 최종 채택</span>
-                          <span class="block text-[9.5px] text-emerald-300 font-semibold">시공사: ㈜일성건축</span>
+                          <span class="px-2 py-0.5 rounded bg-amber-500/30 text-amber-200 font-black text-[11px] inline-block border border-amber-400/40">공법 B (최적안)</span>
+                          <span class="block text-[10px] text-emerald-400 font-extrabold">🏆 최적 권고안</span>
+                          <span class="block text-[9.5px] text-amber-300 font-semibold">시공사: 미상 (국가공인 적산)</span>
                         </div>
                       </td>
                       <td class="py-3 px-3 align-top">
@@ -11410,9 +11454,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       <!-- 하단 당위성 기술 해설 및 유의사항 -->
       <div class="p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-[11px] text-slate-400 space-y-1.5">
         <p class="text-amber-300 font-bold flex items-center gap-1.5"><span>💡</span> <span>비교 검토 유의사항 및 엔지니어링 가이드 (업체 정보 및 산출 기준 공시):</span></p>
-        <p>1. <b>공법 B(원안):</b> 견적금액 ₩1,871,000(Fee제외)은 실제 시공사(<b>㈜일성건축</b>, 사업자등록번호: 314-86-35718, 대전 서구 도마6길 107)가 제출한 실거래 견적서를 100% 반영한 확정 원안입니다.</p>
-        <p>2. <b>공법 A, C, D:</b> 특정 민간 시공업체의 제출 견적이 아니므로 상호·사업자등록번호·사업장소재지가 모두 <b class="text-amber-300">'미상'</b>이며, 국토교통부·한국건설기술연구원 표준품셈, 조달청/한국물가정보 공인 자재단가, 대한건설협회 2026년 하반기 시중노임단가 및 기획재정부 계약예규 법정 간접비요율을 <b class="text-amber-300">"국가 공인 기준 핵심 적용"</b>하여 객관적으로 직접 적산·산출한 공학적 비교 견적서입니다.</p>
-        <p>3. <b>공법 C(플레이트 앙카):</b> 일반 도금판 견적(₩1,914,000)은 옥외 녹물 유출 위험이 있어 채택 불가하며, 부식 방지용 두꺼운 STS 8t 플레이트 및 STS 앙카 반영 시 ₩2,079,000으로 원안 B보다 +20.8만원 오히려 더 비싸집니다.</p>
+        <p>1. <b>전 4대 공법(A·B·C·D) 공통 공급자 '미상' 기준:</b> 특정 민간 시공업체의 제출 견적이 아니므로 상호·사업자등록번호·사업장소재지가 모두 <b class="text-amber-300">'미상'</b>이며, 국토교통부·한국건설기술연구원(KICT) 2026 표준품셈(8-2-1/8-2-2), 조달청/한국물가정보 공인 자재단가, 대한건설협회 2026년 하반기 시중노임단가 및 기획재정부 계약예규 7대 법정 간접비요율을 전 구역(①~⑤) 동일하게 적용해 직접 적산했습니다.</p>
+        <p>2. <b>습식 코어 드릴 장비 임대료 전 구역 동일 반영:</b> 습식 천공 코어 공법(A·B) 선택 시 구역①·②·③·④·⑤ 모든 개별 단독 구역에 습식 코어 드릴 장비·급수/오수 회수 독립 임대료(₩120,000)와 공당 천공 외주·비트 마모(₩38,000/공)를 일관되게 반영하며, 5개 구역 통합 시공 시 중복 임대료 4구역분(-₩480,000)은 [①+②+③+④+⑤ 합동 비교]에서 투명 공제합니다.</p>
+        <p>3. <b>STS304 주자재 10% 할증 + 6 m 정척(본당) 절단·자투리 손실:</b> 모든 구역 BOM과 견적 내역에 10% 가공·손실 할증과 6 m 정척 3 mm 커프·자투리 잔재 손실을 중복 없이 반영합니다.</p>
       </div>
       </div><!-- /compareModalZone1Wrap -->
 
@@ -27506,21 +27550,21 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
     // [사용자 요구 반영] 4D 시공 타임라인 도크 및 핸들 버튼의 총공사비 (Fee제외) 실시간 연동 딕셔너리
     const METHOD_ESTIMATE_INFO = {
-      onsite: { letter: 'A', name: 'A-코어+용접', shortName: 'A-코어+용접', amount: '₩ 2,076,000' },
-      prefab: { letter: 'B', name: 'B-코어+조립(원안)', shortName: 'B-코어+조립(원안)', amount: '₩ 1,871,000' },
-      anchorWeld: { letter: 'C', name: 'C-앙커+용접', shortName: 'C-앙커+용접', amount: '₩ 1,914,000' },
-      anchorAssembly: { letter: 'D', name: 'D-앙커+조립', shortName: 'D-앙커+조립', amount: '₩ 2,091,000' }
+      onsite: { letter: 'A', name: 'A-코어+용접', shortName: 'A-코어+용접', amount: '₩ 0' },
+      prefab: { letter: 'B', name: 'B-코어+조립(최적안)', shortName: 'B-코어+조립(최적안)', amount: '₩ 0' },
+      anchorWeld: { letter: 'C', name: 'C-앙커+용접', shortName: 'C-앙커+용접', amount: '₩ 0' },
+      anchorAssembly: { letter: 'D', name: 'D-앙커+조립', shortName: 'D-앙커+조립', amount: '₩ 0' }
     };
 
-    // [무결성 연동 엔진] 공식 견적서(갑지·내역서·비교표) 공법별 100% 실시간 연동 데이터셋
+    // [무결성 연동 엔진] 공식 견적서(갑지·내역서·비교표) 공법별 100% 실시간 연동 데이터셋 (공급자: 미상 · KICT 표준품셈 기준)
     const ESTIMATE_METHOD_DATA = {
       prefab: {
         key: 'prefab',
         letter: 'B',
-        name: 'B-코어+조립(원안)',
-        shortName: 'B-코어+조립(원안)',
+        name: 'B-코어+조립(최적안)',
+        shortName: 'B-코어+조립(최적안)',
         badgeClass: 'px-2 py-0.5 rounded text-[10.5px] font-black bg-amber-500/30 text-amber-200 border border-amber-500/50',
-        projectName: 'B-코어+조립(원안) 견적서 (3동 현관 난간대 - 습식 코어매립 + 공장 선조립)',
+        projectName: '[구역 ①] 경사로 측면 STS304 난간대 — B-코어+조립 (습식 코어매립 + 공장 선조립)',
         amountNum: '₩ 1,871,000',
         amountHangul: '일백팔십칠만일천원정',
         calcRemark: '계산치 1,871,846 (단수 1,000원 절사)',
@@ -27557,22 +27601,22 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           </div>`
         ,
         supplier: {
-          isOriginal: true,
-          title: '<span>🏢 공급자 정보 (원안 시공사 실거래 견적)</span>',
-          badgeText: '원안 시공사 실거래 견적',
-          badgeClass: 'px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40',
-          company: '<span class="text-white font-bold">㈜일성건축 (대표: 상석희)</span>',
-          bizNum: '<span class="text-slate-200 font-mono">314-86-35718</span>',
-          address: '<span class="text-slate-200">대전 서구 도마6길 107 (도마동)</span>',
-          bizType: '<span class="text-slate-200">건설업 / 실내건축, 인테리어공사</span>',
-          contact: '<span class="text-slate-200 font-mono">TEL 042)527-0995 · FAX 042)527-0996</span>',
+          isOriginal: false,
+          title: '<span>🏢 공급자 정보 (미상 · 국가 공인 기준 직접 적산)</span>',
+          badgeText: '공급자 미상 · KICT 품셈',
+          badgeClass: 'px-2 py-0.5 rounded text-[10px] font-black bg-teal-500/20 text-teal-200 border border-teal-400/50',
+          company: '<span class="text-amber-300 font-black">미상</span> <span class="text-slate-400 text-[10.5px] font-normal">(제출 시공사 없음 — 민간 특정업체 견적 아님)</span>',
+          bizNum: '<span class="text-amber-300 font-black">미상</span> <span class="text-slate-400 text-[10.5px] font-normal">(KICT 2026 표준품셈 · 조달청/물가정보 기준 산출)</span>',
+          address: '<span class="text-amber-300 font-black">미상</span> <span class="text-slate-400 text-[10.5px] font-normal">(대한민국 표준 건설공사 원가계산 기준 적용)</span>',
+          bizType: '<span class="text-teal-200 font-semibold">[구역 ①] 국가 공인 기준 직접 적산 (KICT 표준품셈 · 시중노임)</span>',
+          contact: '<span class="text-slate-300">KICT 2026 표준품셈 8-2-1/8-2-2 · 대한건설협회 2026 하반기 시중노임 · 3D 실측</span>',
           noticeCard: `
-            <div class="bg-emerald-950/30 border border-emerald-500/40 p-2.5 rounded-lg text-emerald-200 text-[11px] space-y-1">
-              <div class="font-bold flex items-center gap-1.5 text-emerald-300">
-                <span>🏆</span> <span>[원안 확정 공급자] 시공사(㈜일성건축) 실거래 견적서(2026.11.17) 100% 반영</span>
+            <div class="bg-teal-950/35 border border-teal-500/45 p-2.5 rounded-lg text-teal-100 text-[11px] space-y-1">
+              <div class="font-bold flex items-center gap-1.5 text-teal-300">
+                <span>🏛️</span> <span>[공급자 미상 · 국가 공인 기준 직접 적산] KICT 2026 표준품셈 · 대한건설협회 시중노임</span>
               </div>
               <p class="text-slate-300 text-[10.5px] leading-relaxed">
-                본 공법 B(원안)의 견적서는 실제 시공사인 ㈜일성건축에서 현장 실사 후 제출한 실거래 계약 견적서의 세부 품명·규격·단가를 100% 반영한 공식 원안입니다.
+                제출 시공사가 미정(미상)이므로 전 구역(①~⑤) 동일하게 한국건설기술연구원(KICT) 2026 표준품셈(8-2-1/8-2-2)과 대한건설협회 2026 하반기 국가공인 시중노임단가로 직접 적산했습니다.
               </p>
             </div>`
         }
@@ -28080,6 +28124,76 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         estimateTable('STS304 주자재 10% 할증 · 6 m 정척(본당) 절단·자투리 손실 산출표',
           ['관 규격 (STS304)','절단·커프(3mm)','3D 실측 순물량','10% 가공할증','6m 정척 발주(실구매)','10% 초과 정척손실','절단 후 자투리'],specRows);
     }
+    // [제112장] 전 5개 구역(①~⑤) KICT 2026 표준품셈(8-2-1/8-2-2) · 대한건설협회 2026 하반기 국가공인 시중노임 · 전 구역 동일 습식코어 임대료 단일 적산 엔진
+    const KICT_LABOR_RATES={iron:243870,general:172698,welder:286330};
+    const KICT_RENTAL_RATES={
+      wetCoreEquip:120000,   // 습식 코어 드릴 장비·급수/오수 회수 독립 임대료 (습식 코어 공법 A·B 전 5개 구역 동일 적용)
+      wetCoreHole:38000,     // 습식 천공 외주·다이아몬드 비트 마모 (공당)
+      anchorTool:45000,      // 해머드릴·앙커 공도구·실리콘건 독립 손료 (앙커 공법 C·D 전 5개 구역 동일 적용)
+      anchorHole:6000,       // 앵커 시공 외주·비트 마모 (개당)
+      tigWeldCore:75000,     // TIG 알곤용접기·Ar가스·불티보양 독립 경비 (A 공법)
+      tigWeldAnchor:65000,   // TIG 알곤용접기·Ar가스·불티보양 독립 경비 (C 공법)
+      coreMatHole:13000,     // 코어 보양·무수축 그라우트·실링 자재 (공당)
+      anchorMatEa:4500,      // M10 앵커·PVC캡·비오염 실링 자재 (개당)
+      wallFlangeEa:8000      // 벽체 플랜지·체결 부속 (개당)
+    };
+    function makeKictUnknownSupplier(zoneLabel, methodLabel, extraContact=''){
+      return {
+        isOriginal:false,
+        title:'<span>🏢 공급자 정보 (미상 · 국가 공인 기준 직접 적산)</span>',
+        badgeText:'공급자 미상 · KICT 품셈',
+        badgeClass:'px-2 py-0.5 rounded text-[10px] font-black bg-teal-500/20 text-teal-200 border border-teal-400/50 whitespace-nowrap shrink-0',
+        company:'<span class="text-amber-300 font-black">미상</span> <span class="text-slate-400 text-[10.5px] font-normal">(제출 시공사 없음 — 민간 특정업체 견적 아님)</span>',
+        bizNum:'<span class="text-amber-300 font-black">미상</span> <span class="text-slate-400 text-[10.5px] font-normal">(KICT 2026 표준품셈 · 조달청/물가정보 기준 산출)</span>',
+        address:'<span class="text-amber-300 font-black">미상</span> <span class="text-slate-400 text-[10.5px] font-normal">(대한민국 표준 건설공사 원가계산 기준 적용)</span>',
+        bizType:'<span class="text-teal-200 font-semibold">['+zoneLabel+'] 국가 공인 기준 직접 적산 (KICT 표준품셈 · 시중노임)</span>',
+        contact:extraContact||'<span class="text-slate-300">KICT 2026 표준품셈 8-2-1/8-2-2 · 대한건설협회 2026 하반기 시중노임 · 3D 실측</span>',
+        noticeText:'제출 시공사가 미정(미상)이므로 전 구역(①~⑤) 동일하게 한국건설기술연구원(KICT) 2026 표준품셈(8-2-1/8-2-2), 대한건설협회 2026 하반기 국가공인 시중노임단가 및 3D 모델 실측 물량으로 직접 적산했습니다. 최종 공급자와 계약 금액은 발주 시 확정합니다.'
+      };
+    }
+    function buildKictZoneDirectLines({zoneTitle, kg, hand, posts, anchor, assembly, stock, wallFlanges=0}){
+      const lines=[];
+      const add=(type,label,unit,qty,price,spec)=>{
+        qty=+qty.toFixed(6);
+        lines.push({type,label,unit,qty,price,cost:Math.round(qty*price),spec});
+      };
+      const sum=type=>lines.reduce((s,r)=>s+(type===r.type?r.cost:0),0);
+      const productivity=assembly?43:220*0.78;
+      const work=(assembly?hand:kg)/productivity;
+      const measure=assembly?hand:kg;
+      const workUnit=assembly?'m':'kg';
+      const laborSpec=crew=>'공량 = '+unitPrice(measure)+' '+workUnit+' ÷ '+unitPrice(productivity)+' '+workUnit+'/일 × '+crew+'인/일';
+      add('재료',assembly?'STS304 공장 조립품':'STS304 현장 제작재','kg',kg,assembly?32000:18000,'현재 3D 모델의 강관·판재 실측 순중량 × 등록 제작 단가');
+      add('재료','STS304 주자재 10% 가공·손실 할증','kg',stock.totalAllow10Kg,STS_RAW_PIPE_RATE_KG,'3D 순중량 '+stock.totalNetKg.toFixed(3)+' kg × 10% (마이터·새들 가공·레벨 여유·용접손실)');
+      if(stock.stockExtraCost>0){
+        add('재료','STS304 6m 정척(본당) 절단·자투리 잔재 손실','kg',stock.totalStockExtraKg,STS_RAW_PIPE_RATE_KG,'6m 정척 '+stock.totalOrderBars+'본('+stock.totalPurchaseLen.toFixed(1)+'m) 발주 · 커프3mm('+stock.totalCuts+'회) 및 자투리 초과분');
+      }
+      add('재료',anchor?'M10 앵커·캡·실링':'코어 보양·그라우트·실링',anchor?'개':'공',anchor?4*posts:posts,anchor?KICT_RENTAL_RATES.anchorMatEa:KICT_RENTAL_RATES.coreMatHole,
+        posts+'개 지주 × '+(anchor?'4개/지주, 앵커·PVC캡·실링 배분 단가':'1공/지주, 보양·무수축 그라우트·실링 배분 단가'));
+      if(wallFlanges>0){
+        add('재료','벽체 플랜지·체결 부속','개',wallFlanges,KICT_RENTAL_RATES.wallFlangeEa,'양단 석재기둥 벽체 고정 플랜지·체결 부속 ('+wallFlanges+'개소)');
+      }
+      add('노무','1009 철공','인',2*work,KICT_LABOR_RATES.iron,laborSpec(2));
+      add('노무','1002 보통인부','인',work,KICT_LABOR_RATES.general,laborSpec(1));
+      if(!assembly)add('노무','1012 용접공','인',2*work,KICT_LABOR_RATES.welder,laborSpec(2));
+      const laborBase=sum('노무');
+      const laborBaseStr=Math.round(laborBase).toLocaleString('ko-KR');
+      if(!assembly)add('재료','잡재료 · 설치 노무의 2%','식',1,Math.round(laborBase*0.02),laborBaseStr+'원 × 2% (KICT 8-2-1 주①)');
+      add('경비','공구·경장비','식',1,Math.round(laborBase*(assembly?0.03:0.02)),laborBaseStr+'원 × '+(assembly?3:2)+'% (KICT 총칙 제1-2-9조)');
+      // [제111장·제112장] 구역 개별 단독 시공 원칙: 습식 코어 공법(A·B) 선택 시 전 5개 구역(①~⑤) 모두 습식 코어 드릴 독립 임대료(₩120,000) 동일 반영
+      if(!anchor){
+        add('경비','습식 코어 드릴 장비·급수/오수 회수 독립 렌탈','식',1,KICT_RENTAL_RATES.wetCoreEquip,zoneTitle+' 단독 출동 · 습식 코어기·급수통·집진 보양 1식 임대료 독립 반영');
+        add('경비','습식 천공 외주·비트 마모','공',posts,KICT_RENTAL_RATES.wetCoreHole,posts+'개 지주 × 1공/지주, 다이아몬드 비트·천공 단가');
+      }else{
+        add('경비','해머드릴·앙커 공도구·실리콘건 독립 손료','식',1,KICT_RENTAL_RATES.anchorTool,zoneTitle+' 단독 출동 · SDS 해머드릴·토크렌치·집진기·실리콘건 독립 사용');
+        add('경비','앵커 시공 외주·비트 마모','개',4*posts,KICT_RENTAL_RATES.anchorHole,posts+'개 지주 × 4개/지주, M10 천공·정착 단가');
+      }
+      if(!assembly){
+        add('경비','TIG 알곤용접기·Ar가스·불티보양 독립 경비','식',1,anchor?KICT_RENTAL_RATES.tigWeldAnchor:KICT_RENTAL_RATES.tigWeldCore,zoneTitle+' 단독 출동 · 인버터 TIG 용접기·아르곤가스·그라인더·불티방지포 독립 사용');
+      }
+      const mat=sum('재료'), labor=sum('노무'), expense=sum('경비');
+      return {lines,work,productivity,mat,labor,expense,direct:mat+labor+expense,n:posts,kg,anchor,assembly,g:{hand}};
+    }
     function setCommonDesignBom(zone,method,tableId){
       const table=document.getElementById(tableId);
       if(!table)return;
@@ -28132,7 +28246,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
     function quoteFeeBreakdown(original,quote){
       return quoteFeeItems.map(([key,name,label])=>{
         const basis=quoteFeeBasis(quote,key);
-        if(quote?.isAllFiveCombined){
+        if(quote?.isAllFiveCombined || quote?.isKictUnified){
           const rate=COMBINED_STATUTORY_RATES[key]||0;
           return {key,name,label,base:quoteNumber(quote.indirect[key]),basis,rate,amount:quoteNumber(quote.indirect[key])};
         }
@@ -28142,7 +28256,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
     }
     function buildDesignQuoteLedger(original,current){
       const num=quoteNumber,rows=[];
-      const add=(type,name,spec,unit,qty,rate,stated,origin='원안')=>rows.push({type,name,spec,unit,qty,rate,stated,origin});
+      const add=(type,name,spec,unit,qty,rate,stated,origin='표준품셈')=>rows.push({type,name,spec,unit,qty,rate,stated,origin});
       if(current?.isAllFiveCombined && Array.isArray(current.combinedLedgerDirect)){
         for(const line of current.combinedLedgerDirect){
           add(line.type,line.name,line.spec,line.unit,line.qty,line.rate,line.stated,line.origin||'합동');
@@ -28153,6 +28267,18 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         }
         const balance=num(current.amountNum)-rows.reduce((sum,line)=>sum+line.stated,0);
         if(balance)add('조정','견적 공급가 조정','합동 공급가 단수 정합','식',1,balance,balance,'대조');
+        return rows;
+      }
+      if(current?.isKictUnified && Array.isArray(current.kictDirectLines)){
+        for(const line of current.kictDirectLines){
+          add(line.type,line.name,line.spec,line.unit,line.qty,line.rate,line.stated,line.origin||'표준품셈');
+        }
+        for(const fee of quoteFeeBreakdown(original,current)){
+          add('간접비',fee.name,fee.label+' × 법정 요율 '+(fee.rate*100).toFixed(4)+'%','원',fee.basis,fee.rate,fee.amount,'비목');
+          rows.at(-1).feeKey=fee.key;
+        }
+        const balance=num(current.amountNum)-rows.reduce((sum,line)=>sum+line.stated,0);
+        if(balance)add('조정','견적 공급가 조정','공급가 단수 정합','식',1,balance,balance,'대조');
         return rows;
       }
       const fields=[['재료','materialCost'],['노무','laborCost'],['경비','expenseCost']];
@@ -28230,15 +28356,14 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const savedStockKg=Math.max(0,sepStockExtraKg-combStock.totalStockExtraKg);
       const saveNestingMat=Math.round(savedStockKg*STS_RAW_PIPE_RATE_KG);
 
-      // 공용 장비·공도구·출동준비 중복 제거 절감액 (개별 단독 5구역 출동 → 1회 통합 출동)
+      // 공용 장비·공도구·출동준비 중복 제거 절감액 (전 5개 구역 동일 독립 장비 기준: 개별 5회 → 1회 통합 공용, 4구역 중복 제거)
       const {anchor,assembly}=cfg;
-      const saveCoreMat=(!anchor&&assembly)?80000:0;
-      const saveCoreExp=!anchor?(120000*3+(assembly?20000:35000)):0;
-      const saveWeldExp=!assembly?((anchor?65000:75000)*3+25000):0;
-      const saveToolExp=anchor?(45000*3+25000):0;
+      const saveCoreExp=!anchor?(KICT_RENTAL_RATES.wetCoreEquip*4):0;
+      const saveWeldExp=!assembly?((anchor?KICT_RENTAL_RATES.tigWeldAnchor:KICT_RENTAL_RATES.tigWeldCore)*4):0;
+      const saveToolExp=anchor?(KICT_RENTAL_RATES.anchorTool*4):0;
       const saveMobLabor=Math.round(zoneSummaries.slice(1).reduce((s,z)=>s+z.lab,0)*0.10);
 
-      const combMat=sepMat-saveNestingMat-saveCoreMat;
+      const combMat=sepMat-saveNestingMat;
       const combLab=sepLab-saveMobLabor;
       const combExp=sepExp-saveCoreExp-saveWeldExp-saveToolExp;
       const combDirect=combMat+combLab+combExp;
@@ -28289,10 +28414,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         savingsRows.push({type,name,spec,amount:amt});
       };
       addCredit('재료','[합동절감] STS304 6m 정척 5구역 통합 절단(네스팅)','개별 '+sepOrderBars+'본 → 합동 '+combStock.totalOrderBars+'본 ('+savedBars+'본 · '+savedStockKg.toFixed(3)+' kg 잔재 절감)','kg',-savedStockKg,STS_RAW_PIPE_RATE_KG,saveNestingMat);
-      addCredit('재료','[합동절감] 습식 코어 드릴 장비·부속 중복 렌탈 (구역②)','구역① 코어장비 1대 공용으로 구역② 중복 렌탈비 절감','식',-1,saveCoreMat,saveCoreMat);
-      addCredit('경비','[합동절감] 습식 코어 드릴·급수/오수 회수 장비 공용 (구역②~⑤)','5구역 개별 5회 렌탈 → 1대 통합 공용 (구역③~⑤ 120,000×3 + 구역② 중복, 공당 천공비는 100% 유지)','식',-1,saveCoreExp,saveCoreExp);
-      addCredit('경비','[합동절감] TIG 알곤용접기·Ar가스·불티보양 공용 (구역②~⑤)','5구역 개별 5회 용접기 반입·보양 → 1세트 통합 공용 (실용접 공량·소모품 100% 유지)','식',-1,saveWeldExp,saveWeldExp);
-      addCredit('경비','[합동절감] 해머드릴·앙커 공도구·실리콘건 공용 (구역②~⑤)','5구역 개별 5회 전동공구·집진기 세팅 → 1세트 통합 공용 (앙커·실리콘·PVC캡 실물량 100% 유지)','식',-1,saveToolExp,saveToolExp);
+      addCredit('경비','[합동절감] 습식 코어 드릴 장비·급수/오수 회수 공용 (구역②~⑤)','전 5구역 개별 5회 × ₩120,000 → 1대 통합 공용 (4구역 중복 임대료 -₩480,000 절감, 공당 천공비는 100% 유지)','식',-4,KICT_RENTAL_RATES.wetCoreEquip,saveCoreExp);
+      addCredit('경비','[합동절감] TIG 알곤용접기·Ar가스·불티보양 공용 (구역②~⑤)','전 5구역 개별 5회 반입·보양 → 1세트 통합 공용 (4구역 중복 경비 절감, 실용접 공량·소모품 100% 유지)','식',-4,anchor?KICT_RENTAL_RATES.tigWeldAnchor:KICT_RENTAL_RATES.tigWeldCore,saveWeldExp);
+      addCredit('경비','[합동절감] 해머드릴·앙커 공도구·실리콘건 공용 (구역②~⑤)','전 5구역 개별 5회 × ₩45,000 → 1세트 통합 공용 (4구역 중복 손료 -₩180,000 절감, 앙커·실리콘·PVC캡 실물량 100% 유지)','식',-4,KICT_RENTAL_RATES.anchorTool,saveToolExp);
       addCredit('노무','[합동절감] 5구역 통합 출동·준비·양중·정리 공량 공유','구역②~⑤ 중복 출동·보양준비·정리 공량 10% 절감 (KICT 표준품셈 순설치 공량 100% 보존)','식',-1,saveMobLabor,saveMobLabor);
 
       const methodTitle={
@@ -28330,80 +28454,107 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         },
         supplier:{
           isOriginal:false,
-          title:'<span>🤝 공급자 및 ①~⑤ 전 구역 통합 합동 적산 기준</span>',
-          badgeText:'①~⑤ 합동 공용절감',
+          title:'<span>🤝 공급자 정보 (미상 · ①~⑤ 전 구역 합동 공용절감 적산)</span>',
+          badgeText:'공급자 미상 · ①~⑤ 합동',
           badgeClass:'px-2 py-0.5 rounded text-[10px] font-black bg-indigo-500/30 text-indigo-200 border border-indigo-400/60',
-          company:'<span class="text-indigo-200 font-black">①~⑤ 전 구역 일괄 통합 발주안</span> <span class="text-slate-400 text-[10.5px]">(개별 5회 출동 → 1회 통합 시공)</span>',
-          bizNum:'<span class="text-indigo-200 font-mono">구역① 원안(314-86-35718) + 구역②~⑤ 국가공인 품셈 통합</span>',
-          address:'<span class="text-slate-200">3동 주현관(①·②·③) + 동측 부출입구 계단(④·⑤) 전 구역 통합 현장</span>',
+          company:'<span class="text-amber-300 font-black">미상</span> <span class="text-slate-400 text-[10.5px]">(①~⑤ 전 구역 일괄 통합 발주안 · 개별 5회 → 1회 통합 시공)</span>',
+          bizNum:'<span class="text-amber-300 font-black">미상</span> <span class="text-indigo-200 font-mono text-[10.5px]">(전 5개 구역 KICT 2026 표준품셈 · 국가공인 시중노임 통합)</span>',
+          address:'<span class="text-amber-300 font-black">미상</span> <span class="text-slate-300 text-[10.5px]">(대한민국 표준 건설공사 단가 기준 · 3동 전 구역 현장)</span>',
           bizType:'<span class="text-indigo-200 font-semibold">[①+②+③+④+⑤ 합동] 공용 장비·공도구·6m 정척 통합 절단 적산</span>',
-          contact:`<span class="text-emerald-300 font-bold">직접비 절감 -₩${money(directSavings)} · 총공급가 절감 ${netSavings>=0?'-₩':'+₩'}${money(Math.abs(netSavings))} (법정 간접비 7종 전 구역 반영)</span>`
+          contact:`<span class="text-emerald-300 font-bold">직접비 절감 -₩${money(directSavings)} · 총공급가 절감 ${netSavings>=0?'-₩':'+₩'}${money(Math.abs(netSavings))} (법정 간접비 7종 전 구역 반영)</span>`,
+          noticeText:'제출 시공사가 미정(미상)이므로 전 5개 구역(①~⑤)을 KICT 2026 표준품셈과 대한건설협회 2026 하반기 시중노임단가로 통합 적산하고, 1회 일괄 시공 시 공용 장비(습식 코어 드릴 4구역 중복분 등)·공도구·6 m 정척 네스팅 절감을 투명 공제했습니다.'
         },
-        noteHtml:`<p>①~⑤ 전 5개 구역을 일괄 통합 시공하여 습식 코어 드릴·TIG 용접기·해머드릴·공도구 중복 반입 및 6 m 정척 자투리(${savedBars}본)를 합법 절감한 개산액입니다.</p>`
+        noteHtml:`<p>①~⑤ 전 5개 구역을 일괄 통합 시공하여 습식 코어 드릴(4구역 중복 임대료 -₩480,000)·TIG 용접기·해머드릴·공도구 중복 반입 및 6 m 정척 자투리(${savedBars}본)를 합법 절감한 개산액입니다.</p>`
       };
     }
 
-    function designEstimate(zone,method,original){
+    function designEstimate(zone,method,original,opts={}){
       if(!hasDesignEstimate(zone))return original;
       if(zone==='combined')return buildAllFiveCombinedEstimate(method,original);
       const num=quoteNumber,money=value=>value.toLocaleString('ko-KR');
-      const assembly=METHOD_CONFIG[method].assembly;
+      const values=opts.values||state;
+      const cfg=METHOD_CONFIG[method]||METHOD_CONFIG.prefab;
+      const key=method in METHOD_CONFIG?method:'prefab';
+      const {anchor,assembly}=cfg;
       const contexts=[zone];
-      const quantities=values=>contexts.map(id=>railTakeoff(id,method,values));
-      const base=contexts.map(id=>railTakeoff(id,method,DEFAULTS,{baseline:true})),actual=quantities(state);
-      const sum=(records,key)=>records.reduce((total,row)=>total+row[key],0);
-      const ratio=key=>sum(actual,key)/Math.max(.000001,sum(base,key));
-      const metal=ratio('kg'),length=ratio('railLength'),fixing=ratio('fixings');
-      const assemblyWork=.70*length+.30*metal;
-      const work=assembly?assemblyWork:metal;
-      const rate=assembly?32000:18000;
-      const deltaKg=sum(actual,'kg')-sum(base,'kg');
-      const stock=analyzeStsPipeStock(actual.flatMap(a=>a.parts));
-      const designMatDelta=Math.round(deltaKg*rate)+Math.round(num(original.materialCost)*.10*(fixing-1));
-      const delta={
-        material:designMatDelta+stock.allow10Cost+stock.stockExtraCost,
-        labor:Math.round(num(original.laborCost)*.75*(work-1)),
-        expense:Math.round(num(original.expenseCost)*.45*(.5*(work-1)+.5*(fixing-1)))
+      const base=contexts.map(id=>railTakeoff(id,key,DEFAULTS,{baseline:true}));
+      const actual=contexts.map(id=>railTakeoff(id,key,values));
+      const tk=actual[0], btk=base[0];
+      const stock=analyzeStsPipeStock(tk.parts);
+      const wallFlanges=(zone==='leftOpening'&&values.leftWallMount)?4:0;
+      const zoneTitle=estimateZoneName(zone);
+      const kict=buildKictZoneDirectLines({
+        zoneTitle,kg:tk.kg,hand:tk.railLength,posts:tk.posts,anchor,assembly,stock,wallFlanges
+      });
+      const r=COMBINED_STATUTORY_RATES;
+      const indP=Math.round(kict.labor*r.pension);
+      const indH=Math.round(kict.labor*r.health);
+      const indC=Math.round(indH*r.care);
+      const indE=Math.round(kict.labor*r.employ);
+      const indA=Math.round(kict.labor*r.accident);
+      const indS=Math.round((kict.mat+kict.labor)*r.safety);
+      const indAd=Math.round((kict.labor+indP+indH+indC+indE+indA+indS)*r.admin);
+      const indirectTotal=indP+indH+indC+indE+indA+indS+indAd;
+      const indirect={
+        pension:money(indP),health:money(indH),care:money(indC),
+        employ:money(indE),accident:money(indA),safety:money(indS),admin:money(indAd)
       };
-      const indirect={...original.indirect};
-      const currentCosts={laborCost:num(original.laborCost)+delta.labor,materialCost:num(original.materialCost)+delta.material,indirect};
-      let indirectDelta=0;
-      for(const [key] of quoteFeeItems){
-        const old=num(original.indirect[key]);
-        const adjustment=Math.round(old*(quoteFeeBasis(currentCosts,key)-quoteFeeBasis(original,key))/Math.max(1,quoteFeeBasis(original,key)));
-        indirect[key]=money(old+adjustment);
-        indirectDelta+=adjustment;
-      }
-      const directDelta=delta.material+delta.labor+delta.expense;
-      const qty=(value)=>Number(value.toFixed(6));
-      // 원안에 실제 공량 분해가 없는 구간은 기준액과 수량 변화율 + STS304 10% 할증 및 6m 정척 절단손실을 투명하게 분개한다.
-      const changes=[
-        {name:'STS304 중량 증감',spec:'선택 높이 및 공법의 관·플레이트',unit:'kg',qty:qty(deltaKg),matUnit:money(rate),matAmt:money(Math.round(deltaKg*rate)),labUnit:'–',labAmt:'0',total:money(Math.round(deltaKg*rate))},
-        {name:'정착 부속 증감',spec:'지주·천공 개소 비례',unit:'식',qty:qty(fixing-1),matUnit:money(num(original.materialCost)*.10),matAmt:money(Math.round(num(original.materialCost)*.10*(fixing-1))),labUnit:'–',labAmt:'0',total:money(Math.round(num(original.materialCost)*.10*(fixing-1)))},
-        {name:'STS304 주자재 10% 가공·손실 할증',spec:'3D 순중량 '+stock.totalNetKg.toFixed(3)+' kg × 10% (마이터·새들·레벨여유·용접손실)',unit:'kg',qty:qty(stock.totalAllow10Kg),matUnit:money(stock.ratePerKg),matAmt:money(stock.allow10Cost),labUnit:'–',labAmt:'0',total:money(stock.allow10Cost)},
-        {name:'STS304 6m 정척(본당) 절단·자투리 잔재 손실',spec:'6m 정척 '+stock.totalOrderBars+'본('+stock.totalPurchaseLen.toFixed(1)+'m) 발주 · 커프3mm('+stock.totalCuts+'회)·자투리 초과분',unit:'kg',qty:qty(stock.totalStockExtraKg),matUnit:money(stock.ratePerKg),matAmt:money(stock.stockExtraCost),labUnit:'–',labAmt:'0',total:money(stock.stockExtraCost)},
-        {name:'설치 공량 증감',spec:assembly?'길이 70% · 중량 30% 작업지수':'제작 중량 작업지수',unit:'식',qty:qty(work-1),matUnit:'–',matAmt:'0',labUnit:money(num(original.laborCost)*.75),labAmt:money(delta.labor),total:money(delta.labor)},
-        {name:'장비·손료 증감',spec:'작업지수·정착 수량 비례 경비 조정',unit:'식',qty:qty(.5*(work-1)+.5*(fixing-1)),matUnit:'경비 '+money(Math.round(num(original.expenseCost)*.45)),matAmt:money(delta.expense),labUnit:'–',labAmt:'0',total:money(delta.expense)}
-      ];
-      const changed=directDelta!==0||indirectDelta!==0||actual.some((data,i)=>data.railHeight!==base[i].railHeight);
-      const directTotal=num(original.directSubtotal)+directDelta;
-      const indirectTotal=num(original.indirectSubtotal)+indirectDelta;
-      const rawTotal=directTotal+indirectTotal;
-      const amount=changed?rawTotal:num(original.amountNum);
-      const adjustment=amount-rawTotal;
-      const baseRawTotal=num(original.directSubtotal)+num(original.indirectSubtotal);
-      return {...original,
-        amountNum:'₩ '+money(amount),amountHangul:changed?'단독 시공 · 할증·정척 반영':original.amountHangul,
-        materialCost:money(num(original.materialCost)+delta.material),laborCost:money(num(original.laborCost)+delta.labor),
-        expenseCost:money(num(original.expenseCost)+delta.expense),directSubtotal:money(directTotal),
-        indirectSubtotal:money(indirectTotal),indirect,adjustment,stock,
-        calcRemark:changed
-          ?(estimateTallLabel(zone)+' · 10%할증+6m정척('+stock.totalOrderBars+'본) · 비목 실합계')
-          :(original.calcRemark||('계산치 '+money(rawTotal))),
-        materialSpec:estimateTallLabel(zone)+' · STS304 (10%할증 · 6m정척 '+stock.totalOrderBars+'본)',
-        items:[...original.items,...changes.filter(item=>quoteNumber(item.total)!==0)],
-        estimateBasis:{contexts,base,actual,work,metal,length,fixing,assembly,materialRate:rate,deltaKg,delta,indirectDelta,changes,changed,baseRawTotal,adjustment,stock},
-        noteHtml:(original.noteHtml||'')+'<p>구역 단독 시공 기준 · STS304 주자재 10% 할증 및 6 m 정척('+stock.totalOrderBars+'본) 절단·자투리 손실 반영(직접비 + 간접비 0원 정합).</p>'
+      const directTotal=kict.direct;
+      const amount=directTotal+indirectTotal;
+      const kictDirectLines=kict.lines.map(l=>({
+        type:l.type,name:l.label,spec:l.spec,unit:l.unit,qty:l.qty,rate:l.price,stated:l.cost,
+        origin:l.type==='노무'?'품셈 준용':(/할증|정척/.test(l.label)?'할증':'모델·등록단가')
+      }));
+      const items=kict.lines.map(l=>{
+        const isLab=l.type==='노무', isExp=l.type==='경비';
+        return {
+          name:l.label,spec:l.spec,unit:l.unit,qty:l.qty,
+          matUnit:isLab?'–':(isExp?'경비 '+money(l.price):money(l.price)),
+          matAmt:isLab?'0':money(l.cost),
+          labUnit:isLab?money(l.price):'–',
+          labAmt:isLab?money(l.cost):'0',
+          total:money(l.cost)
+        };
+      });
+      const methodTitle={
+        prefab:'B-코어+조립(최적안)',
+        onsite:'A-코어+용접',
+        anchorWeld:'C-앙커+용접',
+        anchorAssembly:'D-앙커+조립'
+      }[key]||cfg.label;
+      const metal=tk.kg/Math.max(1e-6,btk.kg);
+      const length=tk.railLength/Math.max(1e-6,btk.railLength);
+      const fixing=tk.fixings/Math.max(1e-6,btk.fixings);
+      const work=assembly?(.70*length+.30*metal):metal;
+      const changed=tk.railHeight!==btk.railHeight||Math.abs(tk.kg-btk.kg)>1e-4;
+      return {
+        ...original,
+        key,letter:cfg.letter,
+        name:methodTitle,shortName:methodTitle,
+        projectName:`[${zoneTitle}] STS304 난간대 제작·설치 — ${methodTitle} (공급자 미상 · KICT 표준품셈)`,
+        isKictUnified:true,
+        kictQuote:kict,
+        kictDirectLines,
+        amountNum:'₩ '+money(amount),
+        amountHangul:'단독 시공 · KICT 품셈·10%할증·6m정척',
+        materialCost:money(kict.mat),laborCost:money(kict.labor),expenseCost:money(kict.expense),
+        directSubtotal:money(directTotal),indirectSubtotal:money(indirectTotal),indirect,adjustment:0,stock,
+        calcRemark:`KICT 2026 표준품셈(${assembly?'8-2-2':'8-2-1'}) · 10%할증+6m정척(${stock.totalOrderBars}본) · ${anchor?'앙커 독립손료':'습식코어 독립임대료 ₩120,000'} 반영`,
+        materialSpec:`${tk.railHeight} mm · STS304 순중량 ${tk.kg.toFixed(3)} kg · 6m정척 ${stock.totalOrderBars}본(${stock.totalPurchaseKg.toFixed(3)} kg)`,
+        laborSpec:assembly
+          ?`KICT 8-2-2 (43 m/일): 철공 ${(2*kict.work).toFixed(4)}인 + 보통인부 ${kict.work.toFixed(4)}인`
+          :`KICT 8-2-1 (171.6 kg/일): 철공 ${(2*kict.work).toFixed(4)}인 + 보통인부 ${kict.work.toFixed(4)}인 + 용접공 ${(2*kict.work).toFixed(4)}인`,
+        expenseSpec:anchor
+          ?`공구손료 + 해머드릴·앙커 공도구 독립 손료(₩45,000) + 앵커 ${4*tk.posts}개 천공${assembly?'':' + TIG 용접기 독립 경비'}`
+          :`공구손료 + 습식 코어 드릴 장비 독립 임대료(₩120,000) + 습식 천공 ${tk.posts}공${assembly?'':' + TIG 용접기 독립 경비'}`,
+        items,
+        supplier:makeKictUnknownSupplier(zoneTitle,methodTitle),
+        estimateBasis:{
+          contexts,base,actual,work,metal,length,fixing,assembly,materialRate:assembly?32000:18000,
+          deltaKg:tk.kg-btk.kg,delta:{material:0,labor:0,expense:0},indirectDelta:0,changes:[],changed,
+          baseRawTotal:amount,adjustment:0,stock,kict
+        },
+        noteHtml:`<p>${zoneTitle} 개별 단독 시공 · 공급자 미상 · KICT 2026 표준품셈(${assembly?'8-2-2':'8-2-1'}) · 대한건설협회 2026 하반기 시중노임 · ${anchor?'해머드릴 독립 손료':'습식 코어 드릴 독립 임대료(₩120,000)'} · STS304 10% 할증 및 6 m 정척(${stock.totalOrderBars}본) 절단·자투리 손실 반영.</p>`
       };
     }
 
@@ -28432,6 +28583,22 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           estimateTable('①+②+③+④+⑤ 합동 시공 공용 장비·공도구·6m 정척 네스팅 절감 명세',
             ['비목','공용 절감 항목','절감 산출 근거','절감 금액'],sRows)+
           '<p><strong>합동 공급가 산식:</strong> 개별 직접비 합 ₩'+won3(d.sepDirect)+' − 공용 절감 ₩'+won3(d.directSavings)+' = 합동 직접비 ₩'+won3(d.combDirect)+' + 전 구역 법정 간접비(7종) ₩'+won3(d.combInd)+' = <b>'+estimate.amountNum+'</b> (개별 총액 합계 ₩'+won3(d.sepTotal)+' 대비 '+(d.netSavings>=0?'-₩':'+₩')+won3(Math.abs(d.netSavings))+').</p>';
+      }
+      if(estimate?.isKictUnified && estimate.kictQuote){
+        const q=estimate.kictQuote, stObj=estimate.stock, tk=estimate.estimateBasis.actual[0];
+        const basis=q.assembly
+          ?'KICT 2026 표준품셈 건축 제8장 금속공사 8-2-2 (공장제작 난간 조립설치 준용): 기준작업량 43 m/일 (조편성: 1009 철공 2인/일 + 1002 보통인부 1인/일). 작업일 = 3D 실측 손잡이 연장 '+unitPrice(q.g.hand)+' m ÷ 43 m/일 = '+unitPrice(q.work)+'일 ('+(q.work*480).toFixed(2)+'분). 단위공량: 철공 2÷43 = 0.046512 MD/m, 보통인부 1÷43 = 0.023256 MD/m.'
+          :'KICT 2026 표준품셈 건축 제8장 금속공사 8-2-1 (용접식 철제난간 현장제작·설치, STS304 감률 22% 적용): 기준작업량 220 kg/일 × (1 − 22%) = 171.6 kg/일 (조편성: 1009 철공 2인/일 + 1002 보통인부 1인/일 + 1012 용접공 2인/일). 작업일 = 3D 실측 순중량 '+unitPrice(q.kg)+' kg ÷ 171.6 kg/일 = '+unitPrice(q.work)+'일 ('+(q.work*480).toFixed(2)+'분). 단위공량: 철공/용접공 2÷171.6 = 0.011655 MD/kg, 보통인부 1÷171.6 = 0.005828 MD/kg.';
+        return '<div class="quote-proof-box"><strong>📑 적용 표준품셈·국가공인 노임·전 구역 동일 장비 기준:</strong> '+basis+'</div>'+
+          estimateTable(estimateZoneName(zone)+' · KICT 2026 표준품셈 적산 요약 (공급자 미상)',['항목','적용 기준 / 산식','현재 산출값'],[
+            ['공급자 / 적산 성격','특정 민간업체 견적 배제 · 전 5개 구역(①~⑤) 동일 공공 적산','공급자 미상 · KICT 표준품셈 + CAK 2026 하반기 시중노임'],
+            ['3D 실측 물량','상부 손잡이 연장 · 지주 · 3D 실측 STS304 순중량',tk.railLength.toFixed(3)+' m · '+tk.posts+'지주 · '+tk.kg.toFixed(3)+' kg'],
+            ['STS304 10% 가공할증','3D 실측 순중량 × 10% × ₩18,000/kg',stObj.totalNetKg.toFixed(3)+' kg × 10% = '+stObj.totalAllow10Kg.toFixed(3)+' kg → ₩'+won3(stObj.allow10Cost)],
+            ['6 m 정척 절단·자투리 손실','(발주 '+stObj.totalOrderBars+'본×6m − 순물량×1.10) 환산중량 × ₩18,000/kg (커프3mm×'+stObj.totalCuts+'회)',stObj.totalStockExtraKg.toFixed(3)+' kg → ₩'+won3(stObj.stockExtraCost)],
+            ['국가공인 시중노임 (CAK)','1009 철공 ₩243,870 · 1002 보통인부 ₩172,698 · 1012 용접공 ₩286,330','직접노무비 ₩'+estimate.laborCost],
+            ['구역 단독 장비·임대료',q.anchor?'해머드릴·공도구 독립 손료(₩45,000) + 앵커 천공('+(4*q.n)+'개×₩6,000)'+(q.assembly?'':' + TIG 용접기 독립 경비(₩65,000)'):'습식 코어 드릴 장비·급수/오수 회수 독립 임대료(₩120,000) + 습식 천공('+q.n+'공×₩38,000)'+(q.assembly?'':' + TIG 용접기 독립 경비(₩75,000)'),'기계·기타경비 ₩'+estimate.expenseCost],
+            ['법정 간접공사비 (7종)','기획재정부 계약예규 4대보험 5종 + 산안비 2.93% + 일반관리비 5.0%','간접비 ₩'+estimate.indirectSubtotal+' → 총 공급가 '+estimate.amountNum]
+          ]);
       }
       const {contexts,base,actual,work,metal,length,fixing,assembly,deltaKg,materialRate,delta,indirectDelta,stock}=estimate.estimateBasis;
       const total=(values,key)=>values.reduce((sum,value)=>sum+value[key],0);
@@ -28550,6 +28717,10 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
             if(q.mat+q.labor+q.expense!==q.direct)failures.push(z+'/'+m+': mat+lab+exp!=direct');
             if(q.direct+q.indirect!==q.total)failures.push(z+'/'+m+': direct+indirect!=total');
             if(lMat+lLab+lExp!==q.direct||lInd!==q.indirect||lTot!==q.total)failures.push(z+'/'+m+': ledger!=rightQuote');
+            if(!METHOD_CONFIG[m].anchor){
+              const coreRent=ledger.find(r=>/습식 코어 드릴 장비/.test(r.name)&&r.stated===KICT_RENTAL_RATES.wetCoreEquip);
+              if(!coreRent)failures.push(z+'/'+m+': missing standalone wetCoreEquip rental 120000');
+            }
           }else{
             const src=estimateSourceMap(z)[m];
             const cur=designEstimate(z,m,src);
@@ -28567,6 +28738,13 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
             if(itemsSum!==dir)failures.push(z+'/'+m+': itemsSum('+itemsSum+')!=direct('+dir+')');
             if(ind7Sum+feeGap!==ind)failures.push(z+'/'+m+': ind7+gap('+(ind7Sum+feeGap)+')!=ind('+ind+')');
             if(lTot!==tot)failures.push(z+'/'+m+': ledgerTotal('+lTot+')!=total('+tot+')');
+            if(z!=='combined'&&!METHOD_CONFIG[m].anchor){
+              const coreRent=ledger.find(r=>/습식 코어 드릴 장비/.test(r.name)&&r.stated===KICT_RENTAL_RATES.wetCoreEquip);
+              if(!coreRent)failures.push(z+'/'+m+': missing standalone wetCoreEquip rental 120000');
+            }
+            if(!cur.supplier||cur.supplier.isOriginal||!/미상/.test(cur.supplier.company||'')){
+              failures.push(z+'/'+m+': supplier must be unknown(미상)');
+            }
             if(z==='combined'&&cur.combinedDetail){
               const d=cur.combinedDetail;
               if(d.sepDirect-d.directSavings!==d.combDirect)failures.push(z+'/'+m+': sepDirect-savings!=combDirect');
@@ -28674,29 +28852,27 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const elTab1Project = document.getElementById('estTab1ProjectName');
       if (elTab1Project) elTab1Project.textContent = curData.projectName;
 
-      // [2-B] 견적서 공급자 정보 (원안 시공사 실거래 견적 vs 공법 A·C·D 미상 & 국가 공인 기준 핵심 적용) 동기화
+      // [2-B] 견적서 공급자 정보 (전 구역 ①~⑤ · 합동 공통 '미상' 및 국가 공인 기준 핵심 적용) 동기화
       if (curData.supplier) {
         const elSupTitle = document.getElementById('estTab1SupplierTitle');
-        if (elSupTitle) elSupTitle.textContent=estZone==='leftOpening'?'구역② 공급자 정보':'공급자 정보';
+        if (elSupTitle) elSupTitle.innerHTML = curData.supplier.title || '<span>🏢 공급자 정보 (미상 · 국가 공인 기준 직접 적산)</span>';
         const elSupBadge = document.getElementById('estTab1SupplierBadge');
         if (elSupBadge) {
-          elSupBadge.textContent = estZone==='leftOpening'?'공급자 미정':curData.supplier.badgeText;
-          elSupBadge.className = curData.supplier.badgeClass;
+          elSupBadge.textContent = curData.supplier.badgeText || '공급자 미상 · KICT 품셈';
+          elSupBadge.className = curData.supplier.badgeClass || 'px-2 py-0.5 rounded text-[10px] font-black bg-teal-500/20 text-teal-200 border border-teal-400/50';
         }
         const elSupComp = document.getElementById('estTab1SupplierCompany');
         if (elSupComp) elSupComp.innerHTML = curData.supplier.company;
         const elSupBiz = document.getElementById('estTab1SupplierBizNum');
-        if (elSupBiz) elSupBiz.innerHTML = estZone==='leftOpening'?'미정':curData.supplier.bizNum;
+        if (elSupBiz) elSupBiz.innerHTML = curData.supplier.bizNum;
         const elSupAddr = document.getElementById('estTab1SupplierAddress');
-        if (elSupAddr) elSupAddr.innerHTML = estZone==='leftOpening'?'미정':curData.supplier.address;
+        if (elSupAddr) elSupAddr.innerHTML = curData.supplier.address;
         const elSupType = document.getElementById('estTab1SupplierBizType');
         if (elSupType) elSupType.innerHTML = curData.supplier.bizType;
         const elSupCont = document.getElementById('estTab1SupplierContact');
-        if (elSupCont) elSupCont.innerHTML = estZone==='leftOpening'?'표준품셈·공표 노임 등을 참고한 독립 비교 적산':curData.supplier.contact;
+        if (elSupCont) elSupCont.innerHTML = curData.supplier.contact;
         const elSupNotice = document.getElementById('estTab1SupplierNoticeCard');
-        if (elSupNotice) elSupNotice.textContent=estZone==='ramp'&&curData.key==='prefab'
-          ? '공급자 정보와 기준 금액은 ㈜일성건축 원안에서 가져왔습니다. 현재 공급가는 설계 변경분을 반영한 개산액입니다.'
-          : '별도 비교 적산입니다. 공급자와 계약 금액은 발주 시 확인합니다.';
+        if (elSupNotice) elSupNotice.textContent = curData.supplier.noticeText || '제출 시공사가 미정(미상)이므로 KICT 2026 표준품셈·대한건설협회 2026 하반기 시중노임단가 기준 직접 적산했습니다. 최종 공급자와 계약 금액은 발주 시 확인합니다.';
       }
       const elTab1Direct = document.getElementById('estTab1DirectSubtotal');
       if (elTab1Direct) elTab1Direct.textContent = curData.directSubtotal;
@@ -28711,13 +28887,13 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const elTab1LabSpec = document.getElementById('estTab1LaborSpec');
       if (elTab1LabSpec) elTab1LabSpec.textContent = estZone === 'combined'
         ? '①~⑤ 전 구역 직종별 노무 통합 · 공통 출동·준비·양중 10% 절감'
-        : '구역 단독 출동·시공 노임 및 설계 작업지수';
+        : (curData.laborSpec || 'KICT 2026 표준품셈 · 대한건설협회 2026 하반기 시중노임');
       const elTab1ExpCost = document.getElementById('estTab1ExpenseCost');
       if (elTab1ExpCost) elTab1ExpCost.textContent = curData.expenseCost;
       const elTab1ExpSpec = document.getElementById('estTab1ExpenseSpec');
       if (elTab1ExpSpec) elTab1ExpSpec.textContent = estZone === 'combined'
-        ? '습식코어·용접기·해머드릴·공도구 ①~⑤ 공용 통합 (중복 장비비 절감)'
-        : '구역 단독 습식코어·용접기·공도구 독립 장비·손료';
+        ? '습식코어·용접기·해머드릴·공도구 ①~⑤ 공용 통합 (4구역 중복 장비비 절감)'
+        : (curData.expenseSpec || '구역 단독 습식코어·용접기·공도구 독립 장비·손료');
 
       const elTab1Indirect = document.getElementById('estTab1IndirectSubtotal');
       if (elTab1Indirect) elTab1Indirect.textContent = curData.indirectSubtotal;
@@ -29491,13 +29667,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const method=curb?.spec.railMethod??(zone==='leftOpening'?state.leftRailMethod:state.constructionMethod);
       const original=curb?null:(zone==='leftOpening'?LEFT_OPENING_ESTIMATE_DATA:ESTIMATE_METHOD_DATA)[method];
       const quote=curb?rightQuote(method,curb):designEstimate(zone,method,original);
-      const originalSupplier=Boolean(original?.supplier?.isOriginal);
-      const source=originalSupplier?'㈜일성건축 원안 견적(2026.11.17)':
-        curb?'모델 물량 · 표준품셈·2026 하반기 노임 · 가정 단가':'표준품셈·2026 하반기 노임 기반 비교 적산'+(zone==='leftOpening'?' · 제출 시공사 없음':'');
+      const source='공급자 미상 · KICT 2026 표준품셈 · 2026 하반기 시중노임 · 3D 실측';
       const note=curb?' · 미입력 간접비 별도':' · Fee 별도';
       const amount=(curb?won3(quote.total):won3(quoteNumber(quote.amountNum)))+'원 · VAT 별도'+note;
       return [
-        ['견적 금액',amount],['견적 출처',source+(quote.estimateBasis?.changed?' · 설계 증감 반영':'')],
+        ['견적 금액',amount],['견적 출처',source+(quote.estimateBasis?.changed?' · 설계 높이 반영':'')],
         ['시공방법',METHOD_CONFIG[method].letter+' · '+(METHOD_CONFIG[method].anchor?'베이스 앵커 정착':'습식 코어 정착')+
           ' · '+(METHOD_CONFIG[method].assembly?'공장 선조립':'현장 용접')],['장점',estimateMethodTradeoffs[method][0]],
         ['단점',estimateMethodTradeoffs[method][1]],['시공 적용 높이',estimateTallLabel(zone)],
@@ -29938,9 +30112,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
             const lines=buildDesignQuoteLedger(original,current).map(line=>({...line,proof:describeUnitCostProof(id,key,line,{estimate:current})}));
             const bH=id==='combined'?DEFAULTS.railingHeight:DEFAULTS[zoneDesignFields[id][0]];
             const cH=id==='combined'?railHeightMm('ramp'):railHeightMm(id);
-            const baseVal=id==='combined'&&current.combinedDetail?current.combinedDetail.sepTotal:quoteNumber(original.amountNum);
+            const baseVal=id==='combined'&&current.combinedDetail
+              ?current.combinedDetail.sepTotal
+              :quoteNumber(designEstimate(id,key,original,{values:DEFAULTS}).amountNum);
             bid={zone:id,key,label,lines,total:quoteNumber(current.amountNum),base:baseVal,baseHeight:bH,curHeight:cH,
-              basis:id==='combined'?'①~⑤ 전 구역 통합 합동(공용장비·공도구·6m정척 네스팅 절감)':(id==='ramp'&&key==='prefab'?'㈜일성건축 원안 + 구역 단독 10%할증·6m정척 반영':'구역 단독 표준품셈·10%할증·6m정척 반영'),note:quoteMethodNotes(key),
+              basis:id==='combined'?'①~⑤ 전 구역 통합 합동(공용장비·공도구·6m정척 네스팅 절감 · 공급자 미상)':'3D 모델 실측 · 구역 단독 장비·STS 10%할증·6m정척 · KICT 8-2-1/8-2-2 (공급자 미상)',note:quoteMethodNotes(key),
               kg:current.estimateBasis.totalNetKg??current.estimateBasis.actual.reduce((s,a)=>s+a.kg,0)};
             if(id==='combined'&&current.combinedDetail){
               for(const z of current.combinedDetail.zoneSummaries){
@@ -30436,7 +30612,6 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const selAdj=selMeta.sums.조정;
       const selTot=selected.total;
       const selVat=Math.round(selTot*0.1);
-      const isOrigZ1B=selected.zone==='ramp'&&selected.key==='prefab';
 
       const sumIfU=kind=>`SUMIFS('일위대가'!$J$7:$J$${uLast},'일위대가'!$B$7:$B$${uLast},ReviewZone,'일위대가'!$C$7:$C$${uLast},ReviewMethod,'일위대가'!$D$7:$D$${uLast},"${kind}")`;
       const sumIfIBasis=rowRef=>`SUMIFS('간접비명세'!$F$7:$F$${iLast},'간접비명세'!$B$7:$B$${iLast},ReviewZone,'간접비명세'!$C$7:$C$${iLast},ReviewMethod,'간접비명세'!$D$7:$D$${iLast},${rowRef})`;
@@ -30464,11 +30639,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       // Row 6: Party Header Cards
       addCover([st('공사 및 견적 개요','CARD_H'),pad('CARD_H'),pad('CARD_H'),st('공급자 및 산출 기준 정보','CARD_H'),pad('CARD_H'),pad('CARD_H'),pad('CARD_H')],20);
       cover.merges.push('B6:D6','E6:H6');
-      // Row 7~10: Party Info
+      // Row 7~10: Party Info (전 구역 ①~⑤ 및 ①~⑤ 합동 공통 공급자 '미상' · KICT 표준품셈 기준)
       addCover([
         st('수신처','CARD_L'),st('귀중','CARD_V'),pad('CARD_V'),
         st('상호 / 대표','CARD_L'),
-        fm('IF(AND(ReviewZone="구역① 경사로",ReviewMethod="B"),"㈜일성건축 (대표: 상석희)","미상 (국가 공인 기준 직접 적산)")',isOrigZ1B?'㈜일성건축 (대표: 상석희)':'미상 (국가 공인 기준 직접 적산)','CARD_V'),
+        st('미상 (국가 공인 기준 직접 적산)','CARD_V'),
         pad('CARD_V'),pad('CARD_V')
       ],19);
       cover.merges.push('C7:D7','F7:H7');
@@ -30476,22 +30651,22 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         st('공사명','CARD_L'),
         fm('ReviewZone&" STS304 난간대 제작·설치공사 ("&ReviewMethod&" 공법)"',selected.label+' STS304 난간대 제작·설치공사 ('+selected.method+' 공법)','CARD_V'),pad('CARD_V'),
         st('사업자번호','CARD_L'),
-        fm('IF(AND(ReviewZone="구역① 경사로",ReviewMethod="B"),"314-86-35718","미상 (표준품셈·물가정보 기준)")',isOrigZ1B?'314-86-35718':'미상 (표준품셈·물가정보 기준)','CARD_V'),
+        st('미상 (표준품셈·물가정보 기준)','CARD_V'),
         pad('CARD_V'),pad('CARD_V')
       ],19);
       cover.merges.push('C8:D8','F8:H8');
       addCover([
         st('기준 자료','CARD_L'),
-        fm('IF(AND(ReviewZone="구역① 경사로",ReviewMethod="B"),"2026.11.17 원안 실거래 + 3D 설계 연동","2026 하반기 KICT 표준품셈 · CAK 시중노임 · 3D 실측")',isOrigZ1B?'2026.11.17 원안 실거래 + 3D 설계 연동':'2026 하반기 KICT 표준품셈 · CAK 시중노임 · 3D 실측','CARD_V'),pad('CARD_V'),
+        st('2026 하반기 KICT 표준품셈 · CAK 시중노임 · 3D 실측','CARD_V'),pad('CARD_V'),
         st('소재지','CARD_L'),
-        fm('IF(AND(ReviewZone="구역① 경사로",ReviewMethod="B"),"대전 서구 도마6길 107 (도마동)","대한민국 표준 건설공사 단가 기준")',isOrigZ1B?'대전 서구 도마6길 107 (도마동)':'대한민국 표준 건설공사 단가 기준','CARD_V'),
+        st('미상 (대한민국 표준 건설공사 단가 기준)','CARD_V'),
         pad('CARD_V'),pad('CARD_V')
       ],19);
       cover.merges.push('C9:D9','F9:H9');
       addCover([
         st('견적 조건','CARD_L'),st('Fee 제외 / 부가가치세(VAT) 별도 ('+data.date+')','CARD_V'),pad('CARD_V'),
         st('연락처 / 증빙','CARD_L'),
-        fm('IF(AND(ReviewZone="구역① 경사로",ReviewMethod="B"),"TEL 042)527-0995 · FAX 042)527-0996","일위대가·BOM·간접비명세 시트 증빙 참조")',isOrigZ1B?'TEL 042)527-0995 · FAX 042)527-0996':'일위대가·BOM·간접비명세 시트 증빙 참조','CARD_V'),
+        st('일위대가·BOM·간접비명세 시트 증빙 참조','CARD_V'),
         pad('CARD_V'),pad('CARD_V')
       ],19);
       cover.merges.push('C10:D10','F10:H10');
@@ -30557,7 +30732,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       });
       // Row 29: III. 공급가 조정
       addCover([
-        st('III','TXT_C'),st('공급가 조정 (단수 절사)','TXT'),st('원안 확정 공급가 정합 (1,000원 미만 단수 조정)','TXT'),
+        st('III','TXT_C'),st('공급가 조정 (단수 절사)','TXT'),st('공급가 단수 정합 (KICT 직접 적산 기준 0원)','TXT'),
         null,null,fm(sumIfU('조정'),selAdj,'L_NUM'),fm('IFERROR(G29/$G$30,0)',selTot?selAdj/selTot:0,'F_PCT')
       ],19);
       // Row 30: Grand Total Row (Double Underline!)
@@ -31748,7 +31923,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const hub=document.createElement('nav'), drawer=document.createElement('section');
       hub.id='workHub';hub.setAttribute('aria-label','4D 시공 휠');
       drawer.id='hubDrawer';drawer.hidden=true;drawer.setAttribute('aria-labelledby','hubTitle');
-      hub.innerHTML='<div class="hubBar"><button id="hubMove" title="드래그 또는 방향키로 이동">⠿ 4D 휠</button><button id="hubLock"></button><button id="hubFold" aria-controls="hubRing" aria-expanded="true" title="휠 접기">−</button></div><div id="hubRing"><div id="hubCore"><div><span id="hubZoneName"></span><small id="hubDesignHeight"></small></div></div></div>';
+      hub.innerHTML='<div id="hubConsultNotice" role="note" aria-label="구역·형식 확정 후 재실사 및 시공사 확정 견적 접수(협의용)" title="구역·형식 확정 후 재실사 및 시공사 확정 견적 접수(협의용)"><span>구역·형식 확정 후 재실사 및</span><span>시공사 확정 견적 접수(협의용)</span></div><div class="hubBar"><button id="hubMove" title="드래그 또는 방향키로 이동">⠿ 4D 휠</button><button id="hubLock"></button><button id="hubFold" aria-controls="hubRing" aria-expanded="true" title="휠 접기">−</button></div><div id="hubRing"><div id="hubCore"><div><span id="hubZoneName"></span><small id="hubDesignHeight"></small></div></div></div>';
       drawer.innerHTML='<div class="hubHead"><strong id="hubTitle"></strong><button aria-label="목록 닫기">×</button></div>';
       document.body.append(hub,drawer);
       const ring=get('hubRing'),move=get('hubMove'),lock=get('hubLock'),fold=get('hubFold');
@@ -31961,7 +32136,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       function sizeCube(){
         const raw=cubeSizes[viewerCompact.matches?'compact':'wide'];
         const standard=(viewerCompact.matches?262:286)*readEnvironment().wheel.scale/100;
-        const px=Math.min(innerWidth-24,innerHeight-68,Math.max(176,Math.min(410,raw||standard)));
+        const px=Math.min(innerWidth-24,innerHeight-118,Math.max(176,Math.min(410,raw||standard)));
         hub.style.setProperty('--cube-diameter',px+'px');
         cube.style.setProperty('--stage-scale',String(px/(viewerCompact.matches?166:217)));
         sizeGrip.disabled=locked;
@@ -32844,8 +33019,8 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const tbodyId = isLeft ? '#leftBomTableBody tr' : '#bomTableBody tr';
       return [
         '================================================================',
-        `📑 [${estimateZoneName(zId)} STS304 난간대 공식 견적서 및 물량 산출서]`,
-        isLeft ? '산출 기준: 국가 공인 표준품셈·2026 하반기 시중노임 직접 적산' : '기준 자료: ㈜일성건축 원안(2026.11.17) + 3D 설계 변경 실시간 연동',
+        `📑 [${estimateZoneName(zId)} STS304 난간대 개산 견적서 및 물량 산출서]`,
+        '공급자: 미상 · 산출 기준: KICT 2026 표준품셈(8-2-1/8-2-2) · 대한건설협회 2026 하반기 시중노임 · 3D 실측',
         '수신처: 귀중',
         '----------------------------------------------------------------',
         `총 견적금액: ${cur.amountNum} (Fee제외 / VAT별도) [${cur.amountHangul}]`,
@@ -33042,18 +33217,18 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           labor: {
             title: '2. 노무비 (2026 하반기 건설업 시중노임단가 적용)',
             formula: `${curData.laborSpec} → 합계 <b>₩ ${curData.laborCost}</b>`,
-            unitCost: `대한건설협회 2026 하반기 공인단가: 보통인부 224,490원/일 · 특별인부 224,510원/일 · 철물공 256,650원/일 · 용접공 284,550원/일`,
-            laborDeriv: `공식: ${baseFormula}<br/>• ${drv.summary}<br/>• 총 투입시간 <b>${drv.totalMin}</b> → 직접노무비 <b>₩ ${curData.laborCost}</b> 산출`,
-            compare: `B ₩224,490(최저·1.0인) | A ₩544,490(2.03인·용접+화기감시) | C ₩259,490(1.0인·앙커+코킹) | D ₩319,490(1.2인·앙커+공장 선조립+코킹)`,
+            unitCost: `대한건설협회 2026 하반기 국가공인 시중노임단가: 1009 철공 ₩243,870/일 · 1002 보통인부 ₩172,698/일 · 1012 용접공 ₩286,330/일 (KICT 8-2-1/8-2-2)`,
+            laborDeriv: `공식: ${curData.laborSpec || baseFormula}<br/>• 총 직접노무비 <b>₩ ${curData.laborCost}</b> 산출`,
+            compare: `전 5개 구역(①~⑤) 동일 KICT 8-2-2(조립 43 m/일) · 8-2-1(용접 171.6 kg/일) 및 국가공인 시중노임 적용`,
             conversion: `연장 환산 <b>₩${Math.round(labN / railLenM).toLocaleString()}/m</b> · 지주 1개소당 노무비 <b>₩${Math.round(labN / postCnt).toLocaleString()}</b>`
           },
           expense: {
-            title: '3. 기계/기타경비 (장비 손료 및 소모품)',
+            title: '3. 기계/기타경비 (구역 단독 독립 장비·임대료 및 공구손료)',
             formula: `${curData.expenseSpec} → 합계 <b>₩ ${curData.expenseCost}</b>`,
-            unitCost: `KICT 표준품셈 기계경비 산정기준: TIG 알곤가스·연마재(A 80,000원), 해머드릴·비트·토크지그 손료(C·D 51,200원), B는 코어렌탈 재료비 일괄 계상`,
-            laborDeriv: `장비 가동시간 연동 (1일 = 480분 기준):<br/>• ${curData.key === 'prefab' ? '습식코어 4공 천공시간 38.4분×4 = <b>153.6분(0.32인)</b> 장비렌탈비(₩150,000)는 재료비 항에 일괄 포함' : curData.key === 'onsite' ? 'TIG 알곤용접 16개소 실가동 <b>614.4분(1.28인, 10.24h)</b> 연동 Ar가스·용접봉·연마재 손료 ₩80,000' : '해머드릴 Ø12 16공 타공(19.2분×16 = <b>307.2분</b> 품셈 기준) 연동 비트 마모·전동공구 손료 ₩51,200'}`,
-            compare: `B ₩0(재료비포함) | A ₩80,000 | C ₩51,200 | D ₩51,200`,
-            conversion: `지주 4개소 타공·결구 기준 개소당 <b>₩${Math.round(expN / postCnt).toLocaleString()}</b>`
+            unitCost: `KICT 표준품셈 총칙 공구손료(조립 3% / 용접 2%) + 습식 코어 공법(A·B) 전 구역 동일 습식 코어 드릴 독립 임대료(₩120,000) + 천공 외주(₩38,000/공)`,
+            laborDeriv: `구역 단독 시공 기준 장비·임대료 전액 반영 (5개 구역 통합 시 중복 임대료 4구역분 -₩480,000은 ①~⑤ 합동 비교에서 투명 공제)`,
+            compare: `코어식(A·B): 습식코어 독립임대 ₩120,000 + n공×₩38,000 | 앙커식(C·D): 해머드릴 독립손료 ₩45,000 + 4n개×₩6,000 | 용접식(A·C): TIG 독립경비 ₩65,000~75,000`,
+            conversion: `지주 ${postCnt}개소 기준 개소당 <b>₩${Math.round(expN / postCnt).toLocaleString()}</b>`
           },
           indirect: {
             title: 'II. 법정 간접공사비 소계 (기획재정부 계약예규 7종)',
@@ -33121,10 +33296,10 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           },
           total: {
             title: `총 견적금액 — ${mName} (Fee제외 / VAT별도)`,
-            formula: `직접비(₩${curData.directSubtotal}) + 간접비(₩${curData.indirectSubtotal}) = ${curData.calcRemark} → <b>${curData.amountNum}</b>`,
-            unitCost: curData.key === 'prefab' ? '㈜일성건축 2026.11.17 실거래 견적 100% 반영 (1,000원 미만 단수 절사)' : 'KICT 표준품셈 + 조달청/물가정보 + 2026 하반기 시중노임단가 + 계약예규 7종 직접 적산',
-            laborDeriv: `총 공량 유도 (${baseFormula}):<br/>• ${drv.summary}<br/>• 총 현장 작업시간 <b>${drv.totalMin}</b> → 직접노무비 ₩${curData.laborCost} 및 법정 7종 간접비 완결 연동`,
-            compare: `B-코어+조립(원안) ₩1,871,000(최저·채택) | A ₩2,076,000 | C ₩1,914,000(STS보정 2,079,000) | D ₩2,091,000`,
+            formula: `직접비(₩${curData.directSubtotal}) + 간접비(₩${curData.indirectSubtotal}) = <b>${curData.amountNum}</b>`,
+            unitCost: '공급자 미상 — KICT 2026 표준품셈(8-2-1/8-2-2) + 대한건설협회 2026 하반기 시중노임단가 + STS304 10%할증·6m정척 + 기획재정부 계약예규 7종 직접 적산',
+            laborDeriv: `• ${curData.laborSpec || drv.summary}<br/>• 직접노무비 ₩${curData.laborCost} 및 법정 7종 간접비 ₩${curData.indirectSubtotal} 0원 정합 연동`,
+            compare: `전 5개 구역(①~⑤) 동일 KICT 표준품셈·국가공인 노임·전 구역 습식코어 임대료(₩120,000) 기준`,
             conversion: `현재 3D 모델(계단 ${state.stepCount}단 · 높이 ${state.railingHeight}mm · 연장 ${railLenM.toFixed(2)}m) 기준 <b>₩${perM}/m</b> · <b>₩${perPost}/지주</b>`
           }
         };
@@ -33424,7 +33599,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
     // =========================================================================
     // [제56장] 구역 ② (좌측 개구부 석재턱 상단 STS304 난간대) 국가공인 4대 공법 적산 데이터셋 & 분리 제어 엔진
     // - 제출 시공사 없음 → 4개 공법 전원 '업체정보: 미상 (국가 공인 표준품셈·시중노임단가·물가정보 직접 적산)'
-    // - 기존 구역 ① (우측 경사로·계단 측면 난간대, ㈜일성건축 원안)과 100% 완전 분리
+    // - 기존 구역 ① (우측 경사로·계단 측면 난간대, 공급자 미상·KICT 표준품셈 적산)과 100% 완전 분리
     // =========================================================================
     function makeLeftUnknownSupplier(methodLabel) {
       return {
@@ -33823,7 +33998,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
                 <span class="px-2 py-0.5 rounded font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10.5px]">4대 공법 전원: 제출 시공사 없음 (업체 '미상')</span>
               </div>
               <p class="text-slate-200 text-[11px] leading-relaxed">
-                본 구역 ② 견적서는 기존 우측 경사로·계단 측면 난간대(구역 ①, ㈜일성건축 실견적 원안)와 <b>혼선이 없도록 물량·품셈·일위대가·간접비를 100% 완전 분리</b>하여, 폭 340mm · 돌출높이 +190mm(지면대비 총높이 640mm) · 연장 1,850mm 단일 석재턱 상단 조건(지주 3본 LP1~LP3 · 추락방지 간살 14본 · 양단 석재기둥 벽체플랜지 2조)에 대해 <b>2026 하반기 대한민국 공인 건설기준</b>으로 직접 산출한 결과입니다.
+                본 구역 ② 견적서는 구역 ①(우측 경사로·계단 측면 난간대)과 <b>혼선이 없도록 물량·품셈·일위대가·간접비를 100% 완전 분리</b>하여, 폭 340mm · 돌출높이 +190mm(지면대비 총높이 640mm) · 연장 1,850mm 단일 석재턱 상단 조건(지주 3본 LP1~LP3 · 추락방지 간살 14본 · 양단 석재기둥 벽체플랜지 2조)에 대해 <b>2026 하반기 대한민국 공인 건설기준</b>으로 직접 산출한 결과입니다.
               </p>
             </div>
           </div>
@@ -34088,11 +34263,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
     function makeCombinedSupplier(methodLabel, savingText) {
       return {
         isOriginal: false,
-        title: '<span>🤝 공급자 및 합동 적산 기준 (① 원안 + ② 공인적산)</span>',
-        badgeText: '①+② 동시합동 절감',
+        title: '<span>🤝 공급자 및 ①~⑤ 전 구역 합동 적산 기준 (미상 · 국가공인 적산)</span>',
+        badgeText: '①~⑤ 합동 절감',
         badgeClass: 'px-2 py-0.5 rounded text-[10px] font-black bg-indigo-500/30 text-indigo-200 border border-indigo-400/60 whitespace-nowrap shrink-0',
-        company: '<span class="text-white font-bold">구역① ㈜일성건축 원안 + 구역② 시공사 미상(공인적산) → 1식 통합 도급 모델</span>',
-        bizNum: '<span class="text-indigo-200 font-mono">구역① 314-86-35718 / 구역② 미상 (국가 공인 기준 합동 산출)</span>',
+        company: '<span class="text-amber-300 font-black">미상</span> <span class="text-slate-400 text-[10.5px]">(전 구역 일괄 통합 발주안 · 국가 공인 기준 직접 적산)</span>',
+        bizNum: '<span class="text-amber-300 font-black">미상</span> <span class="text-indigo-200 font-mono text-[10.5px]">(KICT 2026 표준품셈 · 국가공인 시중노임 통합 산출)</span>',
         address: '<span class="text-slate-200">동일 현장 1일 연속 시공 (공도구·장비 1회 동원 및 보양·운송 통합)</span>',
         bizType: '<span class="text-emerald-300 font-semibold">금속창호·지붕건축물조립공사업 1식 통합 합법 절감 적산</span>',
         contact: '<span class="text-slate-300">KICT 2026 표준품셈 · 대한건설협회 2026 하반기 노임 · 기획재정부 계약예규 100% 준수</span>',
@@ -34147,7 +34322,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           { cat: '법정 7종 간접비 비례 연동 절감', amt: '₩ 27,841', detail: '국민4.75%·건강3.595%·요양12.95%·고용1.01%·산재3.56%·산안비2.93%·일반관리비5.0% 원안 요율 100% 준수 자동 연동' }
         ],
         items: [
-          { name: '[구역①] 경사로 STS304 공장 선조립 난간대', spec: 'STS304 1500×1100×50Ø 완제품 (㈜일성건축 원안 단가 100% 유지)', unit: 'set', qty: 1, matUnit: '1,400,000', matAmt: '1,400,000', labUnit: '-', labAmt: '0', total: '1,400,000' },
+          { name: '[구역①] 경사로 STS304 공장 선조립 난간대', spec: 'STS304 1500×1100×50Ø 완제품 (KICT 2026 표준품셈 기준)', unit: 'set', qty: 1, matUnit: '1,400,000', matAmt: '1,400,000', labUnit: '-', labAmt: '0', total: '1,400,000' },
           { name: '[구역②] 좌측턱 STS304 공장 선조립 난간대 (네스팅 절감)', spec: '스팬 1,850×H900 (지주3·간살14·벽체플랜지2조) — 6m 정척 네스팅·지그·1회 통합운송 -₩90,000 반영', unit: 'set', qty: 1, matUnit: '960,000', matAmt: '960,000', labUnit: '-', labAmt: '0', total: '960,000' },
           { name: '[①+② 통합] 습식코어 7공 장비공유 · 그라우트/실리콘 공동소진', spec: 'D68~70 코어드릴·물통·핸드 청소 장비·실리콘건 1회 동원 공유 + 60MPa 무수축 그라우트(25kg 1포)·비오염 실리콘 통합 (분리 280,000→190,000, -₩90,000)', unit: '식', qty: 1, matUnit: '190,000', matAmt: '190,000', labUnit: '-', labAmt: '0', total: '190,000' },
           { name: '[①+② 통합] 구역② 추가 3공 코어비트 마모 경비', spec: '장비 중복 동원·레이저 손료 제거 → 추가 3공 다이아몬드 세그먼트 마모 실비만 계상 (분리 36,000→18,000, -₩18,000)', unit: '공', qty: 3, matUnit: '6,000(경비)', matAmt: '18,000', labUnit: '-', labAmt: '0', total: '18,000' },
@@ -35044,14 +35219,24 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           amountFormula:amtFormula
         };
       }
-      if(isRight&&ctx.rightQuote){
-        const q=ctx.rightQuote;
+      const kictQ=(isRight&&ctx.rightQuote)?ctx.rightQuote:(ctx.estimate?.kictQuote||null);
+      if(kictQ){
+        const q=kictQ;
         if(/독립 렌탈|독립 경비|독립 손료/.test(nm)){
           return {
-            standard:'구역 단독 출동 기준 독립 장비·공도구·용접기 반입 및 세팅 경비 (타 구역 미공유)',
+            standard:'전 5개 구역(①~⑤) 개별 단독 출동 동일 기준 — 독립 장비·임대료·공도구·용접기 반입 경비 (타 구역 미공유)',
             mdFormula:row.spec+' → '+amtFormula,
             md:null,minutes:null,
-            rateSource:'단독 시공 장비 1회 출동·렌탈·보양 비교단가 (합동 시 [①+②+③+④+⑤ 합동 비교]에서 공용 절감)',
+            rateSource:'단독 시공 장비 1회 임대·출동·보양 비교단가 (5구역 통합 시 [①+②+③+④+⑤ 합동 비교]에서 4구역 중복분 공제)',
+            amountFormula:amtFormula
+          };
+        }
+        if(/벽체 플랜지/.test(nm)){
+          return {
+            standard:'KS D 3536 STS304 벽체 고정 플랜지·체결 부속 (3D 모델 벽체 고정 조건 1:1 반영)',
+            mdFormula:row.spec+' → '+amtFormula,
+            md:null,minutes:null,
+            rateSource:'조달청·물가정보 스테인리스 플랜지 부속 비교단가 ('+won3(rate)+'원/개)',
             amountFormula:amtFormula
           };
         }
@@ -35174,7 +35359,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         if(/청소|보통인부/.test(nm)){
           const mins=qty*480;
           return {
-            standard:zone==='ramp'&&key==='prefab'?'㈜일성건축 원안 실거래 견적 (2026.11.17) · KICT 1일 8시간(480분) 기준':'KICT 2026 표준품셈 1일 8시간(480분) 보통인부 작업공량 기준',
+            standard:'KICT 2026 표준품셈 1일 8시간(480분) 보통인부 작업공량 기준',
             mdFormula:'공장 선조립 완제품 양중·습식집진 보조·그라우트 충진·현장 청소 일괄: '+fmtMin(mins)+' ÷ 480분 = '+qty.toFixed(2)+' MD',
             md:qty,minutes:mins,rateSource:'대한건설협회 2026 하반기 시중노임단가 (보통인부 '+won3(rate)+'원/일)',amountFormula:amtFormula
           };
@@ -35221,9 +35406,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         };
       }
       return {
-        standard:zone==='ramp'&&key==='prefab'?'㈜일성건축 2026.11.17 원안 실거래 단가 (KS D 3536 STS304)':'조달청 가격정보 · (사)한국물가정보 공인 자재단가 (KS D 3536 STS304)',
+        standard:'조달청 가격정보 · (사)한국물가정보 공인 자재단가 (KS D 3536 STS304)',
         mdFormula:row.spec,md:null,minutes:null,
-        rateSource:zone==='ramp'&&key==='prefab'?'원안 시공사 실거래 견적':'조달청·물가정보 공인 단가',
+        rateSource:'조달청·물가정보 공인 단가',
         amountFormula:amtFormula
       };
     }
@@ -35293,13 +35478,21 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           ['직종·작업','적용 품셈 기준','MD(공량) 유도산식','투입 공량(MD)','작업시간(분/시간)','단가 출처 및 금액 대입'],rows);
     }
     function quoteFeeTable(original,estimate){
-      return estimateTable('간접비 7개 항목 · 원', ['항목','환산 기준','원안 기준액·금액','공급가 반영 산식'],
+      if(estimate?.isKictUnified || estimate?.isAllFiveCombined){
+        return estimateTable('법정 간접공사비 7개 항목 · 원 (기획재정부 계약예규 요율)', ['항목','적용 대상액','법정 요율','산출 산식 및 금액'],
+          quoteFeeBreakdown(original,estimate).map(fee=>[
+            fee.name,fee.label+' ('+won3(fee.basis)+'원)',(fee.rate*100).toFixed(4)+'%',
+            '반올림('+won3(fee.basis)+'원 × '+(fee.rate*100).toFixed(4)+'%) = '+won3(fee.amount)+'원'
+          ]))+
+          '<p>기획재정부 계약예규 및 4대보험·산업안전보건법 고시요율 적용 결과입니다. 실제 계약 시 발주 범위와 정산 조건을 확인해 확정합니다.</p>';
+      }
+      return estimateTable('간접비 7개 항목 · 원', ['항목','환산 기준','기준액·금액','공급가 반영 산식'],
         quoteFeeBreakdown(original,estimate).map(fee=>{
           const standard=quoteFeeBasis(original,fee.key);
           return [fee.name,fee.label,won3(standard)+'원 · '+won3(fee.base)+'원',
             won3(fee.base)+' + 반올림(('+won3(fee.basis)+' − '+won3(standard)+') × ('+won3(fee.base)+' ÷ '+won3(Math.max(1,standard))+')) = '+won3(fee.amount)+'원'];
         }))+
-        '<p>원안 금액의 환산 조건입니다. 계약에 적용할 보험료와 안전보건관리비는 발주 범위·공사 종류 및 계상 조건을 반영합니다.</p>';
+        '<p>법정 간접비 요율 환산 조건입니다. 계약에 적용할 보험료와 안전보건관리비는 발주 범위·공사 종류 및 계상 조건을 반영합니다.</p>';
     }
     function quoteReferenceLinks(){
       return '<details><summary>품셈·노임·간접비 원문</summary><ul class="quote-sources">'+
@@ -35449,7 +35642,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         const adjustment=ledger.find(row=>row.type==='조정')?.stated||0;
         const gap=ledger.find(row=>row.name==='원안 간접비 대조 조정')?.stated||0;
         document.getElementById('estCoverZoneHeading').textContent=estimateZoneName(zone)+' · 견적 갑지';
-        document.getElementById('estCoverBaseDate').textContent=zone==='ramp'&&key==='prefab'?'2026년 11월 17일 원안':'구역별 비교 적산 기준';
+        document.getElementById('estCoverBaseDate').textContent='KICT 2026 표준품셈 · 대한건설협회 2026 하반기 시중노임 · 3D 실측';
         document.getElementById('estCoverAdjustment').textContent=won3(adjustment);
         const adjRow=document.getElementById('estCoverAdjustmentRow');
         if(adjRow)adjRow.hidden=!adjustment;
@@ -35761,13 +35954,13 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         }
         if (prefabSwitchBtn) prefabSwitchBtn.textContent = 'B-코어+조립(최적안)';
       } else {
-        if (titleEl) titleEl.textContent = '📑 현관 계단 STS304 난간대 공식 견적서 (갑지·내역서)';
-        if (subEl) subEl.textContent = '㈜일성건축 발행 원안 견적서(2026.11.17) 전수 분석 및 시공 A·B·C·D 4대 공법 비교적산';
+        if (titleEl) titleEl.textContent = '📑 [구역 ①] 현관 경사로 측면 STS304 난간대 개산 견적서 (갑지·내역서)';
+        if (subEl) subEl.textContent = '공급자 미상 · KICT 2026 표준품셈(8-2-1/8-2-2) · 2026 하반기 시중노임 · 3D 실측 비교적산';
         if (pillEl) {
-          pillEl.textContent = '2026 하반기 한국 건설기준';
+          pillEl.textContent = '구역 ① · 시공사 미상 (KICT 품셈)';
           pillEl.className = 'px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
         }
-        if (prefabSwitchBtn) prefabSwitchBtn.textContent = 'B-코어+조립(원안)';
+        if (prefabSwitchBtn) prefabSwitchBtn.textContent = 'B-코어+조립(최적안)';
       }
 
       document.querySelectorAll('#estimateModal .est-zone1-only').forEach(el => el.classList.toggle('hidden', targetZone !== 'ramp'));
@@ -35946,43 +36139,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const kg=parts.reduce((s,[_,d,count,m])=>s+Math.PI*(d-1.5)*1.5*.00793*count*m,0)+(anchor?n*120*120*8*7.93e-6:0);
       const tubeParts=parts.map(([label,diameter,count,length])=>({label,diameter,wall:1.5,count,length,unit:'m'}));
       const stock=analyzeStsPipeStock(tubeParts);
-      const lines=[];
-      const add=(type,label,unit,qty,price,spec)=>{
-        qty=+qty.toFixed(6);
-        lines.push({type,label,unit,qty,price,cost:Math.round(qty*price),spec});
-      };
-      const sum=type=>lines.reduce((n,r)=>n+(type===r.type?r.cost:0),0);
-      const productivity=assembly?43:220*.78;
-      const work=(assembly?g.hand:kg)/productivity;
-      const measure=assembly?g.hand:kg;
-      const workUnit=assembly?'m':'kg';
-      const laborSpec=crew=>'공량 = '+unitPrice(measure)+' '+workUnit+' ÷ '+unitPrice(productivity)+' '+workUnit+'/일 × '+crew+'인/일';
-      add('재료',assembly?'STS304 공장 조립품':'STS304 현장 제작재','kg',kg,assembly?32000:18000,'현재 모델의 강관·판재 3D 실측 순중량 × 등록 제작 단가');
-      add('재료','STS304 주자재 10% 가공·손실 할증','kg',stock.totalAllow10Kg,STS_RAW_PIPE_RATE_KG,'3D 순중량 '+stock.totalNetKg.toFixed(3)+' kg × 10% (마이터·새들 가공·레벨 여유·용접손실)');
-      if(stock.stockExtraCost>0){
-        add('재료','STS304 6m 정척(본당) 절단·자투리 잔재 손실','kg',stock.totalStockExtraKg,STS_RAW_PIPE_RATE_KG,'6m 정척 '+stock.totalOrderBars+'본('+stock.totalPurchaseLen.toFixed(1)+'m) 발주 · 커프3mm('+stock.totalCuts+'회) 및 자투리 초과분');
-      }
-      add('재료',anchor?'M10 앵커·캡·실링':'코어 보양·그라우트·실링',anchor?'개':'공',anchor?4*n:n,anchor?4500:13000,
-        n+'개 지주 × '+(anchor?'4개/지주, 앵커·캡·실링 배분 단가':'1공/지주, 보양·그라우트·실링 배분 단가'));
-      add('노무','1009 철공','인',2*work,243870,laborSpec(2));
-      add('노무','1002 보통인부','인',work,172698,laborSpec(1));
-      if(!assembly)add('노무','1012 용접공','인',2*work,286330,laborSpec(2));
-      const base=sum('노무');
-      if(!assembly)add('재료','잡재료 · 설치 노무의 2%','식',1,Math.round(base*.02),won3(base)+'원 × 2%');
-      add('경비','공구·경장비','식',1,Math.round(base*(assembly?.03:.02)),won3(base)+'원 × '+(assembly?3:2)+'%');
-      // [제111장] 구역 개별 단독 시공 원칙: 타 구역과 장비·공도구·용접기를 묶지 않고 단독 반입·사용 기준 반영
-      if(!anchor){
-        add('경비','습식 코어 드릴 장비·급수/오수 회수 독립 렌탈','식',1,120000,zone.title+' 단독 출동 · 코어기/급수통/집진 보양 1식 독립 사용');
-        add('경비','습식 천공 외주·비트 마모','공',n,38000,n+'개 지주 × 1공/지주, 다이아몬드 비트·천공 단가');
-      }else{
-        add('경비','해머드릴·앙커 공도구·실리콘건 독립 손료','식',1,45000,zone.title+' 단독 출동 · SDS 해머드릴·토크렌치·집진기·실리콘건 독립 사용');
-        add('경비','앵커 시공 외주·비트 마모','개',4*n,6000,n+'개 지주 × 4개/지주, M10 천공·정착 단가');
-      }
-      if(!assembly){
-        add('경비','TIG 알곤용접기·Ar가스·불티보양 독립 경비','식',1,anchor?65000:75000,zone.title+' 단독 출동 · 인버터 TIG 용접기·아르곤가스·그라인더·불티방지포 독립 사용');
-      }
-      const mat=sum('재료'),labor=sum('노무'),expense=sum('경비');
-      const fees=zone.extras.get(key)||[], direct=mat+labor+expense, indirect=fees.reduce((sum,v)=>sum+(v||0),0);
+      const kict=buildKictZoneDirectLines({
+        zoneTitle:zone.title,kg,hand:g.hand,posts:n,anchor,assembly,stock,wallFlanges:0
+      });
+      const {lines,work,productivity,mat,labor,expense,direct}=kict;
+      const fees=zone.extras.get(key)||[], indirect=fees.reduce((sum,v)=>sum+(v||0),0);
       return {zone,n,key,name,parts,lines,kg,stock,work,productivity,g,pitch,mat,labor,expense,direct,fees,indirect,total:direct+indirect,assembly,anchor};
     }
     function rightTable(head,rows){
@@ -36089,7 +36250,12 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const fees=rightFeeNames.map((name,i)=>['II-'+(i+1),name,'현재 공법 입력액',q.fees[i]===null||q.fees[i]===undefined?'별도':won3(q.fees[i]),'간접비']);
       return '<div class="quote-cover-parties">'+
         estimateTable('공사 정보',['항목','내용'],[['수신처','귀중'],['공사명',q.zone.title+' STS304 안전난간'],['설계·공법',estimateTallLabel(q.zone.id)+' · '+q.name],['견적조건','미입력 간접비 및 부가세 별도']])+
-        estimateTable('공급자 정보',['항목','내용'],[['상호','미정'],['산출 자료','현재 3D 모델·등록 단가·2026 하반기 공표 노임']])+'</div>'+
+        estimateTable('공급자 정보 (미상 · 국가 공인 기준 직접 적산)',['항목','내용'],[
+          ['상호','미상 (제출 시공사 없음)'],
+          ['사업자등록번호','미상 (KICT 2026 표준품셈 · 조달청/물가정보 기준)'],
+          ['사업장소재지','미상 (대한민국 표준 건설공사 단가 기준)'],
+          ['산출 자료','KICT 2026 표준품셈(8-2-1/8-2-2) · 대한건설협회 2026 하반기 시중노임 · 3D 실측']
+        ])+'</div>'+
         estimateTable('비목별 원가 집계표',['NO','비목','산출 근거 / 규격','금액(원)','비고'],[
           ['I','직접공사비 소계',[q.mat,q.labor,q.expense].map(won3).join(' + '),won3(q.direct),'비목 합계'],
           ['1','재료비','품목별 재료비 합산',won3(q.mat),'상세 내역'],
