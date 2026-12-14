@@ -11393,7 +11393,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
     // [무결성 보장] 렌더 루프 및 상태 플래그 조기 선언 (TDZ 방지)
     let frameId = null, inFrame = false, renderDirty = true, shadowsDirty = true;
     let contextLost = false, lastTime = performance.now(), viewportWidth = 0, viewportHeight = 0;
-    let motionUntil = 0, motionRestoreTimer = null, appInteractive = false, lastShadowAt = 0;
+    let motionRestoreTimer = null, appInteractive = false, lastShadowAt = 0;
     const DAYLIGHT_DEFAULTS = Object.freeze({daylightExposure:100,daylightSun:100,daylightFill:100,daylightSky:75});
     const DEFAULTS = {
       stepCount: 3,           // 계단 단수 (기본 3단)
@@ -34674,7 +34674,7 @@ const railXlsxTemplate = {"style":"<?xml version=\"1.0\" encoding=\"utf-8\"?><x:
         viewportWidth=w;viewportHeight=h;
         if(zoneSection)fitZoneSection();
         else applyCameraProjection(w,h);
-        renderer.setSize(w,h,false);cropActive=false;renderer.setScissorTest(false);canvas.style.objectViewBox="";requestRender();
+        renderer.setSize(w,h,false);renderer.setScissorTest(false);canvas.style.objectViewBox="";requestRender();
       }
     }
 
@@ -34686,22 +34686,7 @@ const railXlsxTemplate = {"style":"<?xml version=\"1.0\" encoding=\"utf-8\"?><x:
     contextLost=false;lastTime=performance.now();viewportWidth=0;viewportHeight=0;
     const startupMetrics={frames:0,builds:0,firstModelMs:null,quality:'preview',firstGeometryAt:null,firstCompleteAt:null};
     let lastMotionAt = -Infinity, lastUiInteractAt = -Infinity;
-    const cropMotion=!!window.CSS?.supports('object-view-box','inset(25% 25% 0 0)');
-    let cropActive=false;
-    function syncMotionViewport(){
-      if(!cropMotion)return;
-      const active=performance.now()<motionUntil && !state.walkMode;
-      if(active===cropActive)return;
-      cropActive=active;
-      // 이동 중만 물리 픽셀 예산을 적용하고 정지 시 전체 해상도로 돌아간다.
-      const scale=active ? Math.min(.72,Math.max(.28,Math.sqrt(155000/(viewportWidth*viewportHeight))/renderer.getPixelRatio())) : 1;
-      const cut=(1-scale)*100+'%';
-      canvas.style.objectViewBox=active?'inset('+cut+' '+cut+' 0 0)':'';
-      renderer.setViewport(0,0,viewportWidth*scale,viewportHeight*scale);
-      renderer.setScissor(0,0,viewportWidth*scale,viewportHeight*scale);
-      renderer.setScissorTest(active);
-    }
-    motionUntil=0;motionRestoreTimer=null;appInteractive=false;lastShadowAt=0;
+    motionRestoreTimer=null;appInteractive=false;lastShadowAt=0;
 
     function markCameraMotion() {
       if (!appInteractive) return;
@@ -34709,18 +34694,16 @@ const railXlsxTemplate = {"style":"<?xml version=\"1.0\" encoding=\"utf-8\"?><x:
       const continuous = (now - lastMotionAt) < 125;
       lastMotionAt = now;
       if(!continuous)return;
-      motionUntil=now+140;
       if(motionRestoreTimer===null){
         document.body.classList.add('is-3d-moving');
-        motionRestoreTimer=setTimeout(restoreCameraQuality,145);
+        motionRestoreTimer=setTimeout(restoreMotionUi,145);
       }
     }
-    function restoreCameraQuality(){
-      const remaining=motionUntil-performance.now();
-      if(remaining>0){motionRestoreTimer=setTimeout(restoreCameraQuality,remaining+5);return;}
+    function restoreMotionUi(){
+      const remaining=lastMotionAt+140-performance.now();
+      if(remaining>0){motionRestoreTimer=setTimeout(restoreMotionUi,remaining+5);return;}
       motionRestoreTimer=null;
       document.body.classList.remove('is-3d-moving');
-      if(cropActive)requestRender();
     }
     window.RAIL_STARTUP_METRICS=startupMetrics;
     function requestRender(shadows=false){
@@ -34751,7 +34734,7 @@ const railXlsxTemplate = {"style":"<?xml version=\"1.0\" encoding=\"utf-8\"?><x:
           // [버벅임 해소 최적화] 마우스 조작 중 WebGL 백버퍼 리사이징(setPixelRatio)을 제거하여 60fps 무지연 즉시 렌더링 유지
           if(renderer.shadowMap.enabled&&shadowsDirty&&(!activeTimeline().railPlaying4D||now-lastShadowAt>=50||activeTimeline().railProgress4D>=100)){renderer.shadowMap.needsUpdate=true;lastShadowAt=now;}
           if (isCubePlanOrientation() && sitePlanBuild!==startupMetrics.builds) fitSitePlan(viewportWidth,viewportHeight);
-          constrainEntranceCamera();updateMeasurementGeometry();syncMotionViewport();drawViewer();startupMetrics.frames++;updateDOMLabelsPosition();
+          constrainEntranceCamera();updateMeasurementGeometry();drawViewer();startupMetrics.frames++;updateDOMLabelsPosition();
           if(navigationSelection)updateNavigationMarker();
           if(typeof syncRevitViewCubeFromCamera==='function')syncRevitViewCubeFromCamera();
           renderDirty=shadowsDirty=false;
