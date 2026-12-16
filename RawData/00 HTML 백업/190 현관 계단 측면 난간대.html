@@ -5950,9 +5950,27 @@ body.is-3d-moving #btnExpand4dHandle {
   background:#0284c7!important;border-color:#bae6fd!important;color:#ffffff!important;
   box-shadow:0 0 0 2px rgba(56,189,248,.42),0 0 10px rgba(14,165,233,.55);
 }
-#railingKeyPlan .key-plan-summary-btn[aria-pressed=true]::after{
-  content:"";position:absolute;inset:-2px;border:1.5px solid #38bdf8;border-radius:inherit;
-  pointer-events:none;animation:key-plan-pulse 1.9s ease-out infinite;
+/* [제128장] 'S' 뱃지(키플랜·팝업) 열림 상태 펄스 — 키플랜 구역 뱃지와 동일한 주기(--zone-pulse-period)·환경 설정(pulse/steady/off)·접근성(reduced-motion) 연동.
+   키플랜 패널은 overflow:hidden 이므로 링은 버튼 안쪽(inset:0)에서 scale 1→1.16(≈+2px)로만 퍼지게 해 잘림을 막는다. */
+#railingKeyPlan .key-plan-summary-btn[aria-pressed=true]{animation:zsum-s-glow var(--zone-pulse-period,1.9s) ease-in-out infinite alternate}
+#railingKeyPlan .key-plan-summary-btn[aria-pressed=true]::after,
+#zoneSummaryPanel:not([hidden]) .zsum-badge-s::after{
+  content:"";position:absolute;inset:0;border:2px solid #7dd3fc;border-radius:50%;
+  pointer-events:none;animation:zsum-s-ring var(--zone-pulse-period,1.9s) ease-out infinite;
+}
+#zoneSummaryPanel:not([hidden]) .zsum-badge-s{animation:zsum-s-glow var(--zone-pulse-period,1.9s) ease-in-out infinite alternate}
+@keyframes zsum-s-glow{
+  from{box-shadow:0 0 0 1.5px rgba(56,189,248,.38),0 0 6px rgba(14,165,233,.45);filter:brightness(.92)}
+  to{box-shadow:0 0 0 2px rgba(186,230,253,.85),0 0 13px rgba(56,189,248,.95);filter:brightness(1.28)}
+}
+@keyframes zsum-s-ring{0%,15%{opacity:.95;transform:scale(1)}80%,100%{opacity:0;transform:scale(1.16)}}
+[data-environment-pulse=steady] :is(#railingKeyPlan .key-plan-summary-btn[aria-pressed=true],#zoneSummaryPanel .zsum-badge-s),
+[data-environment-pulse=off] :is(#railingKeyPlan .key-plan-summary-btn[aria-pressed=true],#zoneSummaryPanel .zsum-badge-s){animation:none!important}
+[data-environment-pulse=steady] :is(#railingKeyPlan .key-plan-summary-btn[aria-pressed=true],#zoneSummaryPanel .zsum-badge-s)::after,
+[data-environment-pulse=off] :is(#railingKeyPlan .key-plan-summary-btn[aria-pressed=true],#zoneSummaryPanel .zsum-badge-s)::after{content:none!important}
+@media(prefers-reduced-motion:reduce){
+  #railingKeyPlan .key-plan-summary-btn[aria-pressed=true],#zoneSummaryPanel .zsum-badge-s{animation:none!important}
+  #railingKeyPlan .key-plan-summary-btn[aria-pressed=true]::after,#zoneSummaryPanel .zsum-badge-s::after{animation:none!important;opacity:.8;transform:none}
 }
 @media(max-width:640px){
   #railingKeyPlan .key-plan-summary-btn{width:25px;height:25px;min-height:25px!important;font-size:12px!important}
@@ -5970,15 +5988,57 @@ body.is-3d-moving #btnExpand4dHandle {
 }
 #zoneSummaryPanel[hidden]{display:none!important}
 #zoneSummaryPanel.is-minimized .zsum-body{display:none!important}
-#zoneSummaryPanel.is-minimized{width:auto;max-width:min(540px,calc(100% - 236px))}
+#zoneSummaryPanel.is-minimized{width:auto!important;max-width:min(540px,calc(100% - 236px))}
 .zsum-head{
   display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
   padding:7px 10px;background:linear-gradient(180deg,#163052 0%,#10233d 100%);
   border-bottom:1px solid rgba(125,211,252,.28);
+  cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
 }
+/* [제128장] 마우스·손가락 드래그 이동(헤더) / 크기 조정(우하단 ◢) — 드래그·리사이즈 중에는 backdrop-filter 를 끄고 레이아웃 비용만 발생시킨다. */
+.zsum-grip{color:#7dd3fc;font-size:13px;line-height:1;opacity:.85;margin-right:-2px}
+.zsum-head :is(button,select,label,input,a){cursor:pointer;touch-action:manipulation}
+#zoneSummaryPanel.is-dragging .zsum-head{cursor:grabbing}
+#zoneSummaryPanel.is-dragging,#zoneSummaryPanel.is-resizing{
+  backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,22,38,.98);
+  user-select:none;-webkit-user-select:none;box-shadow:0 18px 40px rgba(2,6,23,.66),0 0 0 2px rgba(56,189,248,.55);
+}
+#zoneSummaryPanel.is-user-placed{right:auto;bottom:auto}
+#zoneSummaryPanel.is-user-sized{max-width:none;max-height:none}
+#zoneSummaryPanel.is-user-sized .zsum-body{flex:1 1 auto}
+#zoneSummaryPanel.is-user-sized .zsum-table-wrap{flex:1 1 auto;max-height:none;min-height:0}
+#zoneSummaryPanel.is-minimized{height:auto!important;max-height:none}
+#zoneSummaryPanel.is-minimized .zsum-resize{display:none}
+.zsum-resize{
+  position:absolute;right:0;bottom:0;width:24px;height:24px;z-index:8;padding:0;margin:0;
+  border:0;border-top-left-radius:8px;background:rgba(14,165,233,.22);cursor:nwse-resize;touch-action:none;
+}
+.zsum-resize::before{
+  content:"";position:absolute;right:3px;bottom:3px;width:13px;height:13px;
+  background:linear-gradient(135deg,transparent 0 48%,#7dd3fc 48% 56%,transparent 56% 70%,#7dd3fc 70% 78%,transparent 78%);
+}
+.zsum-resize:hover,.zsum-resize:focus-visible{background:rgba(56,189,248,.45);outline:none}
+.zsum-legend{
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;padding:6px 28px 6px 10px;
+  background:#0b1a2e;border-top:1px solid rgba(125,211,252,.22);font-size:11px;line-height:1.35;color:#e2e8f0;
+}
+.zsum-lg-title{font-weight:800;color:#e0f2fe;white-space:nowrap}
+.zsum-lg-title small{font-size:9.5px;font-weight:700;color:#7dd3fc;margin-left:4px}
+.zsum-lg{
+  display:inline-flex;align-items:center;gap:3px;padding:1px 6px 1px 2px;border-radius:999px;
+  border:1px solid rgba(148,163,184,.35);background:rgba(15,32,54,.8);color:#cbd5e1;white-space:nowrap;font-weight:600;
+}
+.zsum-lg.is-use{color:#ffffff;font-weight:800;border-color:var(--lg-c,#7dd3fc);background:rgba(2,132,199,.22);box-shadow:0 0 0 1px var(--lg-c,#7dd3fc) inset}
+.zsum-lg-ltr{
+  display:inline-grid;place-items:center;min-width:17px;height:17px;border-radius:50%;
+  background:var(--lg-c,#7dd3fc);color:#06121f;font-size:11px;font-weight:900;
+}
+.zsum-lg-A{--lg-c:#fbbf24}.zsum-lg-B{--lg-c:#34d399}.zsum-lg-C{--lg-c:#c4b5fd}.zsum-lg-D{--lg-c:#fda4af}
+.zsum-lg-zones{font-style:normal;font-size:10px;font-weight:900;color:var(--lg-c,#7dd3fc);margin-left:2px}
+.zsum-lg-sep{color:#64748b;font-weight:800}
 .zsum-title-wrap{display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap}
 .zsum-badge-s{
-  display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;
+  position:relative;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;
   background:#0284c7;border:1.5px solid #bae6fd;color:#fff;font-size:11px;font-weight:900;flex-shrink:0;
 }
 .zsum-title{font-size:12.5px;font-weight:800;color:#f0f9ff;letter-spacing:-.2px;white-space:nowrap}
@@ -6003,35 +6063,60 @@ body.is-3d-moving #btnExpand4dHandle {
 .zsum-btn-close:hover{background:#991b1b;border-color:#fca5a5;color:#fff}
 .zsum-body{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .zsum-table-wrap{
-  overflow-x:auto;overflow-y:auto;max-height:calc(100dvh - 150px);
+  overflow:auto;overscroll-behavior:contain;min-height:110px;max-height:calc(100dvh - 150px);
   -webkit-overflow-scrolling:touch;background:#ffffff;
+  scrollbar-width:thin;scrollbar-color:#38bdf8 #0f2138;
 }
+.zsum-table-wrap::-webkit-scrollbar{width:8px;height:8px}
+.zsum-table-wrap::-webkit-scrollbar-track{background:#0f2138}
+.zsum-table-wrap::-webkit-scrollbar-thumb{
+  background:linear-gradient(180deg,#0284c7,#38bdf8);border-radius:4px;border:1.5px solid #0f2138;
+}
+.zsum-table-wrap::-webkit-scrollbar-thumb:hover{background:#7dd3fc}
+.zsum-table-wrap::-webkit-scrollbar-corner{background:#0f2138}
+/* [제129장] border-collapse: separate 로 전환해 첫 행 + 1~2열(구역·적용 공법) 틀고정 시 테두리/배경 겹침 원천 차단 */
 .zsum-table{
-  width:100%;border-collapse:collapse;font-size:11.5px;line-height:1.3;
-  font-variant-numeric:tabular-nums;color:#0f172a;background:#ffffff;
+  width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;
+  font-size:11.5px;line-height:1.3;font-variant-numeric:tabular-nums;color:#0f172a;background:#ffffff;
 }
+.zsum-table th,.zsum-table td{border-right:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1}
+.zsum-table th:last-child,.zsum-table td:last-child{border-right:0}
 .zsum-table thead th{
-  position:sticky;top:0;z-index:3;
+  position:sticky;top:0;z-index:4;
   background:#142c4c;color:#ffffff;font-weight:800;text-align:center;
-  padding:6px 7px;border:1px solid #2b486b;white-space:nowrap;font-size:11px;
+  padding:6px 7px;border-right-color:#2b486b;border-bottom:2px solid #38bdf8;
+  white-space:nowrap;font-size:11px;box-shadow:0 2px 5px rgba(2,6,23,.22);
 }
 .zsum-table tbody td{
-  padding:5px 7px;border:1px solid #cbd5e1;white-space:nowrap;vertical-align:middle;
+  padding:5px 7px;white-space:nowrap;vertical-align:middle;
 }
+/* 1열(구역) + 2열(적용 공법) 상시 틀고정 (데스크톱·모바일 공통) */
+.zsum-table th:nth-child(1),.zsum-table td:nth-child(1){
+  position:sticky;left:0;z-index:2;
+}
+.zsum-table th:nth-child(2),.zsum-table td:nth-child(2){
+  position:sticky;left:var(--zsum-col1-w,148px);z-index:2;
+  border-right:2px solid #0284c7;box-shadow:3px 0 6px -1px rgba(2,6,23,.16);
+}
+.zsum-table tbody td:nth-child(1),.zsum-table tbody td:nth-child(2){background:inherit}
+.zsum-table thead th:nth-child(1),.zsum-table thead th:nth-child(2){z-index:6;background:#142c4c}
+.zsum-table thead th:nth-child(2){border-right:2px solid #38bdf8}
 .zsum-table tbody tr{background:#ffffff;transition:background .12s ease}
 .zsum-table tbody tr:hover:not(.is-active):not(.is-selected):not(.is-sel-subtotal):not(.is-indiv-total):not(.is-savings){background:#f1f5f9}
 .zsum-table tbody tr.is-active{background:#d9f9e5}
 .zsum-table tbody tr.is-active td{color:#065f46;font-weight:800}
-.zsum-table tbody tr.is-selected{background:#dbeafe;box-shadow:inset 3px 0 0 #0284c7}
+.zsum-table tbody tr.is-selected{background:#dbeafe}
 .zsum-table tbody tr.is-selected td{color:#0c4a6e;font-weight:700}
-.zsum-table tbody tr.is-active.is-selected{background:#ccfbf1;box-shadow:inset 3px 0 0 #059669}
+.zsum-table tbody tr.is-selected td:nth-child(1){box-shadow:inset 3px 0 0 #0284c7}
+.zsum-table tbody tr.is-active.is-selected{background:#ccfbf1}
 .zsum-table tbody tr.is-active.is-selected td{color:#065f46;font-weight:800}
-.zsum-table tbody tr.is-sel-subtotal{background:#e0f2fe;border-top:2px solid #0284c7}
-.zsum-table tbody tr.is-sel-subtotal td{color:#075985;font-weight:800}
-.zsum-table tbody tr.is-indiv-total{background:#dcfce7;border-top:2px solid #15803d}
-.zsum-table tbody tr.is-indiv-total td{color:#14532d;font-weight:800}
-.zsum-table tbody tr.is-savings{background:#e2e8f0;border-top:2px solid #334155}
-.zsum-table tbody tr.is-savings td{color:#0f172a;font-weight:800}
+.zsum-table tbody tr.is-active.is-selected td:nth-child(1){box-shadow:inset 3px 0 0 #059669}
+.zsum-table tbody tr.is-sel-subtotal{background:#e0f2fe}
+.zsum-table tbody tr.is-sel-subtotal td{color:#075985;font-weight:800;border-top:2px solid #0284c7}
+.zsum-table tbody tr.is-indiv-total{background:#dcfce7}
+.zsum-table tbody tr.is-indiv-total td{color:#14532d;font-weight:800;border-top:2px solid #15803d}
+.zsum-table tbody tr.is-savings{background:#e2e8f0}
+.zsum-table tbody tr.is-savings td{color:#0f172a;font-weight:800;border-top:2px solid #334155}
 .zsum-zone-cell{display:flex;align-items:center;gap:6px;text-align:left;min-width:136px}
 .zsum-chk{width:14px;height:14px;accent-color:#0284c7;cursor:pointer;flex-shrink:0;margin:0}
 .zsum-zone-btn{
@@ -6069,7 +6154,7 @@ body.is-3d-moving #btnExpand4dHandle {
 .zsum-status-clear:hover{background:#0369a1!important;text-decoration:none!important}
 .zsum-foot{
   display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
-  padding:5px 10px;background:#0d1e33;border-top:1px solid rgba(125,211,252,.22);
+  padding:5px 28px 5px 10px;background:#0d1e33;border-top:1px solid rgba(125,211,252,.22);
   font-size:10px;color:#94a3b8;
 }
 .zsum-foot strong{color:#e0f2fe}
@@ -6090,14 +6175,16 @@ body.is-3d-moving #btnExpand4dHandle {
   .zsum-tool-sel{font-size:9.5px;padding:1px 3px;min-height:22px}
   .zsum-btn{font-size:9.5px;padding:2px 5px;min-height:22px}
   .zsum-btn-icon{padding:1px 5px;font-size:11px}
+  .zsum-resize{width:30px;height:30px}
+  .zsum-legend{font-size:10px;gap:3px 4px;padding:5px 32px 5px 7px}
+  .zsum-lg-sep{display:none}
+  .zsum-foot-hint{display:none}
+  .zsum-lg{padding:1px 5px 1px 2px}
+  .zsum-lg-ltr{min-width:16px;height:16px;font-size:10px}
+  .zsum-table-wrap::-webkit-scrollbar{width:6px;height:6px}
   .zsum-table{font-size:10.5px}
   .zsum-table thead th{padding:5px 5px;font-size:10px}
   .zsum-table tbody td{padding:4px 5px}
-  .zsum-table th:first-child,.zsum-table td:first-child{
-    position:sticky;left:0;z-index:2;background:inherit;
-    box-shadow:2px 0 4px rgba(15,23,42,.08);
-  }
-  .zsum-table thead th:first-child{z-index:4;background:#142c4c}
   .zsum-zone-cell{min-width:112px;gap:4px}
   .zsum-method-sel{min-height:26px;font-size:10.5px}
   .zsum-foot{padding:4px 8px;font-size:9.5px}
@@ -6803,9 +6890,190 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 #diagramHoverPreview .front-elev-rationale ul{font-size:12px;line-height:1.55}
 #diagramHoverPreview .front-elev-rationale table{font-size:11.5px;line-height:1.45}
 #diagramHoverPreview .front-elev-rationale th,#diagramHoverPreview .front-elev-rationale td{padding:5px 8px}
+/* [제130장·제131장] 모바일·데스크탑 화면 조작 안내 오버레이 (#navGuideOverlay) */
+#navGuideOverlay{
+  position:fixed;inset:0;z-index:260;display:flex;align-items:center;justify-content:center;padding:12px;
+  background:rgba(4,12,24,.72);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
+#navGuideOverlay[hidden]{display:none!important}
+.ngo-card{
+  width:min(760px,100%);max-height:calc(100dvh - 24px);display:flex;flex-direction:column;overflow:hidden;
+  border-radius:14px;border:1px solid rgba(56,189,248,.55);background:linear-gradient(180deg,#0f223a 0%,#091627 100%);
+  color:#f1f5f9;box-shadow:0 22px 54px rgba(2,6,23,.72);font-family:'Malgun Gothic',system-ui,sans-serif;
+}
+.ngo-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;
+  background:#142c4c;border-bottom:1px solid rgba(125,211,252,.28);flex-shrink:0;
+}
+.ngo-title-wrap{display:flex;align-items:center;gap:8px;min-width:0}
+.ngo-title{font-size:14px;font-weight:800;color:#f0f9ff;margin:0}
+.ngo-sub{font-size:11px;color:#93c5fd;white-space:nowrap}
+.ngo-close{
+  width:28px;height:28px;border-radius:7px;border:1px solid rgba(148,163,184,.4);background:#1b3658;
+  color:#e2e8f0;font-size:17px;line-height:1;cursor:pointer;flex-shrink:0;touch-action:manipulation;
+}
+.ngo-close:hover{background:#991b1b;border-color:#fca5a5;color:#fff}
+.ngo-tabs{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:8px 14px;background:#0c1c31;border-bottom:1px solid rgba(125,211,252,.18);flex-shrink:0;
+}
+.ngo-tab-btns{display:flex;gap:6px}
+.ngo-tab-btn{
+  padding:5px 11px;border-radius:999px;border:1px solid #334e6e;background:#132843;color:#cbd5e1;
+  font-size:11.5px;font-weight:800;cursor:pointer;touch-action:manipulation;
+}
+.ngo-tab-btn[aria-selected="true"]{background:#0284c7;border-color:#7dd3fc;color:#fff;box-shadow:0 0 10px rgba(14,165,233,.45)}
+.ngo-mode-pill{
+  padding:4px 9px;border-radius:999px;border:1px solid rgba(52,211,153,.55);background:rgba(6,95,70,.55);
+  color:#a7f3d0;font-size:10.5px;font-weight:800;cursor:pointer;touch-action:manipulation;
+}
+.ngo-body{padding:12px 14px;overflow-y:auto;overscroll-behavior:contain;flex:1 1 auto}
+.ngo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.ngo-grid[hidden]{display:none!important}
+.ngo-item{
+  background:rgba(15,34,58,.88);border:1px solid rgba(125,211,252,.25);border-radius:10px;padding:9px;
+  display:flex;flex-direction:column;gap:5px;align-items:center;text-align:center;
+}
+.ngo-anim-box{
+  width:100%;height:68px;border-radius:8px;background:#07111f;border:1px solid rgba(56,189,248,.22);
+  display:grid;place-items:center;overflow:hidden;position:relative;
+}
+.ngo-anim-box svg{width:96px;height:62px;overflow:visible}
+.ngo-item strong{font-size:12px;color:#e0f2fe;font-weight:800}
+.ngo-item span{font-size:10.5px;line-height:1.38;color:#cbd5e1;word-break:keep-all}
+.ngo-item em{font-style:normal;color:#38bdf8;font-weight:800}
+.ngo-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:9px 14px;background:#0c1c31;border-top:1px solid rgba(125,211,252,.22);flex-shrink:0;
+}
+.ngo-check{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#cbd5e1;cursor:pointer}
+.ngo-check input{width:14px;height:14px;accent-color:#0284c7}
+.ngo-ok-btn{
+  padding:6px 16px;border-radius:8px;border:1px solid #7dd3fc;background:#0284c7;color:#fff;
+  font-size:12px;font-weight:800;cursor:pointer;touch-action:manipulation;
+}
+.ngo-ok-btn:hover{background:#0369a1}
+/* 손가락·마우스 제스쳐 애니메이션 (열려 있을 때만 GPU transform 작동) */
+@keyframes ngo-orbit-hand{0%,100%{transform:translate(-16px,2px) rotate(-8deg)}50%{transform:translate(16px,-4px) rotate(8deg)}}
+@keyframes ngo-pan-2f{0%,100%{transform:translate(-14px,6px)}50%{transform:translate(14px,-6px)}}
+@keyframes ngo-pinch-l{0%,100%{transform:translate(4px,0)}50%{transform:translate(-14px,0)}}
+@keyframes ngo-pinch-r{0%,100%{transform:translate(-4px,0)}50%{transform:translate(14px,0)}}
+@keyframes ngo-tap-hand{0%,100%{transform:translate(0,5px) scale(1)}45%,55%{transform:translate(0,-3px) scale(.88)}}
+@keyframes ngo-tap-ring{0%,35%{opacity:0;transform:scale(.5)}55%{opacity:.95;transform:scale(1)}100%{opacity:0;transform:scale(1.65)}}
+@keyframes ngo-wheel-dot{0%{transform:translateY(-4px);opacity:.4}50%{transform:translateY(4px);opacity:1}100%{transform:translateY(-4px);opacity:.4}}
+@keyframes ngo-mouse-pan{0%,100%{transform:translate(-10px,4px)}50%{transform:translate(10px,-4px)}}
+#navGuideOverlay:not([hidden]) .ngo-anim-orbit{animation:ngo-orbit-hand 2.1s ease-in-out infinite}
+#navGuideOverlay:not([hidden]) .ngo-anim-pan2{animation:ngo-pan-2f 2s ease-in-out infinite}
+#navGuideOverlay:not([hidden]) .ngo-anim-pinch-l{animation:ngo-pinch-l 2s ease-in-out infinite}
+#navGuideOverlay:not([hidden]) .ngo-anim-pinch-r{animation:ngo-pinch-r 2s ease-in-out infinite}
+#navGuideOverlay:not([hidden]) .ngo-anim-tap{animation:ngo-tap-hand 1.8s ease-in-out infinite}
+#navGuideOverlay:not([hidden]) .ngo-anim-ring{transform-box:fill-box;transform-origin:center;animation:ngo-tap-ring 1.8s ease-out infinite}
+#navGuideOverlay:not([hidden]) .ngo-anim-wheel{animation:ngo-wheel-dot 1.5s ease-in-out infinite}
+#navGuideOverlay:not([hidden]) .ngo-anim-mpan{animation:ngo-mouse-pan 2s ease-in-out infinite}
+@media(max-width:640px){
+  .ngo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .ngo-head{padding:8px 10px}.ngo-title{font-size:12.5px}.ngo-sub{display:none}
+  .ngo-tabs{padding:6px 10px}.ngo-body{padding:9px 10px}.ngo-foot{padding:8px 10px}
+  .ngo-anim-box{height:56px}.ngo-item{padding:7px}.ngo-item strong{font-size:11px}.ngo-item span{font-size:10px}
+}
+@media(max-height:460px){
+  .ngo-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .ngo-anim-box{height:46px}.ngo-item{padding:6px}
+}
+@media(prefers-reduced-motion:reduce){
+  #navGuideOverlay *{animation:none!important}
+}
 </style>
 </head>
 <body class="h-screen w-screen flex flex-col bg-[#b8cde3] text-slate-100">
+<div id="navGuideOverlay" role="dialog" aria-modal="true" aria-labelledby="navGuideTitle" hidden>
+  <div class="ngo-card">
+    <header class="ngo-head">
+      <div class="ngo-title-wrap">
+        <h2 id="navGuideTitle" class="ngo-title">🧭 3D 화면 조회 · 제스쳐 조작 안내</h2>
+        <span class="ngo-sub">모바일(세로·가로) &amp; 데스크탑 마우스 통합 가이드</span>
+      </div>
+      <button type="button" id="btnCloseNavGuide" class="ngo-close" aria-label="조작 안내 닫기">×</button>
+    </header>
+    <div class="ngo-tabs" role="tablist" aria-label="장치별 조작 안내">
+      <div class="ngo-tab-btns">
+        <button type="button" class="ngo-tab-btn" role="tab" data-ngo-tab="mobile" aria-selected="true">📱 모바일 손가락 제스쳐</button>
+        <button type="button" class="ngo-tab-btn" role="tab" data-ngo-tab="desktop" aria-selected="false">🖱️ 데스크탑 마우스</button>
+      </div>
+      <button type="button" id="btnNgoToggleTouchMode" class="ngo-mode-pill" title="모바일 1손가락 조작을 회전 또는 화면 이동으로 전환">🔄 1손가락: 회전(기본)</button>
+    </div>
+    <div class="ngo-body">
+      <div id="ngoPanelMobile" class="ngo-grid" role="tabpanel">
+        <div class="ngo-item">
+          <div class="ngo-anim-box"><svg viewBox="0 0 96 62" aria-hidden="true"><path d="M16 40 Q48 18 80 40" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3"/><g transform="translate(48,34)"><g class="ngo-anim-orbit"><circle cx="0" cy="-12" r="5.5" fill="#7dd3fc"/><rect x="-4.5" y="-12" width="9" height="20" rx="4.5" fill="#bae6fd" stroke="#0284c7" stroke-width="1.4"/><rect x="-10" y="2" width="20" height="14" rx="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.4"/></g></g></svg></div>
+          <strong>화면 회전 (ORBIT)</strong>
+          <span><em>1손가락</em>으로 화면을 상하좌우로 끌어 360° 입체 회전</span>
+        </div>
+        <div class="ngo-item">
+          <div class="ngo-anim-box"><svg viewBox="0 0 96 62" aria-hidden="true"><path d="M18 38 L78 24" fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="4 3"/><g transform="translate(48,34)"><g class="ngo-anim-pan2"><rect x="-10" y="-13" width="8" height="20" rx="4" fill="#a7f3d0" stroke="#059669" stroke-width="1.4"/><rect x="2" y="-13" width="8" height="20" rx="4" fill="#a7f3d0" stroke="#059669" stroke-width="1.4"/><rect x="-12" y="2" width="24" height="14" rx="6" fill="#ecfdf5" stroke="#059669" stroke-width="1.4"/></g></g></svg></div>
+          <strong>화면 이동 (PAN)</strong>
+          <span><em>2손가락</em>을 나란히 대고 끌기 (또는 좌하단 <em>[1손가락: 이동]</em> 전환)</span>
+        </div>
+        <div class="ngo-item">
+          <div class="ngo-anim-box"><svg viewBox="0 0 96 62" aria-hidden="true"><line x1="20" y1="31" x2="76" y2="31" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="3 3"/><g transform="translate(38,31)"><g class="ngo-anim-pinch-l"><circle cx="0" cy="0" r="8" fill="#fde68a" stroke="#d97706" stroke-width="1.6"/><text x="0" y="3.5" text-anchor="middle" font-size="9" font-weight="900" fill="#78350f">◀</text></g></g><g transform="translate(58,31)"><g class="ngo-anim-pinch-r"><circle cx="0" cy="0" r="8" fill="#fde68a" stroke="#d97706" stroke-width="1.6"/><text x="0" y="3.5" text-anchor="middle" font-size="9" font-weight="900" fill="#78350f">▶</text></g></g></svg></div>
+          <strong>줌 인 · 줌 아웃</strong>
+          <span>두 손가락을 <em>벌리면 확대(줌 인)</em>, <em>오므리면 축소(줌 아웃)</em></span>
+        </div>
+        <div class="ngo-item">
+          <div class="ngo-anim-box"><svg viewBox="0 0 96 62" aria-hidden="true"><circle cx="48" cy="24" r="10" fill="none" stroke="#f43f5e" stroke-width="1.8" class="ngo-anim-ring"/><circle cx="48" cy="24" r="3" fill="#fb7185"/><g transform="translate(48,36)"><g class="ngo-anim-tap"><rect x="-4.5" y="-12" width="9" height="18" rx="4.5" fill="#fecdd3" stroke="#e11d48" stroke-width="1.4"/><rect x="-9" y="1" width="18" height="13" rx="5" fill="#fff1f2" stroke="#e11d48" stroke-width="1.4"/></g></g></svg></div>
+          <strong>피벗 포인트 찍기</strong>
+          <span><em>뷰큐브 → 탐색 휠 → 피벗</em> 선택 후 난간·부재를 탭해 회전 중심 고정</span>
+        </div>
+        <div class="ngo-item">
+          <div class="ngo-anim-box"><svg viewBox="0 0 96 62" aria-hidden="true"><rect x="20" y="12" width="56" height="38" rx="5" fill="none" stroke="#64748b" stroke-width="1.5"/><path d="M36 31 H60 M48 19 V43" stroke="#38bdf8" stroke-width="2"/><circle cx="48" cy="31" r="11" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="3 2"/></svg></div>
+          <strong>초점 맞춤 · 평면(TOP)</strong>
+          <span><em>키플랜 ①~⑤</em> 탭 시 구역 자동 이동 · <em>평면 뷰</em>에선 1손가락 이동</span>
+        </div>
+        <div class="ngo-item">
+          <div class="ngo-anim-box"><svg viewBox="0 0 96 62" aria-hidden="true"><rect x="16" y="12" width="64" height="38" rx="6" fill="#132945" stroke="#38bdf8" stroke-width="1.5"/><rect x="16" y="12" width="64" height="13" rx="6" fill="#0284c7"/><g transform="translate(48,22)"><g class="ngo-anim-pan2"><circle cx="0" cy="0" r="6" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.4"/></g></g></svg></div>
+          <strong>Summary · 4D 휠 이동</strong>
+          <span><em>상단 바(⠿)</em>를 손가락으로 끌어 이동 · <em>우하단 ◢</em>로 크기 조절</span>
+        </div>
+      </div>
+      <div id="ngoPanelDesktop" class="ngo-grid" role="tabpanel" hidden>
+        <div class="ngo-item">
+          <div class="ngo-anim-box"><svg viewBox="0 0 96 62" aria-hidden="true"><g transform="translate(48,32)"><g class="ngo-anim-orbit"><rect x="-13" y="-19" width="26" height="38" rx="12" fill="#1e293b" stroke="#94a3b8" stroke-width="1.6"/><path d="M-13 -3 A12 12 0 0 1 0 -19 V-3 Z" fill="#38bdf8"/><line x1="0" y1="-19" x2="0" y2="-3" stroke="#94a3b8" stroke-width="1.2"/></g></g></svg></div>
+          <strong>화면 회전 (ORBIT)</strong>
+          <span>마우스 <em>좌클릭 + 드래그</em>로 건물·난간 주변 360° 자유 회전</span>
+        </div>
+        <div class="ngo-item">
+          <div class="ngo-anim-box"><svg viewBox="0 0 96 62" aria-hidden="true"><g transform="translate(48,32)"><g class="ngo-anim-mpan"><rect x="-13" y="-19" width="26" height="38" rx="12" fill="#1e293b" stroke="#94a3b8" stroke-width="1.6"/><path d="M0 -19 A12 12 0 0 1 13 -3 H0 Z" fill="#34d399"/><line x1="0" y1="-19" x2="0" y2="-3" stroke="#94a3b8" stroke-width="1.2"/></g></g></svg></div>
+          <strong>화면 이동 (PAN)</strong>
+          <span>마우스 <em>우클릭 드래그</em> (또는 <em>휠 클릭 드래그</em> / 평면 뷰 좌클릭)</span>
+        </div>
+        <div class="ngo-item">
+          <div class="ngo-anim-box"><svg viewBox="0 0 96 62" aria-hidden="true"><g transform="translate(48,32)"><rect x="-13" y="-19" width="26" height="38" rx="12" fill="#1e293b" stroke="#94a3b8" stroke-width="1.6"/><rect x="-3" y="-15" width="6" height="11" rx="3" fill="#0f172a" stroke="#fbbf24" stroke-width="1.2"/><circle cx="0" cy="-9.5" r="2.5" fill="#fbbf24" class="ngo-anim-wheel"/></g></svg></div>
+          <strong>줌 인 · 줌 아웃</strong>
+          <span>마우스 <em>스크롤 휠 위</em>(줌 인 확대) / <em>휠 아래</em>(줌 아웃 축소)</span>
+        </div>
+        <div class="ngo-item">
+          <div class="ngo-anim-box"><svg viewBox="0 0 96 62" aria-hidden="true"><circle cx="48" cy="28" r="11" fill="none" stroke="#f43f5e" stroke-width="1.6" class="ngo-anim-ring"/><path d="M36 28 H60 M48 16 V40" stroke="#fb7185" stroke-width="1.8"/><polygon points="48,28 58,42 52,43 55,50 51,51 48,44 44,48" fill="#f8fafc"/></svg></div>
+          <strong>피벗 포인트 지정</strong>
+          <span>부재 위 <em>우클릭 → 피벗 지정</em> 또는 <em>탐색 휠 → 피벗</em> 클릭</span>
+        </div>
+        <div class="ngo-item">
+          <div class="ngo-anim-box"><svg viewBox="0 0 96 62" aria-hidden="true"><rect x="20" y="12" width="56" height="38" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/><text x="48" y="35" text-anchor="middle" font-size="11" font-weight="900" fill="#7dd3fc">⌂ 홈 · 초점</text></svg></div>
+          <strong>초점 맞춤 · 홈 복귀</strong>
+          <span>부재 <em>우클릭 → 초점 맞추기</em> · 상단 <em>홈</em> 버튼으로 초기 시점</span>
+        </div>
+        <div class="ngo-item">
+          <div class="ngo-anim-box"><svg viewBox="0 0 96 62" aria-hidden="true"><rect x="14" y="11" width="68" height="40" rx="5" fill="#132945" stroke="#38bdf8" stroke-width="1.4"/><rect x="14" y="11" width="68" height="12" rx="5" fill="#0284c7"/><polygon points="82,41 82,51 72,51" fill="#38bdf8"/></svg></div>
+          <strong>Summary · 위젯 조작</strong>
+          <span><em>헤더 드래그</em> 이동 · <em>우하단 ◢</em> 크기 조절 · <em>더블클릭</em> 초기화</span>
+        </div>
+      </div>
+    </div>
+    <footer class="ngo-foot">
+      <label class="ngo-check"><input type="checkbox" id="chkNgoHideOnBoot"> 다음 부팅부터 자동 안내 보지 않기 (환경 설정에서 다시 켤 수 있음)</label>
+      <button type="button" id="btnNgoStart" class="ngo-ok-btn">탐색 시작하기</button>
+    </footer>
+  </div>
+</div>
 <dialog id="environmentDialog" aria-labelledby="environmentTitle">
   <form>
     <header class="environment-head"><h2 id="environmentTitle">환경 설정</h2><button id="environmentClose" type="button" aria-label="환경 설정 닫기">×</button></header>
@@ -6838,8 +7106,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       <label>예측 <input type="checkbox" data-environment-field="viewer.prediction"></label>
       <label>바닥 격자 <input type="checkbox" data-environment-field="viewer.grid"></label>
       <button type="button" data-environment-reset="viewer">뷰어 초기화</button>
-          <label>태양 경로 <input type="checkbox" data-environment-field="viewer.sunPath"></label>
+      <label>태양 경로 <input type="checkbox" data-environment-field="viewer.sunPath"></label>
       <label>캐노피 조명 <input type="checkbox" data-environment-field="viewer.canopy"></label>
+      <label>부팅 시 조작 안내 <input type="checkbox" data-environment-field="viewer.showNavGuideOnBoot"></label>
+      <label>모바일 1손가락 <select data-environment-field="viewer.touchOneFinger"><option value="rotate">회전(Orbit)</option><option value="pan">이동(Pan)</option></select></label>
+      <button type="button" id="btnOpenNavGuideFromEnv">👆 조작 안내 다시 보기</button>
     </fieldset>
     <section class="environment-actions">
       <button type="submit">로컬 저장 및 적용</button>
@@ -21428,6 +21699,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
               }
             }
           }
+        } else if (liftY < 0 && targetDeltaY > 1e-6 && !presetJump) {
+          // [제130장] 상향 팬 이동 중 최대 고도(maxY) 도달 시 타깃 상승도 함께 정지해 하늘 방향으로 치켜뜨는 현상 차단
+          target.y += Math.max(liftY, -targetDeltaY);
         }
       }
 
@@ -29474,6 +29748,14 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       ['anchorAssembly', 'D', 'D (베이스 앙카 + 공장 선조립·현장 조립)']
     ];
 
+    // [제128장] 공법(A~D) 풀네임 범례 — 표의 A~D 문자가 어떤 공법인지 즉시 식별 (실시간 적용 구역 연동)
+    const SUMMARY_METHOD_LEGEND = [
+      ['onsite', 'A', '습식 코어', '현장 TIG 용접'],
+      ['prefab', 'B', '습식 코어', '공장 선조립·현장 조립'],
+      ['anchorWeld', 'C', '베이스 앙카', '현장 TIG 용접'],
+      ['anchorAssembly', 'D', '베이스 앙카', '공장 선조립·현장 조립']
+    ];
+
     function getSummaryCombinedMethodKey() {
       if (summaryCombinedMethod && Object.hasOwn(METHOD_CONFIG, summaryCombinedMethod)) return summaryCombinedMethod;
       return zoneConstructionMethod(state.activeRailingZone || 'ramp');
@@ -29755,10 +30037,25 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         ? `선택 ${selectedRows.length}개 ₩${formatSummaryNum(selSum.total)}`
         : `${activeRow.label}(${activeRow.methodLetter}) ₩${formatSummaryNum(activeRow.total)}`;
 
+      // [제128장] 공법(A~D) 풀네임 범례: 선택 체크 구역이 있으면 선택 구역, 없으면 전 5개 구역 기준 실시간 적용 현황
+      const legendScopeRows = selectedRows.length > 0 ? selectedRows : indivRows;
+      const legendScopeLabel = selectedRows.length > 0 ? `선택 ${selectedRows.length}개 구역` : '전 5개 구역';
+      const legendUse = Object.create(null);
+      legendScopeRows.forEach(r => { (legendUse[r.methodKey] ||= []).push(r.shortNo); });
+      const legendHtml = SUMMARY_METHOD_LEGEND.map(([k, ltr, base, join]) => {
+        const users = legendUse[k] || [];
+        const combUse = combRow.methodKey === k;
+        const inUse = users.length > 0;
+        const tag = inUse ? users.join('') + (combUse ? '·합' : '') : (combUse ? '합' : '');
+        const tip = `${ltr} 공법: ${base} + ${join}` + (inUse ? ` · ${legendScopeLabel} 중 적용: ${users.join(' ')}${combUse ? ' · 합동 적용' : ''}` : (combUse ? ' · 합동 견적에만 적용' : ' · 현재 미적용'));
+        return `<span class="zsum-lg zsum-lg-${ltr}${inUse ? ' is-use' : ''}" title="${escH(tip)}"><b class="zsum-lg-ltr">${ltr}</b><span class="zsum-lg-txt">(${escH(base)} + ${escH(join)})</span>${tag ? `<em class="zsum-lg-zones">${escH(tag)}</em>` : ''}</span>`;
+      }).join('<span class="zsum-lg-sep" aria-hidden="true">,</span>');
+
       panel.classList.toggle('is-minimized', summaryPanelMinimized);
-      panel.innerHTML = `
-        <div class="zsum-head">
+      const panelHtml = `
+        <div class="zsum-head" title="헤더를 드래그하면 위치 이동 · 더블클릭하면 초기 위치·크기">
           <div class="zsum-title-wrap">
+            <span class="zsum-grip" aria-hidden="true">⠿</span>
             <span class="zsum-badge-s" aria-hidden="true">S</span>
             <span class="zsum-title">3동 전 구역 총괄 Summary</span>
             <span class="zsum-sub-pill">${escH(miniSummary)}</span>
@@ -29802,11 +30099,31 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
               </tbody>
             </table>
           </div>
+          <div class="zsum-legend" role="note" aria-label="공법 A~D 풀네임 범례">
+            <span class="zsum-lg-title">공법(A~D)<small>${escH(legendScopeLabel)} 실시간</small>:</span>
+            ${legendHtml}
+          </div>
           <div class="zsum-foot">
-            <span>체크박스: <strong>단일·다중 선택 소계</strong> · 구역명 클릭: <strong>3D 이동</strong> · 공법(A~D): <strong>실시간 전 시스템 연동</strong></span>
+            <span class="zsum-foot-hint">체크박스: <strong>단일·다중 선택 소계</strong> · 구역명 클릭: <strong>3D 이동</strong> · 헤더 드래그: <strong>이동</strong> · 우하단 ◢: <strong>크기 조절</strong></span>
             <span>VAT 별도 · 시장할증 <strong>${mkRate > 0 ? '+' + mkLabel + '%' : '미적용(0%)'}</strong></span>
           </div>
-        </div>`;
+        </div>
+        <button type="button" class="zsum-resize" data-zsum-resize="1" aria-label="Summary 표 크기 조절 (방향키 크기 · Shift+방향키 이동)" title="드래그하여 크기 조절 · 방향키 크기 · Shift+방향키 이동"></button>`;
+
+      // [제128장] 동일 HTML 이면 DOM 재생성 생략(열린 select·포커스·스크롤 보존 + 불필요 리플로우 제거), 변경 시에만 교체 후 스크롤 복원
+      if (panel.__zsumHtml !== panelHtml) {
+        const wrapOld = panel.querySelector('.zsum-table-wrap');
+        const keepTop = wrapOld ? wrapOld.scrollTop : 0, keepLeft = wrapOld ? wrapOld.scrollLeft : 0;
+        panel.innerHTML = panelHtml;
+        panel.__zsumHtml = panelHtml;
+        const wrapNew = panel.querySelector('.zsum-table-wrap');
+        if (wrapNew && (keepTop || keepLeft)) { wrapNew.scrollTop = keepTop; wrapNew.scrollLeft = keepLeft; }
+        panel.__zsumChanged = true;
+      } else {
+        panel.__zsumChanged = false;
+      }
+      syncSummaryFreezeOffsets(panel);
+      bindSummaryPanelLayout(panel);
 
       if (!summaryPanelBound) {
         summaryPanelBound = true;
@@ -29880,8 +30197,217 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           }
         });
       }
+      if (panel.__zsumChanged) {
+        cachedHudAvoidAt = 0;
+        if (typeof updateLabels === 'function') updateLabels();
+      }
+    }
+
+    // =========================================================================
+    // [제128장] Summary 패널 드래그 이동·크기 조절 (마우스·터치·펜 Pointer Events 통합)
+    // - 헤더 드래그=이동, 우하단 ◢ 드래그=크기 조절, 헤더 더블클릭=초기화, 방향키(◢ 포커스)=키보드 조절
+    // - rAF 배치 갱신 · 조작 중 backdrop-filter 해제 · 종료 시 1회만 저장/HUD 경계 갱신 (3D 탐색 성능 무영향)
+    // - 뷰포트(#viewportContainer) 안으로 항상 클램프 · 창 크기/회전 변경 시 재클램프
+    // =========================================================================
+    const SUMMARY_LAYOUT_KEY = 'rail-zone-summary-layout-v1';
+    let summaryLayout = null; // {left, top, width, height|null} px (뷰포트 기준) — null 이면 CSS 기본 위치
+    let summaryLayoutLoaded = false;
+    let summaryLayoutBound = false;
+
+    // [제129장] 1열(구역) 실측 폭을 CSS 변수(--zsum-col1-w)로 동기화해 2열(적용 공법) 틀고정 정합(틈새/겹침 0px) 보장
+    function syncSummaryFreezeOffsets(panel) {
+      if (!panel || panel.hidden) return;
+      const c1 = panel.querySelector('.zsum-table thead th:first-child') || panel.querySelector('.zsum-table tbody td:first-child');
+      if (!c1) return;
+      const w = c1.getBoundingClientRect().width;
+      if (w > 40) panel.style.setProperty('--zsum-col1-w', w.toFixed(2) + 'px');
+    }
+
+    function loadSummaryLayout() {
+      if (summaryLayoutLoaded) return;
+      summaryLayoutLoaded = true;
+      try {
+        const o = JSON.parse(localStorage.getItem(SUMMARY_LAYOUT_KEY) || 'null');
+        if (o && Number.isFinite(o.left) && Number.isFinite(o.top) && Number.isFinite(o.width)) {
+          summaryLayout = { left: o.left, top: o.top, width: o.width, height: Number.isFinite(o.height) ? o.height : null };
+        }
+      } catch (_) { summaryLayout = null; }
+    }
+
+    function saveSummaryLayout() {
+      try {
+        if (summaryLayout) localStorage.setItem(SUMMARY_LAYOUT_KEY, JSON.stringify(summaryLayout));
+        else localStorage.removeItem(SUMMARY_LAYOUT_KEY);
+      } catch (_) { /* 저장소 차단 환경에서도 세션 내 동작 유지 */ }
+    }
+
+    function clampSummaryLayout(l, panel) {
+      const vp = document.getElementById('viewportContainer');
+      const vr = vp ? vp.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight };
+      const margin = 4;
+      const minW = Math.min(window.innerWidth <= 640 ? 280 : 360, Math.max(160, vr.width - margin * 2));
+      const hAvail = Math.max(120, vr.height - margin * 2);
+      let minH = 120;
+      if (panel && !panel.classList.contains('is-minimized')) {
+        const headH = panel.querySelector('.zsum-head')?.offsetHeight || 40;
+        const legH = panel.querySelector('.zsum-legend')?.offsetHeight || 34;
+        const footH = panel.querySelector('.zsum-foot')?.offsetHeight || 24;
+        minH = Math.min(hAvail, headH + legH + footH + 115);
+      }
+      const width = Math.min(Math.max(l.width, minW), Math.max(minW, vr.width - margin * 2));
+      const height = l.height == null ? null : Math.min(Math.max(l.height, minH), hAvail);
+      const effH = height != null ? height : Math.min(panel.offsetHeight || minH, hAvail);
+      const left = Math.min(Math.max(l.left, margin), Math.max(margin, vr.width - width - margin));
+      const top = Math.min(Math.max(l.top, margin), Math.max(margin, vr.height - effH - margin));
+      return { left, top, width, height };
+    }
+
+    function applySummaryLayout(panel) {
+      if (!panel) return;
+      loadSummaryLayout();
+      if (!summaryLayout) {
+        panel.classList.remove('is-user-placed', 'is-user-sized');
+        panel.style.left = panel.style.top = panel.style.width = panel.style.height = '';
+        syncSummaryFreezeOffsets(panel);
+        return;
+      }
+      summaryLayout = clampSummaryLayout(summaryLayout, panel);
+      panel.classList.add('is-user-placed');
+      panel.classList.toggle('is-user-sized', summaryLayout.height != null);
+      panel.style.left = summaryLayout.left + 'px';
+      panel.style.top = summaryLayout.top + 'px';
+      panel.style.width = summaryLayout.width + 'px';
+      panel.style.height = summaryLayout.height != null ? summaryLayout.height + 'px' : '';
+      syncSummaryFreezeOffsets(panel);
+    }
+
+    function resetSummaryLayout(panel) {
+      summaryLayout = null;
+      saveSummaryLayout();
+      applySummaryLayout(panel);
       cachedHudAvoidAt = 0;
       if (typeof updateLabels === 'function') updateLabels();
+    }
+
+    function bindSummaryPanelLayout(panel) {
+      if (summaryLayoutBound || !panel) return;
+      summaryLayoutBound = true;
+      let op = null, raf = 0, pending = null;
+
+      const paint = () => {
+        raf = 0;
+        if (!op || !pending) return;
+        const l = clampSummaryLayout(pending, panel);
+        pending = l;
+        panel.style.left = l.left + 'px';
+        panel.style.top = l.top + 'px';
+        panel.style.width = l.width + 'px';
+        if (l.height != null) panel.style.height = l.height + 'px';
+        if (op.mode === 'resize') syncSummaryFreezeOffsets(panel);
+      };
+      const schedule = () => { if (!raf) raf = requestAnimationFrame(paint); };
+
+      const begin = (ev, mode) => {
+        const vr = document.getElementById('viewportContainer').getBoundingClientRect();
+        const pr = panel.getBoundingClientRect();
+        loadSummaryLayout();
+        op = {
+          mode, id: ev.pointerId, x: ev.clientX, y: ev.clientY, active: false,
+          left: pr.left - vr.left, top: pr.top - vr.top, width: pr.width, height: pr.height,
+          hadHeight: !!(summaryLayout && summaryLayout.height != null)
+        };
+        pending = { left: op.left, top: op.top, width: op.width, height: mode === 'resize' || op.hadHeight ? op.height : null };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', end);
+        window.addEventListener('pointercancel', end);
+      };
+
+      // 클릭/더블클릭과 드래그를 구분: 이동량 5px 초과 시에만 드래그 활성화(그 전에는 포인터 캡처·클래스 변경 없음)
+      const activate = (ev) => {
+        op.active = true;
+        panel.classList.add('is-user-placed', op.mode === 'drag' ? 'is-dragging' : 'is-resizing');
+        if (op.mode === 'resize') panel.classList.add('is-user-sized');
+        try { panel.setPointerCapture(ev.pointerId); } catch (_) {}
+      };
+
+      const onMove = (ev) => {
+        if (!op || ev.pointerId !== op.id) return;
+        const dx = ev.clientX - op.x, dy = ev.clientY - op.y;
+        if (!op.active) {
+          if (op.mode === 'drag' && Math.hypot(dx, dy) < 5) return;
+          activate(ev);
+        }
+        if (op.mode === 'drag') {
+          pending = { left: op.left + dx, top: op.top + dy, width: op.width, height: pending ? pending.height : null };
+        } else {
+          pending = { left: op.left, top: op.top, width: op.width + dx, height: op.height + dy };
+        }
+        schedule();
+      };
+
+      function end() {
+        if (!op) return;
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+        const was = op;
+        if (raf) { cancelAnimationFrame(raf); raf = 0; }
+        if (was.active) {
+          paint();
+          panel.classList.remove('is-dragging', 'is-resizing');
+          try { panel.releasePointerCapture(was.id); } catch (_) {}
+          summaryLayout = pending ? { left: pending.left, top: pending.top, width: pending.width, height: pending.height } : summaryLayout;
+          syncSummaryFreezeOffsets(panel);
+          saveSummaryLayout();
+          cachedHudAvoidAt = 0;
+          if (typeof updateLabels === 'function') updateLabels();
+        }
+        op = null; pending = null;
+      }
+
+      panel.addEventListener('pointerdown', (ev) => {
+        if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+        const t = ev.target;
+        if (!t || typeof t.closest !== 'function') return;
+        if (t.closest('.zsum-resize')) { begin(ev, 'resize'); activate(ev); return; }
+        if (t.closest('.zsum-head') && !t.closest('button, select, input, label, a')) begin(ev, 'drag');
+      });
+      panel.addEventListener('lostpointercapture', end);
+      panel.addEventListener('dblclick', (ev) => {
+        const t = ev.target;
+        if (t && typeof t.closest === 'function' && t.closest('.zsum-head') && !t.closest('button, select, input, label, a')) resetSummaryLayout(panel);
+      });
+      panel.addEventListener('keydown', (ev) => {
+        const t = ev.target;
+        if (!t || typeof t.closest !== 'function' || !t.closest('.zsum-resize')) return;
+        const step = ev.altKey ? 4 : 16;
+        const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
+        if (!dir) return;
+        ev.preventDefault();
+        const vr = document.getElementById('viewportContainer').getBoundingClientRect();
+        const pr = panel.getBoundingClientRect();
+        loadSummaryLayout();
+        const cur = summaryLayout || { left: pr.left - vr.left, top: pr.top - vr.top, width: pr.width, height: null };
+        const next = ev.shiftKey
+          ? { ...cur, left: cur.left + dir[0] * step, top: cur.top + dir[1] * step }
+          : { ...cur, width: cur.width + dir[0] * step, height: (cur.height != null ? cur.height : pr.height) + dir[1] * step };
+        summaryLayout = clampSummaryLayout(next, panel);
+        applySummaryLayout(panel);
+        saveSummaryLayout();
+        cachedHudAvoidAt = 0;
+        if (typeof updateLabels === 'function') updateLabels();
+      });
+
+      let resizeRaf = 0;
+      window.addEventListener('resize', () => {
+        if (resizeRaf || panel.hidden) return;
+        resizeRaf = requestAnimationFrame(() => {
+          resizeRaf = 0;
+          if (summaryLayout) applySummaryLayout(panel);
+          syncSummaryFreezeOffsets(panel);
+          cachedHudAvoidAt = 0;
+        });
+      }, { passive: true });
     }
 
     function setZoneSummaryVisible(visible) {
@@ -29892,6 +30418,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       if (btn) btn.setAttribute('aria-pressed', String(visible));
       if (visible) {
         summaryPanelMinimized = false;
+        applySummaryLayout(panel);
         renderZoneSummaryPanel();
       } else {
         cachedHudAvoidAt = 0;
@@ -32836,6 +33363,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         core:false,spec:false,daylight:{...DAYLIGHT_DEFAULTS},eye:1585,walkSpeed:1.5,body:100,
         sunPath:false,sun:{azimuth:192.3,altitude:33.9,x:-.1,y:0,z:-.4,follow:true},
         canopy:false,canopySettings:{intensityFactor:1,colorTempK:4000,type:'spot',beamAngleRad:.83,penumbra:.64,targetFocus:'nadir'},
+        showNavGuideOnBoot:true,touchOneFinger:'rotate',
         labelColors:{dim:'#e5c78f',spanDim:'#22d3ee',core:'#77c4d0',spec:'#a8cbb5',strata:'#38bdf8'}}
     });
     const environmentSlots=['wheel','keyPlan','viewer'];
@@ -32887,6 +33415,8 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           viewer.canopySettings[key]=bounded(value.canopySettings?.[key],lo,hi,viewer.canopySettings[key]);
         for(const [key,items] of [['type',['spot','point']],['targetFocus',['nadir','rail','tread','door']]])
           if(items.includes(value.canopySettings?.[key]))viewer.canopySettings[key]=value.canopySettings[key];
+        viewer.showNavGuideOnBoot=bool(value.showNavGuideOnBoot,true);
+        if(['rotate','pan'].includes(value.touchOneFinger))viewer.touchOneFinger=value.touchOneFinger;
         for(const key of Object.keys(viewer.labelColors))
           if(/^#[0-9a-f]{6}$/i.test(value.labelColors?.[key]||''))viewer.labelColors[key]=value.labelColors[key];
       }
@@ -32952,6 +33482,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         }
         if(canopyChanged)syncEnvironmentCanopy(v.canopy);
         if(v.sunPath||state.sunPathGizmo)toggleSunPathGizmo(v.sunPath);
+        if(typeof applyTouchOneFingerMode==='function')applyTouchOneFingerMode(v.touchOneFinger||'rotate');
         requestRender(true);
       }
     }
@@ -32963,6 +33494,8 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         daylight:{...daylight},eye:walkEyeHeight,walkSpeed:walkSpeedScale,body:100*(walkBodyWidth||1),
         sunPath:state.sunPathGizmo,sun:{azimuth:state.sunAzimuth,altitude:state.sunAltitude,x:state.sunTargetX,y:state.sunTargetY,z:state.sunTargetZ,follow:state.sunDomeFollowTarget},
         canopy:canopyLightState.forceOn,canopySettings:Object.fromEntries(Object.keys(environmentDefaults.viewer.canopySettings).map(key=>[key,canopyLightState[key]])),
+        showNavGuideOnBoot:current.viewer?.showNavGuideOnBoot!==false,
+        touchOneFinger:current.viewer?.touchOneFinger==='pan'?'pan':'rotate',
         labelColors:{...state.labelColors}};
     }
     function setEnvironmentLayout(slot,pref){
@@ -33105,6 +33638,8 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       };
       dialog.querySelector('#environmentDownload').onclick=()=>loadRemoteEnvironment(true);
       dialog.querySelector('#environmentClose').onclick=()=>dialog.close();
+      const btnEnvGuide=dialog.querySelector('#btnOpenNavGuideFromEnv');
+      if(btnEnvGuide)btnEnvGuide.onclick=()=>{dialog.close();if(typeof openNavGuide==='function')openNavGuide();};
       dialog.addEventListener('close',()=>{dialog.querySelector('#environmentToken').value='';});
       dialog.querySelectorAll('[data-environment-reset]').forEach(button=>{
         button.onclick=()=>{
@@ -33151,7 +33686,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         ['도구','검토 · 측정과 판서','M3 16L16 3l5 5L8 21zM6 13l3 3m1-7 3 3m1-7 3 3',
           'btnToggleInteractiveMeasure btnToggleWindowZoom btnToggleBoardDraw timelineReviewButton timelineRampCutBtn timelineUnderCutBtn btnToggleXray @nav @environment'],
         ['표시','표시 · 모델 잠금','M2 12Q12 -2 22 12Q12 26 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-          'btnToggleLabels btnToggleSpanDims btnToggleMarkers btnToggleStrata btnAnnotationGroups btnBuildingModelLock btnParkingSiteLock'],
+          'btnToggleLabels btnToggleSpanDims btnToggleMarkers btnToggleStrata btnAnnotationGroups btnBuildingModelLock btnParkingSiteLock @navGuide @touchMode'],
         ['조명','조명 · 일조와 그림자','M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
           'btnToggleCanopyLight btnToggleSunPath btnOutdoorLighting btnSceneShadows'],
         ['화면','화면 · 탐색과 초기화','M3 4h18v13H3zM12 17v4m-5 0h10',
@@ -33276,7 +33811,17 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           }else if(id==='reset'){
             extra(pane,'휠 위치 복원',()=>{position=null;layout();save()},id);
           }else if(id==='estimateBom')extra(pane,'견적서 물량·단위환산',()=>openEstimateModal(2),id);
-          else if(tabs[id])extra(pane,tabs[id],()=>sidebar(id),id);
+          else if(id==='navGuide'){
+            const button=extra(pane,'👆 조작 안내',()=>{if(typeof openNavGuide==='function')openNavGuide();},id);
+            button.id='btnOpenNavGuide';button.title='마우스·손가락 3D 화면 조작 안내 열기';
+          }else if(id==='touchMode'){
+            const button=document.createElement('button');button.type='button';button.id='btnTouchOneFingerMode';
+            button.dataset.hubAction=id;button.dataset.touchMode='rotate';button.setAttribute('aria-pressed','false');
+            button.textContent='🔄 1손가락: 회전';
+            button.title='모바일 1손가락 드래그 동작 전환 (회전 ↔ 화면 이동)';
+            button.onclick=()=>{if(typeof toggleTouchOneFingerMode==='function')toggleTouchOneFingerMode();};
+            pane.append(button);
+          }else if(tabs[id])extra(pane,tabs[id],()=>sidebar(id),id);
           else{
             const [text,target]=shortcuts[id];
             const button=extra(pane,text,()=>get(target).click(),id);
@@ -39422,6 +39967,105 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         requestRender();
       },{capture:true});
     })();
+    // =========================================================================
+    // [제130장] 모바일 터치 이동·줌 감도 최적화 + 부팅 즉시 조작 안내(#navGuideOverlay)
+    // - 터치 포인터 시 OrbitControls zoomSpeed 를 4.25→1.05 로 낮춰 2손가락 팬 중 급격한 줌 튐 차단
+    // - 모바일 세로 좁은 화면(≤640px)에서는 panSpeed 를 1.65 로 보정해 손가락 이동 체감 개선
+    // - 1손가락 모드(회전 ↔ 이동) 실시간 전환 및 환경 설정 영속화
+    // =========================================================================
+    function applyTouchOneFingerMode(mode) {
+      const m = mode === 'pan' ? 'pan' : 'rotate';
+      const T = (typeof THREE !== 'undefined' && THREE.TOUCH) ? THREE.TOUCH : { ROTATE: 0, PAN: 1, DOLLY_PAN: 2, DOLLY_ROTATE: 3 };
+      if (typeof controls !== 'undefined' && controls.touches) {
+        controls.touches.ONE = m === 'pan' ? T.PAN : T.ROTATE;
+        controls.touches.TWO = m === 'pan' ? T.DOLLY_ROTATE : T.DOLLY_PAN;
+      }
+      const dockBtn = document.getElementById('btnTouchOneFingerMode');
+      const ngoBtn = document.getElementById('btnNgoToggleTouchMode');
+      if (dockBtn) {
+        dockBtn.hidden = false;
+        dockBtn.dataset.touchMode = m;
+        dockBtn.setAttribute('aria-pressed', String(m === 'pan'));
+        dockBtn.textContent = m === 'pan' ? '✋ 1손가락: 이동' : '🔄 1손가락: 회전';
+      }
+      if (ngoBtn) {
+        ngoBtn.textContent = m === 'pan' ? '✋ 1손가락: 이동(팬)' : '🔄 1손가락: 회전(기본)';
+      }
+    }
+    window.applyTouchOneFingerMode = applyTouchOneFingerMode;
+
+    function toggleTouchOneFingerMode() {
+      const v = readEnvironment().viewer;
+      const next = v.touchOneFinger === 'pan' ? 'rotate' : 'pan';
+      v.touchOneFinger = next;
+      environmentEpoch++; userEnvironment.dirty = true; storeEnvironment();
+      applyTouchOneFingerMode(next);
+      syncEnvironmentInputs();
+      if (typeof showNonBlockingToast === 'function') {
+        showNonBlockingToast(next === 'pan' ? '모바일 1손가락 드래그 → 화면 이동(팬) 모드' : '모바일 1손가락 드래그 → 360° 회전(기본) 모드', '#34d399');
+      }
+    }
+
+    (function initMobileTouchNavigation() {
+      canvas.addEventListener('pointerdown', (ev) => {
+        if (ev.pointerType === 'touch') {
+          controls.zoomSpeed = 1.05;
+          controls.panSpeed = window.innerWidth <= 640 ? 1.65 : 1.35;
+          const dockBtn = document.getElementById('btnTouchOneFingerMode');
+          if (dockBtn) dockBtn.hidden = false;
+        } else {
+          controls.zoomSpeed = 4.25;
+          controls.panSpeed = 1.15;
+        }
+      }, { capture: true, passive: true });
+      applyTouchOneFingerMode(readEnvironment().viewer.touchOneFinger || 'rotate');
+      window.addEventListener('resize', () => applyTouchOneFingerMode(readEnvironment().viewer.touchOneFinger || 'rotate'), { passive: true });
+    })();
+
+    function openNavGuide(forceTab) {
+      const overlay = document.getElementById('navGuideOverlay');
+      if (!overlay) return;
+      const tab = forceTab || ((isMobileDevice || window.innerWidth <= 900) ? 'mobile' : 'desktop');
+      const isMob = tab === 'mobile';
+      overlay.querySelectorAll('.ngo-tab-btn').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ngoTab === tab)));
+      const pm = document.getElementById('ngoPanelMobile');
+      const pd = document.getElementById('ngoPanelDesktop');
+      if (pm) pm.hidden = !isMob;
+      if (pd) pd.hidden = isMob;
+      const chk = document.getElementById('chkNgoHideOnBoot');
+      if (chk) chk.checked = readEnvironment().viewer.showNavGuideOnBoot === false;
+      applyTouchOneFingerMode(readEnvironment().viewer.touchOneFinger || 'rotate');
+      overlay.hidden = false;
+    }
+    window.openNavGuide = openNavGuide;
+
+    function closeNavGuide() {
+      const overlay = document.getElementById('navGuideOverlay');
+      if (overlay) overlay.hidden = true;
+    }
+    window.closeNavGuide = closeNavGuide;
+
+    (function initNavGuideOverlay() {
+      const overlay = document.getElementById('navGuideOverlay');
+      if (!overlay) return;
+      overlay.querySelectorAll('.ngo-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => openNavGuide(btn.dataset.ngoTab));
+      });
+      document.getElementById('btnCloseNavGuide')?.addEventListener('click', closeNavGuide);
+      document.getElementById('btnNgoStart')?.addEventListener('click', closeNavGuide);
+      document.getElementById('btnNgoToggleTouchMode')?.addEventListener('click', toggleTouchOneFingerMode);
+      document.getElementById('chkNgoHideOnBoot')?.addEventListener('change', (ev) => {
+        readEnvironment().viewer.showNavGuideOnBoot = !ev.target.checked;
+        environmentEpoch++; userEnvironment.dirty = true; storeEnvironment();
+        syncEnvironmentInputs();
+      });
+      overlay.addEventListener('click', (ev) => {
+        if (ev.target === overlay) closeNavGuide();
+      });
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && !overlay.hidden) closeNavGuide();
+      });
+    })();
     canvas.addEventListener('pointerdown',()=>{
       camAnim=null;
       if(state.walkMode && state.walkCamAngle !== 'freeOrbit'){
@@ -39436,7 +40080,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
     },{capture:true});
     // [성능 최적화] 3D 씬과 무관한 순수 2D UI(모달, 사이드바/도크 토글, 헤더 스크롤, 탭/아코디언) 클릭 시
     // 불필요한 197K 삼각형 WebGL 재렌더를 차단하여 메뉴/버튼 응답속도 극대화
-    const PURE_UI_SKIP_SELECTOR = '#workHub, #hubConsultNotice, #railingKeyPlan, #zoneSummaryPanel, .viewer-widget-bar, .viewer-widget-move, .viewer-widget-lock, .viewer-widget-resize, #zoneDesignDialog, #zoneDesignBootBanner, #planViewHintBar, #environmentDialog, #hubCubeToggle, #hubCubeResize, #workHub .sector, #hubMove, #hubLock, #hubFold, .hubHead, #bimNavigation, #bimNavigationMenu, #estimateModal, #methodCompareModal, #evidenceModal, #photoModal, #photoLightboxOverlay, #btnClosePhotoLightbox, #btnPhotoLightboxPrev, #btnPhotoLightboxNext, #bomDrawingLightbox, #btnCloseBomDrawingLightbox, #btnBomLbThemeDark, #btnBomLbThemePrint, #diagramHoverPreview, #presetHoverPreview, #btnHeaderScrollLeft, #btnHeaderScrollRight, #btnExpandSidebarHandle, #btnCollapseSidebar, #btnToggleSidebar, #btnExpand4dHandle, #btnCollapse4dDock, #btnOpenEstimateModal, #btnCloseEstimateModal, #btnOpenMethodCompareModal, #btnCloseMethodCompareModal, #btnOpenEvidenceModal, #btnCloseEvidenceModal, #btnTogglePhotoModal, #btnCollapseWalkPanel, #btnCollapseCompliance, #btnMinimizeRef, .est-tab-btn, .accordion-header';
+    const PURE_UI_SKIP_SELECTOR = '#workHub, #hubConsultNotice, #railingKeyPlan, #zoneSummaryPanel, #navGuideOverlay, .viewer-widget-bar, .viewer-widget-move, .viewer-widget-lock, .viewer-widget-resize, #zoneDesignDialog, #zoneDesignBootBanner, #planViewHintBar, #environmentDialog, #hubCubeToggle, #hubCubeResize, #workHub .sector, #hubMove, #hubLock, #hubFold, .hubHead, #bimNavigation, #bimNavigationMenu, #estimateModal, #methodCompareModal, #evidenceModal, #photoModal, #photoLightboxOverlay, #btnClosePhotoLightbox, #btnPhotoLightboxPrev, #btnPhotoLightboxNext, #bomDrawingLightbox, #btnCloseBomDrawingLightbox, #btnBomLbThemeDark, #btnBomLbThemePrint, #diagramHoverPreview, #presetHoverPreview, #btnHeaderScrollLeft, #btnHeaderScrollRight, #btnExpandSidebarHandle, #btnCollapseSidebar, #btnToggleSidebar, #btnExpand4dHandle, #btnCollapse4dDock, #btnOpenEstimateModal, #btnCloseEstimateModal, #btnOpenMethodCompareModal, #btnCloseMethodCompareModal, #btnOpenEvidenceModal, #btnCloseEvidenceModal, #btnTogglePhotoModal, #btnCollapseWalkPanel, #btnCollapseCompliance, #btnMinimizeRef, .est-tab-btn, .accordion-header';
     function shouldTrigger3DRenderFromUI(event) {
       const t = event && event.target;
       if (!t || typeof t.closest !== 'function') return true;
@@ -43181,6 +43825,12 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       startupMetrics.quality = 'detailed';
       startupMetrics.detailedMeshCount = startupMetrics.firstGeometryMeshCount;
       startupMetrics.firstCompleteAt = performance.now();
+      // [제130장] 부팅 완료 후 사용자 옵션(viewer.showNavGuideOnBoot)에 따라 모바일/데스크탑 조작 안내 자동 표시 (첫 프레임 이후 비차단)
+      if (readEnvironment().viewer.showNavGuideOnBoot !== false) {
+        setTimeout(() => {
+          if (typeof openNavGuide === 'function' && document.getElementById('navGuideOverlay')?.hidden) openNavGuide();
+        }, 280);
+      }
     }
     // =========================================================================
     // [제70장] 전 화면 공용 실시간 벡터 판서 엔진 (3D·모달·도면·견적서·확대팝업 공용 · 부팅 0ms 지연 초기화 · 부분지우기/전체클리링/1클릭 원복)
