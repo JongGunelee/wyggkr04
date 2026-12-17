@@ -6105,7 +6105,7 @@ body.is-3d-moving #btnExpand4dHandle {
 .zsum-table thead th:nth-child(1),.zsum-table thead th:nth-child(2){z-index:6;background:#142c4c}
 .zsum-table thead th:nth-child(2){border-right:2px solid #38bdf8}
 .zsum-table tbody tr{background:#ffffff;transition:background .12s ease}
-.zsum-table tbody tr:hover:not(.is-active):not(.is-selected):not(.is-sel-subtotal):not(.is-indiv-total):not(.is-savings){background:#f1f5f9}
+.zsum-table tbody tr:hover:not(.is-active):not(.is-selected):not(.is-combined):not(.is-sel-subtotal):not(.is-indiv-total):not(.is-savings){background:#f1f5f9}
 .zsum-table tbody tr.is-active{background:#d9f9e5}
 .zsum-table tbody tr.is-active td{color:#065f46;font-weight:800}
 .zsum-table tbody tr.is-selected{background:#dbeafe}
@@ -6114,6 +6114,9 @@ body.is-3d-moving #btnExpand4dHandle {
 .zsum-table tbody tr.is-active.is-selected{background:#ccfbf1}
 .zsum-table tbody tr.is-active.is-selected td{color:#065f46;font-weight:800}
 .zsum-table tbody tr.is-active.is-selected td:nth-child(1){box-shadow:inset 3px 0 0 #059669}
+.zsum-table tbody tr.is-combined{background:#fef9c3}
+.zsum-table tbody tr.is-combined td{color:#713f12;font-weight:800;border-top:1.5px solid #facc15;border-bottom:1.5px solid #eab308}
+.zsum-table tbody tr.is-combined td:nth-child(1){box-shadow:inset 3px 0 0 #eab308}
 .zsum-table tbody tr.is-sel-subtotal{background:#e0f2fe}
 .zsum-table tbody tr.is-sel-subtotal td{color:#075985;font-weight:800;border-top:2px solid #0284c7}
 .zsum-table tbody tr.is-indiv-total{background:#dcfce7}
@@ -6138,6 +6141,10 @@ body.is-3d-moving #btnExpand4dHandle {
 }
 .zsum-table tbody tr.is-active .zsum-method-sel{background:#ecfdf5;border-color:#10b981;color:#065f46}
 .zsum-table tbody tr.is-selected .zsum-method-sel{background:#eff6ff;border-color:#0284c7;color:#075985}
+.zsum-table tbody tr.is-combined .zsum-method-sel{background:#fef08a;border-color:#ca8a04;color:#713f12}
+.zsum-lg-comb{background:rgba(254,249,195,.16);border-color:rgba(250,204,21,.62);color:#fef08a;white-space:normal;flex-wrap:wrap;max-width:100%;line-height:1.32}
+.zsum-lg-comb .zsum-lg-ltr{background:#fef08a;color:#713f12;width:auto;padding:0 6px;border-radius:999px;font-weight:900;white-space:nowrap;flex-shrink:0}
+.zsum-lg-comb .zsum-lg-txt{color:#fef9c3;white-space:normal}
 .zsum-method-sel:hover{border-color:#0284c7}
 .zsum-price-btn{
   background:none;border:0;padding:1px 3px;margin:0;color:inherit;font:inherit;font-weight:800;
@@ -6166,8 +6173,8 @@ body.is-3d-moving #btnExpand4dHandle {
 }
 @media(max-width:640px){
   #zoneSummaryPanel{
-    top:6px;left:6px;right:auto;width:min(348px,calc(100% - 26px));max-width:calc(100% - 12px);
-    max-height:46dvh;border-radius:10px;
+    top:6px;left:6px;right:auto;width:min(358px,calc(100% - 16px));max-width:calc(100% - 12px);
+    max-height:54dvh;border-radius:10px;
   }
   #zoneSummaryPanel.is-minimized{right:auto;width:auto!important;max-width:calc(100% - 12px)}
   .zsum-head{padding:5px 7px;gap:4px}
@@ -28194,282 +28201,459 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       return rows;
     }
 
-    // [제111장] 구역 ①+②+③+④+⑤ 전 5개 구역 통합 합동 시공 적산 엔진 (개별 단독 5구역 합산 − 공용 장비·공도구·6m 정척 네스팅 합법 절감)
-    function buildAllFiveCombinedEstimate(method, fallbackOriginal){
-      const num=quoteNumber, money=v=>v.toLocaleString('ko-KR');
-      let leftMap=null, combMap=null;
-      try { leftMap=LEFT_OPENING_ESTIMATE_DATA; } catch {}
-      try { combMap=COMBINED_SYNERGY_ESTIMATE_DATA; } catch {}
-      const cfg=METHOD_CONFIG[method]||METHOD_CONFIG.prefab;
-      const key=method in METHOD_CONFIG ? method : 'prefab';
-      const baseRef=(combMap&&combMap[key])||fallbackOriginal||ESTIMATE_METHOD_DATA[key]||ESTIMATE_METHOD_DATA.prefab;
-      if(!leftMap || typeof rightQuote!=='function' || typeof curbs==='undefined' || !curbs?.rightOpening || !simRefs?.rightPorchCurb){
+    // [제111장·제134장] 가변 구역(단일·다중·전 5구역) 통합 합동 시공 적산 엔진 (선택 구역·공법 1:1 연동 + 공용장비·출동노무·6m정척 네스팅 합법 절감)
+    const COMBINED_ZONE_ORDER = ['ramp', 'leftOpening', 'rightOpening', 'stairLeft', 'stairRight'];
+    const COMBINED_ZONE_SYMBOLS = { ramp: '①', leftOpening: '②', rightOpening: '③', stairLeft: '④', stairRight: '⑤' };
+    function normalizeCombinedZoneIds(zoneIds) {
+      const set = new Set(Array.isArray(zoneIds) ? zoneIds : (zoneIds instanceof Set ? [...zoneIds] : []));
+      const ordered = COMBINED_ZONE_ORDER.filter(id => set.has(id));
+      return ordered.length > 0 ? ordered : [...COMBINED_ZONE_ORDER];
+    }
+    function formatCombinedZoneLabel(zoneIds) {
+      const ids = normalizeCombinedZoneIds(zoneIds);
+      const syms = ids.map(id => COMBINED_ZONE_SYMBOLS[id]).filter(Boolean);
+      if (ids.length === COMBINED_ZONE_ORDER.length) {
+        return { full: '구역①~⑤ 합동', short: '①~⑤', range: '①~⑤', rest: '②~⑤', ids, isFull: true, isContiguous: true };
+      }
+      if (ids.length === 1) {
+        return { full: `구역${syms[0]} 합동`, short: syms[0], range: syms[0], rest: '', ids, isFull: false, isContiguous: true };
+      }
+      const idxs = ids.map(id => COMBINED_ZONE_ORDER.indexOf(id));
+      const isContig = (idxs[idxs.length - 1] - idxs[0] + 1) === idxs.length;
+      const short = isContig ? `${syms[0]}~${syms[syms.length - 1]}` : syms.join('·');
+      const restSyms = syms.slice(1);
+      const restIdxs = idxs.slice(1);
+      const restContig = restSyms.length > 1 && (restIdxs[restIdxs.length - 1] - restIdxs[0] + 1) === restIdxs.length;
+      const rest = restSyms.length === 0 ? '' : (restSyms.length === 1 ? restSyms[0] : (restContig ? `${restSyms[0]}~${restSyms[restSyms.length - 1]}` : restSyms.join('·')));
+      return { full: `구역${short} 합동`, short, range: short, rest, ids, isFull: false, isContiguous: isContig };
+    }
+    function getActiveCombinedZoneIds() {
+      if (typeof summarySelectedZones !== 'undefined' && summarySelectedZones && summarySelectedZones.size > 0) {
+        return normalizeCombinedZoneIds(summarySelectedZones);
+      }
+      return [...COMBINED_ZONE_ORDER];
+    }
+    function getActiveCombinedMethodMap(overrideMethodKey = null) {
+      const map = Object.create(null);
+      const hasOverride = Boolean(overrideMethodKey && Object.hasOwn(METHOD_CONFIG, overrideMethodKey));
+      for (const zId of COMBINED_ZONE_ORDER) {
+        map[zId] = hasOverride ? overrideMethodKey : zoneConstructionMethod(zId);
+      }
+      return map;
+    }
+    function getActiveCombinedEstimate(overrideMethodKey = null) {
+      const ids = getActiveCombinedZoneIds();
+      const useOverride = overrideMethodKey && Object.hasOwn(METHOD_CONFIG, overrideMethodKey);
+      const mArg = useOverride
+        ? overrideMethodKey
+        : ((typeof summaryCombinedMethod !== 'undefined' && summaryCombinedMethod && Object.hasOwn(METHOD_CONFIG, summaryCombinedMethod))
+            ? summaryCombinedMethod
+            : getActiveCombinedMethodMap());
+      let combMap = null;
+      try { combMap = COMBINED_SYNERGY_ESTIMATE_DATA; } catch {}
+      const repKey = typeof mArg === 'string' ? mArg : (mArg[ids[0]] || 'prefab');
+      const fallbackOrig = (combMap && combMap[repKey]) || ESTIMATE_METHOD_DATA[repKey] || ESTIMATE_METHOD_DATA.prefab;
+      return buildSubsetCombinedEstimate(ids, mArg, fallbackOrig, { primaryMethodKey: repKey });
+    }
+
+    function buildSubsetCombinedEstimate(zoneIds, methodOrMap, fallbackOriginal, opts = {}) {
+      const num = quoteNumber, money = v => v.toLocaleString('ko-KR');
+      let leftMap = null, combMap = null;
+      try { leftMap = LEFT_OPENING_ESTIMATE_DATA; } catch {}
+      try { combMap = COMBINED_SYNERGY_ESTIMATE_DATA; } catch {}
+      const activeIds = normalizeCombinedZoneIds(zoneIds);
+      const lbl = formatCombinedZoneLabel(activeIds);
+      const isMethodMap = Boolean(methodOrMap && typeof methodOrMap === 'object');
+      const resolveMethodKey = (zId) => {
+        const raw = isMethodMap ? methodOrMap[zId] : methodOrMap;
+        return (raw && Object.hasOwn(METHOD_CONFIG, raw)) ? raw : zoneConstructionMethod(zId);
+      };
+      const firstKey = resolveMethodKey(activeIds[0]);
+      const primaryKey = (opts.primaryMethodKey && Object.hasOwn(METHOD_CONFIG, opts.primaryMethodKey))
+        ? opts.primaryMethodKey : firstKey;
+      const cfg = METHOD_CONFIG[primaryKey] || METHOD_CONFIG.prefab;
+      const baseRef = (combMap && combMap[primaryKey]) || fallbackOriginal || ESTIMATE_METHOD_DATA[primaryKey] || ESTIMATE_METHOD_DATA.prefab;
+      if (!leftMap || typeof rightQuote !== 'function' || typeof curbs === 'undefined' || !curbs?.rightOpening || !simRefs?.rightPorchCurb) {
         return baseRef;
       }
-      const z1=designEstimate('ramp',key,ESTIMATE_METHOD_DATA[key]);
-      const z2=designEstimate('leftOpening',key,leftMap[key]);
-      const z3=rightQuote(key,curbs.rightOpening);
-      const z4=rightQuote(key,curbs.stairLeft);
-      const z5=rightQuote(key,curbs.stairRight);
-      const sources=[z1,z2,z3,z4,z5];
-      const cached=combinedEstimateCache.get(key);
-      if(cached&&sources.every((source,i)=>source===cached.sources[i]))return cached.quote;
 
-      const zoneSummaries=[
-        {id:'ramp',label:'구역① 경사로',mat:num(z1.materialCost),lab:num(z1.laborCost),exp:num(z1.expenseCost),dir:num(z1.directSubtotal),ind:num(z1.indirectSubtotal),baseTot:z1.baseTotal??(num(z1.directSubtotal)+num(z1.indirectSubtotal)),tot:num(z1.amountNum),kg:z1.estimateBasis.actual[0].kg,stock:z1.stock,parts:z1.estimateBasis.actual[0].parts,height:railHeightMm('ramp'),posts:z1.estimateBasis.actual[0].posts,fixings:z1.estimateBasis.actual[0].fixings,railLength:z1.estimateBasis.actual[0].railLength},
-        {id:'leftOpening',label:'구역② 좌측턱',mat:num(z2.materialCost),lab:num(z2.laborCost),exp:num(z2.expenseCost),dir:num(z2.directSubtotal),ind:num(z2.indirectSubtotal),baseTot:z2.baseTotal??(num(z2.directSubtotal)+num(z2.indirectSubtotal)),tot:num(z2.amountNum),kg:z2.estimateBasis.actual[0].kg,stock:z2.stock,parts:z2.estimateBasis.actual[0].parts,height:railHeightMm('leftOpening'),posts:z2.estimateBasis.actual[0].posts,fixings:z2.estimateBasis.actual[0].fixings,railLength:z2.estimateBasis.actual[0].railLength},
-        {id:'rightOpening',label:'구역③ 우측턱',mat:z3.mat,lab:z3.labor,exp:z3.expense,dir:z3.direct,ind:z3.indirect,baseTot:z3.baseTotal??(z3.direct+z3.indirect),tot:z3.total,kg:z3.kg,stock:z3.stock,parts:rightQuoteBomParts(z3),height:curbs.rightOpening.spec.railHeight,posts:z3.n,fixings:cfg.anchor?4*z3.n:z3.n,railLength:z3.g.hand},
-        {id:'stairLeft',label:'구역④ 좌측 계단',mat:z4.mat,lab:z4.labor,exp:z4.expense,dir:z4.direct,ind:z4.indirect,baseTot:z4.baseTotal??(z4.direct+z4.indirect),tot:z4.total,kg:z4.kg,stock:z4.stock,parts:rightQuoteBomParts(z4),height:curbs.stairLeft.spec.railHeight,posts:z4.n,fixings:cfg.anchor?4*z4.n:z4.n,railLength:z4.g.hand},
-        {id:'stairRight',label:'구역⑤ 우측 계단',mat:z5.mat,lab:z5.labor,exp:z5.expense,dir:z5.direct,ind:z5.indirect,baseTot:z5.baseTotal??(z5.direct+z5.indirect),tot:z5.total,kg:z5.kg,stock:z5.stock,parts:rightQuoteBomParts(z5),height:curbs.stairRight.spec.railHeight,posts:z5.n,fixings:cfg.anchor?4*z5.n:z5.n,railLength:z5.g.hand}
-      ];
+      const zoneNames = { ramp: '구역① 경사로', leftOpening: '구역② 좌측턱', rightOpening: '구역③ 우측턱', stairLeft: '구역④ 좌측 계단', stairRight: '구역⑤ 우측 계단' };
+      const zoneSources = [];
+      const zoneSummaries = activeIds.map(zId => {
+        const mKey = resolveMethodKey(zId);
+        const zCfg = METHOD_CONFIG[mKey] || METHOD_CONFIG.prefab;
+        const weldRate = zCfg.anchor ? KICT_RENTAL_RATES.tigWeldAnchor : KICT_RENTAL_RATES.tigWeldCore;
+        if (zId === 'ramp' || zId === 'leftOpening') {
+          const srcMap = zId === 'leftOpening' ? leftMap : ESTIMATE_METHOD_DATA;
+          const qObj = designEstimate(zId, mKey, srcMap[mKey] || srcMap.prefab);
+          zoneSources.push({ qObj, zId, mKey });
+          const act = qObj.estimateBasis.actual[0];
+          return {
+            id: zId, label: zoneNames[zId], shortNo: COMBINED_ZONE_SYMBOLS[zId],
+            methodKey: mKey, methodLetter: zCfg.letter, anchor: zCfg.anchor, assembly: zCfg.assembly,
+            weldRatePerZone: weldRate, laborBase: qObj.kictQuote.laborBase,
+            mat: num(qObj.materialCost), lab: num(qObj.laborCost), exp: num(qObj.expenseCost),
+            dir: num(qObj.directSubtotal), ind: num(qObj.indirectSubtotal),
+            baseTot: qObj.baseTotal ?? (num(qObj.directSubtotal) + num(qObj.indirectSubtotal)),
+            tot: num(qObj.amountNum), kg: act.kg, stock: qObj.stock, parts: act.parts,
+            height: railHeightMm(zId), posts: act.posts, fixings: act.fixings, railLength: act.railLength,
+            lines: Array.isArray(qObj.kictDirectLines) ? qObj.kictDirectLines : (qObj.lines || []).map(kictLedgerLine)
+          };
+        }
+        const rq = rightQuote(mKey, curbs[zId]);
+        zoneSources.push({ qObj: rq, zId, mKey });
+        return {
+          id: zId, label: curbs[zId]?.title || zoneNames[zId], shortNo: COMBINED_ZONE_SYMBOLS[zId],
+          methodKey: mKey, methodLetter: zCfg.letter, anchor: zCfg.anchor, assembly: zCfg.assembly,
+          weldRatePerZone: weldRate, laborBase: rq.laborBase,
+          mat: rq.mat, lab: rq.labor, exp: rq.expense, dir: rq.direct, ind: rq.indirect,
+          baseTot: rq.baseTotal ?? (rq.direct + rq.indirect), tot: rq.total,
+          kg: rq.kg, stock: rq.stock, parts: rightQuoteBomParts(rq),
+          height: curbs[zId].spec.railHeight, posts: rq.n, fixings: zCfg.anchor ? 4 * rq.n : rq.n, railLength: rq.g.hand,
+          lines: (rq.lines || []).map(kictLedgerLine)
+        };
+      });
 
-      const laborBases=[z1.kictQuote.laborBase,z2.kictQuote.laborBase,z3.laborBase,z4.laborBase,z5.laborBase];
-      const sepMat=zoneSummaries.reduce((s,z)=>s+z.mat,0);
-      const sepLab=zoneSummaries.reduce((s,z)=>s+z.lab,0);
-      const sepExp=zoneSummaries.reduce((s,z)=>s+z.exp,0);
-      const sepDirect=sepMat+sepLab+sepExp;
-      const sepInd=zoneSummaries.reduce((s,z)=>s+z.ind,0);
-      const sepBaseTotal=zoneSummaries.reduce((s,z)=>s+z.baseTot,0);
-      const sepTotal=zoneSummaries.reduce((s,z)=>s+z.tot,0);
-      const totalNetKg=zoneSummaries.reduce((s,z)=>s+z.kg,0);
+      const isUniformAllFive = lbl.isFull && !isMethodMap && zoneSummaries.every(z => z.methodKey === primaryKey);
+      if (isUniformAllFive) {
+        const cached = combinedEstimateCache.get(primaryKey);
+        if (cached && zoneSources.length === cached.sources.length && zoneSources.every((s, i) => s.qObj === cached.sources[i])) {
+          return cached.quote;
+        }
+      }
 
-      // 전 5개 구역 STS304 파이프 6m 정척 통합 절단(네스팅) 계산
-      const allPipeParts=zoneSummaries.flatMap(z=>z.parts).filter(p=>p.wall&&p.count&&p.length>0);
-      const combStock=analyzeStsPipeStock(allPipeParts);
-      const sepOrderBars=zoneSummaries.reduce((s,z)=>s+z.stock.totalOrderBars,0);
-      const sepStockExtraKg=zoneSummaries.reduce((s,z)=>s+z.stock.totalStockExtraKg,0);
-      const savedBars=Math.max(0,sepOrderBars-combStock.totalOrderBars);
-      const savedStockKg=Math.max(0,sepStockExtraKg-combStock.totalStockExtraKg);
-      const saveNestingMat=Math.round(savedStockKg*STS_RAW_PIPE_RATE_KG);
+      const uniqueMethods = [...new Set(zoneSummaries.map(z => z.methodKey))];
+      const uniqueLetters = [...new Set(zoneSummaries.map(z => z.methodLetter))];
+      const isMixedMethod = uniqueMethods.length > 1;
+      const key = isMixedMethod ? 'mixed' : primaryKey;
+      const displayLetter = isMixedMethod ? uniqueLetters.join('·') : cfg.letter;
 
-      // 공용 장비·공도구·출동준비 중복 제거 절감액 (전 5개 구역 동일 독립 장비 기준: 개별 5회 → 1회 통합 공용, 4구역 중복 제거)
-      const {anchor,assembly}=cfg;
-      const saveCoreExp=!anchor?(KICT_RENTAL_RATES.wetCoreEquip*4):0;
-      const saveWeldExp=!assembly?((anchor?KICT_RENTAL_RATES.tigWeldAnchor:KICT_RENTAL_RATES.tigWeldCore)*4):0;
-      const saveToolExp=anchor?(KICT_RENTAL_RATES.anchorTool*4):0;
-      const saveMobLabor=Math.round(laborBases.slice(1).reduce((sum,labor)=>sum+labor,0)*0.10);
+      const laborBases = zoneSummaries.map(z => z.laborBase);
+      const sepMat = zoneSummaries.reduce((s, z) => s + z.mat, 0);
+      const sepLab = zoneSummaries.reduce((s, z) => s + z.lab, 0);
+      const sepExp = zoneSummaries.reduce((s, z) => s + z.exp, 0);
+      const sepDirect = sepMat + sepLab + sepExp;
+      const sepInd = zoneSummaries.reduce((s, z) => s + z.ind, 0);
+      const sepBaseTotal = zoneSummaries.reduce((s, z) => s + z.baseTot, 0);
+      const sepTotal = zoneSummaries.reduce((s, z) => s + z.tot, 0);
+      const totalNetKg = zoneSummaries.reduce((s, z) => s + z.kg, 0);
 
-      const combMat=sepMat-saveNestingMat;
-      const combLab=sepLab-saveMobLabor;
-      const combExp=sepExp-saveCoreExp-saveWeldExp-saveToolExp;
-      const combDirect=combMat+combLab+combExp;
+      // 선택 구역 STS304 파이프 6m 정척 통합 절단(네스팅) 계산
+      const allPipeParts = zoneSummaries.flatMap(z => z.parts).filter(p => p.wall && p.count && p.length > 0);
+      const combStock = analyzeStsPipeStock(allPipeParts);
+      const sepOrderBars = zoneSummaries.reduce((s, z) => s + z.stock.totalOrderBars, 0);
+      const sepStockExtraKg = zoneSummaries.reduce((s, z) => s + z.stock.totalStockExtraKg, 0);
+      const savedBars = zoneSummaries.length > 1 ? Math.max(0, sepOrderBars - combStock.totalOrderBars) : 0;
+      const savedStockKg = zoneSummaries.length > 1 ? Math.max(0, sepStockExtraKg - combStock.totalStockExtraKg) : 0;
+      const saveNestingMat = zoneSummaries.length > 1 ? Math.round(savedStockKg * STS_RAW_PIPE_RATE_KG) : 0;
 
-      // 5구역 통합 법정 간접비 7종 (정확한 법정 요율로 재산출 → 엑셀 일위대가·간접비명세 수식 100% 일치)
-      const statInd=computeStatutoryIndirect7(combMat,combLab);
-      const combInd=statInd.total;
-      const combBaseTotal=combDirect+combInd;
-      const combMv=computeMarketVariance(combBaseTotal);
-      const combTotal=combMv.total;
-      const directSavings=sepDirect-combDirect;
-      const netSavings=sepTotal-combTotal;
+      // 공용 장비·공도구·출동준비 중복 제거 절감액 (선택 구역 수 1개면 절감 0, 2개 이상이면 첫 공구·장비 1식만 존치하고 나머지 공제)
+      const coreZones = zoneSummaries.filter(z => !z.anchor);
+      const toolZones = zoneSummaries.filter(z => z.anchor);
+      const weldZones = zoneSummaries.filter(z => !z.assembly);
+      const saveCoreExp = coreZones.length > 1 ? KICT_RENTAL_RATES.wetCoreEquip * (coreZones.length - 1) : 0;
+      const saveToolExp = toolZones.length > 1 ? KICT_RENTAL_RATES.anchorTool * (toolZones.length - 1) : 0;
+      const saveWeldExp = weldZones.length > 1 ? weldZones.slice(1).reduce((s, z) => s + z.weldRatePerZone, 0) : 0;
+      const saveMobLabor = zoneSummaries.length > 1 ? Math.round(laborBases.slice(1).reduce((sum, labor) => sum + labor, 0) * 0.10) : 0;
 
-      const indirect=statInd.moneyMap;
+      const combMat = sepMat - saveNestingMat;
+      const combLab = sepLab - saveMobLabor;
+      const combExp = sepExp - saveCoreExp - saveWeldExp - saveToolExp;
+      const combDirect = combMat + combLab + combExp;
 
-      // 상세 원장(Ledger) 및 탭2 항목 구성 (전 5개 구역 세부 품목 1:1 전수 반영: 절감 비대상 비트마모·정착·노무 vs [합동절감] -4식·네스팅 명확 대조)
-      const combinedLedgerDirect=[];
-      const items=[];
-      const pushCombDirect=(type,name,spec,unit,qty,rate,amt,origin,remark='')=>{
-        if(!amt)return;
-        const cleanQty=+Number(qty).toFixed(6);
-        const line={type,name,spec,unit,qty:cleanQty,rate,stated:amt,origin,remark};
+      // 선택 구역 합동 법정 간접비 7종 (정확한 법정 요율로 재산출 → 엑셀 일위대가·간접비명세 수식 100% 일치)
+      const statInd = computeStatutoryIndirect7(combMat, combLab);
+      const combInd = statInd.total;
+      const combBaseTotal = combDirect + combInd;
+      const combMv = computeMarketVariance(combBaseTotal);
+      const combTotal = combMv.total;
+      const directSavings = sepDirect - combDirect;
+      const netSavings = sepTotal - combTotal;
+
+      const indirect = statInd.moneyMap;
+      const nCount = zoneSummaries.length;
+      const scopeTag = lbl.short;
+      const { anchor, assembly } = cfg;
+
+      // 상세 원장(Ledger) 및 탭2 항목 구성 (선택 구역 세부 품목 1:1 전수 반영)
+      const combinedLedgerDirect = [];
+      const items = [];
+      const pushCombDirect = (type, name, spec, unit, qty, rate, amt, origin, remark = '') => {
+        if (!amt) return;
+        const cleanQty = +Number(qty).toFixed(6);
+        const line = { type, name, spec, unit, qty: cleanQty, rate, stated: amt, origin, remark };
         combinedLedgerDirect.push(line);
-        const isLab=type==='노무';
-        const isExp=type==='경비';
+        const isLab = type === '노무';
+        const isExp = type === '경비';
         items.push({
-          name,spec,unit,qty:cleanQty,
-          matUnit:isLab?'–':(isExp?'경비 '+money(rate):money(rate)),
-          matAmt:isLab?'0':money(amt),
-          labUnit:isLab?money(rate):'–',
-          labAmt:isLab?money(amt):'0',
-          total:money(amt)
+          name, spec, unit, qty: cleanQty,
+          matUnit: isLab ? '–' : (isExp ? '경비 ' + money(rate) : money(rate)),
+          matAmt: isLab ? '0' : money(amt),
+          labUnit: isLab ? money(rate) : '–',
+          labAmt: isLab ? money(amt) : '0',
+          total: money(amt)
         });
       };
-      const getZoneLines=(zObj)=>Array.isArray(zObj.kictDirectLines)?zObj.kictDirectLines:(zObj.lines||[]).map(kictLedgerLine);
-      const allZLines=[z1,z2,z3,z4,z5].map((zObj,idx)=>({z:zoneSummaries[idx],lines:getZoneLines(zObj)}));
-      const sumByLineName=(matchRe)=>{
-        let qty=0,stated=0,rate=0,unit='';
-        for(const {lines} of allZLines){
-          for(const l of lines){
-            if(matchRe.test(l.name)){
-              qty+=Number(l.qty)||0;
-              stated+=Number(l.stated)||0;
-              if(!rate)rate=Number(l.rate)||0;
-              if(!unit)unit=l.unit||'';
+      const sumByFilter = (pred, filterZones = zoneSummaries) => {
+        let qty = 0, stated = 0, rate = 0, unit = '';
+        for (const z of filterZones) {
+          for (const l of z.lines) {
+            if (pred(l, z)) {
+              qty += Number(l.qty) || 0;
+              stated += Number(l.stated) || 0;
+              if (!rate) rate = Number(l.rate) || 0;
+              if (!unit) unit = l.unit || '';
             }
           }
         }
-        return {qty,stated,rate,unit};
+        return { qty, stated, rate, unit };
       };
 
       // 1) 구역별 STS304 주자재(조립품/제작재) 실측 중량(kg) 1:1 반영 (절감 비대상)
-      const mainMatName=assembly?'STS304 공장 조립품':'STS304 현장 제작재';
-      for(const {z,lines} of allZLines){
-        const ml=lines.find(l=>l.name===mainMatName);
-        if(ml)pushCombDirect('재료',`${z.label} · ${mainMatName}`,`높이 ${z.height}mm · 지주 ${z.posts}본 · 3D 실측 순중량 ${z.kg.toFixed(3)} kg (실물량 100% 유지)`,'kg',ml.qty,ml.rate,ml.stated,'개별합산','절감 비대상 · 실측 순중량 100%');
+      for (const z of zoneSummaries) {
+        const mainName = z.assembly ? 'STS304 공장 조립품' : 'STS304 현장 제작재';
+        const ml = z.lines.find(l => l.name === mainName);
+        if (ml) pushCombDirect('재료', `${z.label} · ${mainName}`, `높이 ${z.height}mm · 지주 ${z.posts}본 · 3D 실측 순중량 ${z.kg.toFixed(3)} kg (실물량 100% 유지)`, 'kg', ml.qty, ml.rate, ml.stated, '개별합산', '절감 비대상 · 실측 순중량 100%');
       }
 
-      // 2) 주자재 10% 가공할증 · 6m 정척 개별 손실(+20본) · 정착부속 · 벽체플랜지 · 잡재료(A/C)
-      const allow10Sum=sumByLineName(/^STS304 주자재 10% 가공·손실 할증$/);
-      if(allow10Sum.stated){
-        pushCombDirect('재료','[개별합산] STS304 주자재 10% 가공·손실 할증 (구역①~⑤)',
-          `5구역 순중량 합계 ${totalNetKg.toFixed(3)} kg × 10% = ${allow10Sum.qty.toFixed(3)} kg (절감 비대상 · 마이터/새들 가공손실 10% 유지)`,
-          'kg',allow10Sum.qty,allow10Sum.rate||STS_RAW_PIPE_RATE_KG,allow10Sum.stated,'개별합산','절감 비대상 · 가공할증 10% 유지');
+      // 2) 주자재 10% 가공할증 · 6m 정척 개별 손실 · 정착부속 · 벽체플랜지 · 잡재료
+      const allow10Sum = sumByFilter(l => /^STS304 주자재 10% 가공·손실 할증$/.test(l.name));
+      if (allow10Sum.stated) {
+        pushCombDirect('재료', `[개별합산] STS304 주자재 10% 가공·손실 할증 (${lbl.range})`,
+          `${nCount}개 구역 순중량 합계 ${totalNetKg.toFixed(3)} kg × 10% = ${allow10Sum.qty.toFixed(3)} kg (절감 비대상 · 가공손실 10% 유지)`,
+          'kg', allow10Sum.qty, allow10Sum.rate || STS_RAW_PIPE_RATE_KG, allow10Sum.stated, '개별합산', '절감 비대상 · 가공할증 10% 유지');
       }
-      const sepStockExtraCost=zoneSummaries.reduce((s,z)=>s+(z.stock.stockExtraCost||0),0);
-      if(sepStockExtraCost>0){
-        pushCombDirect('재료','[개별합산] STS304 6m 정척(본당) 5구역 개별 발주 잔재·커프 손실',
-          `개별 5구역 발주 ${sepOrderBars}본(${sepStockExtraKg.toFixed(3)} kg) 합산 → 아래 통합 네스팅(-${savedBars}본) 공제 시 순 ${combStock.totalOrderBars}본 잔존`,
-          'kg',sepStockExtraKg,STS_RAW_PIPE_RATE_KG,sepStockExtraCost,'개별합산',`개별 ${sepOrderBars}본 → 합동 ${combStock.totalOrderBars}본`);
+      const sepStockExtraCost = zoneSummaries.reduce((s, z) => s + (z.stock.stockExtraCost || 0), 0);
+      if (sepStockExtraCost > 0) {
+        pushCombDirect('재료', `[개별합산] STS304 6m 정척(본당) ${nCount}구역 개별 발주 잔재·커프 손실`,
+          `개별 ${nCount}구역 발주 ${sepOrderBars}본(${sepStockExtraKg.toFixed(3)} kg) 합산${savedBars > 0 ? ` → 아래 통합 네스팅(-${savedBars}본) 공제 시 순 ${combStock.totalOrderBars}본 잔존` : ''}`,
+          'kg', sepStockExtraKg, STS_RAW_PIPE_RATE_KG, sepStockExtraCost, '개별합산', `개별 ${sepOrderBars}본 → 합동 ${combStock.totalOrderBars}본`);
       }
-      const fixMatSum=sumByLineName(anchor?/^M10 앵커·캡·실링$/:/^코어 보양·그라우트·실링$/);
-      if(fixMatSum.stated){
-        pushCombDirect('재료',`[개별합산] ${anchor?'M10 앵커·캡·실링':'코어 보양·그라우트·실링'} (구역①~⑤)`,
-          `5구역 지주 ${zoneSummaries.map(z=>z.posts).join('+')}본 기준 ${fixMatSum.qty}${fixMatSum.unit} (절감 비대상 · 정착자재 100% 유지)`,
-          fixMatSum.unit,fixMatSum.qty,fixMatSum.rate,fixMatSum.stated,'개별합산','절감 비대상 · 정착자재 100% 유지');
+      if (coreZones.length > 0) {
+        const coreFixSum = sumByFilter(l => /^코어 보양·그라우트·실링$/.test(l.name), coreZones);
+        if (coreFixSum.stated) {
+          pushCombDirect('재료', `[개별합산] 코어 보양·그라우트·실링 (${coreZones.map(z => z.shortNo).join('·')})`,
+            `지주 ${coreZones.map(z => z.posts).join('+')}본 기준 ${coreFixSum.qty}${coreFixSum.unit} (절감 비대상 · 정착자재 100% 유지)`,
+            coreFixSum.unit, coreFixSum.qty, coreFixSum.rate, coreFixSum.stated, '개별합산', '절감 비대상 · 정착자재 100% 유지');
+        }
       }
-      const wallFlSum=sumByLineName(/^벽체 플랜지·체결 부속$/);
-      if(wallFlSum.stated){
-        pushCombDirect('재료','[개별합산] 벽체 플랜지·체결 부속 (구역② 좌측턱)',
+      if (toolZones.length > 0) {
+        const ancFixSum = sumByFilter(l => /^M10 앵커·캡·실링$/.test(l.name), toolZones);
+        if (ancFixSum.stated) {
+          pushCombDirect('재료', `[개별합산] M10 앵커·캡·실링 (${toolZones.map(z => z.shortNo).join('·')})`,
+            `지주 ${toolZones.map(z => z.posts).join('+')}본 기준 ${ancFixSum.qty}${ancFixSum.unit} (절감 비대상 · 정착자재 100% 유지)`,
+            ancFixSum.unit, ancFixSum.qty, ancFixSum.rate, ancFixSum.stated, '개별합산', '절감 비대상 · 정착자재 100% 유지');
+        }
+      }
+      const wallFlSum = sumByFilter(l => /^벽체 플랜지·체결 부속$/.test(l.name));
+      if (wallFlSum.stated) {
+        pushCombDirect('재료', '[개별합산] 벽체 플랜지·체결 부속 (구역② 좌측턱)',
           `구역② 양단 석재기둥 고정 ${wallFlSum.qty}개 (절감 비대상 · 실물량 100% 유지)`,
-          wallFlSum.unit,wallFlSum.qty,wallFlSum.rate,wallFlSum.stated,'개별합산','절감 비대상 · 벽체고정 100% 유지');
+          wallFlSum.unit, wallFlSum.qty, wallFlSum.rate, wallFlSum.stated, '개별합산', '절감 비대상 · 벽체고정 100% 유지');
       }
-      const miscMatSum=sumByLineName(/^잡재료 · 설치 노무의 2%$/);
-      if(miscMatSum.stated){
-        pushCombDirect('재료','[개별합산] 잡재료 · 설치 노무의 2% (구역①~⑤)',
-          `현장 용접 A/C 소모 잡재 · KICT 8-2-1 주① 기준 (${money(laborBases.reduce((s,v)=>s+v,0))}원 × 2% · 절감 비대상)`,
-          '식',1,miscMatSum.stated,miscMatSum.stated,'개별합산','절감 비대상 · 소모잡재 100% 유지');
+      const miscMatSum = sumByFilter(l => /^잡재료 · 설치 노무의 2%$/.test(l.name));
+      if (miscMatSum.stated) {
+        pushCombDirect('재료', `[개별합산] 잡재료 · 설치 노무의 2% (${lbl.range})`,
+          `현장 용접 소모 잡재 · KICT 8-2-1 주① 기준 (절감 비대상)`,
+          '식', 1, miscMatSum.stated, miscMatSum.stated, '개별합산', '절감 비대상 · 소모잡재 100% 유지');
       }
 
       // 3) 설치 직접노무(직종별 1:1 합산) + 현장 필수인력(100% 유지)
-      const installTrades=['1009 철공','1002 보통인부',...(!assembly?['1012 용접공']:[])];
-      for(const tradeName of installTrades){
-        const tSum=sumByLineName(new RegExp('^'+tradeName+'$'));
-        if(tSum.stated){
-          pushCombDirect('노무',`[개별합산] ${tradeName} (구역①~⑤ 설치 직접노무)`,
-            `전 5구역 ${tradeName} 표준품셈 공량 합계 ${tSum.qty.toFixed(6)} MD (아래 구역②~⑤ 출동·준비 -10% 공제 전 원안)`,
-            '인',tSum.qty,tSum.rate,tSum.stated,'개별합산','직종 공량 합계 · 출동-10% 대상');
+      const installTrades = ['1009 철공', '1002 보통인부', ...(weldZones.length > 0 ? ['1012 용접공'] : [])];
+      for (const tradeName of installTrades) {
+        const tSum = sumByFilter(l => l.name === tradeName);
+        if (tSum.stated) {
+          pushCombDirect('노무', `[개별합산] ${tradeName} (${lbl.range} 설치 직접노무)`,
+            `${nCount}개 구역 ${tradeName} 표준품셈 공량 합계 ${tSum.qty.toFixed(6)} MD${nCount > 1 ? ` (아래 ${lbl.rest} 출동·준비 -10% 공제 전 원안)` : ''}`,
+            '인', tSum.qty, tSum.rate, tSum.stated, '개별합산', nCount > 1 ? '직종 공량 합계 · 출동-10% 대상' : '단독 구역 공량');
         }
       }
-      for(const role of siteLaborFor(assembly)){
-        const qty=zoneSummaries.length;
-        const line={type:'노무',name:role.label,spec:siteLaborSpec(role,qty)+' (절감 비대상)',unit:'인일',qty,
-          rate:role.rate,stated:qty*role.rate,origin:SITE_LABOR_ORIGIN,remark:`절감 비대상 · 구역별 필수인력 ${qty}인일 100% 유지`};
+      for (const role of SITE_LABOR) {
+        const matchingZones = role.weldOnly ? weldZones : zoneSummaries;
+        const qty = matchingZones.length;
+        if (qty <= 0) continue;
+        const line = {
+          type: '노무', name: role.label, spec: siteLaborSpec(role, qty) + ' (절감 비대상)', unit: '인일', qty,
+          rate: role.rate, stated: qty * role.rate, origin: SITE_LABOR_ORIGIN, remark: `절감 비대상 · 구역별 필수인력 ${qty}인일 100% 유지`
+        };
         combinedLedgerDirect.push(line);
         items.push(quoteItemFromLedger(line));
       }
 
-      // 4) 경비 (공구손료 · 천공/앵커 비트 마모 100% 유지 + 공용 장비 5식 → -4식 공제)
-      const toolMinorSum=sumByLineName(/^공구·경장비$/);
-      if(toolMinorSum.stated){
-        pushCombDirect('경비','[개별합산] 공구·경장비 (구역①~⑤)',
-          `KICT 총칙 제1-2-9조 설치노무의 ${assembly?3:2}% (절감 비대상 · 소모 공구손료 100% 유지)`,
-          '식',1,toolMinorSum.stated,toolMinorSum.stated,'개별합산','절감 비대상 · 공구손료 100% 유지');
+      // 4) 경비 (공구손료 · 천공/앵커 비트 마모 100% 유지 + 공용 장비 합산 → 공제)
+      const toolMinorSum = sumByFilter(l => /^공구·경장비$/.test(l.name));
+      if (toolMinorSum.stated) {
+        pushCombDirect('경비', `[개별합산] 공구·경장비 (${lbl.range})`,
+          `KICT 총칙 제1-2-9조 설치노무 비율 (절감 비대상 · 소모 공구손료 100% 유지)`,
+          '식', 1, toolMinorSum.stated, toolMinorSum.stated, '개별합산', '절감 비대상 · 공구손료 100% 유지');
       }
-      const drillWearSum=sumByLineName(anchor?/^앵커 시공 외주·비트 마모$/:/^습식 천공 외주·비트 마모$/);
-      if(drillWearSum.stated){
-        const holeCounts=zoneSummaries.map(z=>anchor?(4*z.posts):z.posts).join('+');
-        pushCombDirect('경비',`[개별합산] ${anchor?'앵커 시공 외주·비트 마모':'습식 천공 외주·비트 마모'} (구역①~⑤)`,
-          `5구역 지주 실천공(${holeCounts} = ${drillWearSum.qty}${drillWearSum.unit}) · 다이아몬드 비트 마모·천공 인력은 공수 비례로 합동 절감 비대상(100% 유지)`,
-          drillWearSum.unit,drillWearSum.qty,drillWearSum.rate,drillWearSum.stated,'개별합산',`절감 비대상 · ${drillWearSum.qty}${drillWearSum.unit} 비트마모·천공 100%`);
+      if (coreZones.length > 0) {
+        const coreWearSum = sumByFilter(l => /^습식 천공 외주·비트 마모$/.test(l.name), coreZones);
+        if (coreWearSum.stated) {
+          const holeCounts = coreZones.map(z => z.posts).join('+');
+          pushCombDirect('경비', `[개별합산] 습식 천공 외주·비트 마모 (${coreZones.map(z => z.shortNo).join('·')})`,
+            `지주 실천공(${holeCounts} = ${coreWearSum.qty}${coreWearSum.unit}) · 다이아몬드 비트 마모·천공 인력은 공수 비례로 합동 절감 비대상(100% 유지)`,
+            coreWearSum.unit, coreWearSum.qty, coreWearSum.rate, coreWearSum.stated, '개별합산', `절감 비대상 · ${coreWearSum.qty}${coreWearSum.unit} 비트마모·천공 100%`);
+        }
+        const cwQty = coreZones.length;
+        const cwRate = KICT_RENTAL_RATES.wetCoreEquip;
+        pushCombDirect('경비', `[개별합산] 습식 코어 드릴 장비·급수/오수 회수 (${coreZones.map(z => z.shortNo).join('·')} 개별 × ${cwQty}회)`,
+          `단독 ${cwQty}회 × ₩${money(cwRate)} = +₩${money(cwRate * cwQty)}${saveCoreExp > 0 ? ` (아래 -${cwQty - 1}식 공제 시 순 1식 ₩${money(cwRate)} 잔존)` : ''}`,
+          '식', cwQty, cwRate, cwRate * cwQty, '개별합산', saveCoreExp > 0 ? `+${cwQty}식 − ${cwQty - 1}식 = 순 1식 (₩${money(cwRate)})` : '단일 구역 1식');
       }
-      const weldRatePerZone=anchor?KICT_RENTAL_RATES.tigWeldAnchor:KICT_RENTAL_RATES.tigWeldCore;
-      if(!anchor&&saveCoreExp){
-        pushCombDirect('경비','[개별합산] 습식 코어 드릴 장비·급수/오수 회수 (구역①~⑤ 개별 × 5회)',
-          `구역①~⑤ 단독 5회 × ₩${money(KICT_RENTAL_RATES.wetCoreEquip)} = +₩${money(KICT_RENTAL_RATES.wetCoreEquip*5)} (아래 -4식 공제 시 순 1식 ₩${money(KICT_RENTAL_RATES.wetCoreEquip)} 잔존)`,
-          '식',5,KICT_RENTAL_RATES.wetCoreEquip,KICT_RENTAL_RATES.wetCoreEquip*5,'개별합산',`+5식 − 4식 = 순 1식 (₩${money(KICT_RENTAL_RATES.wetCoreEquip)})`);
+      if (toolZones.length > 0) {
+        const ancWearSum = sumByFilter(l => /^앵커 시공 외주·비트 마모$/.test(l.name), toolZones);
+        if (ancWearSum.stated) {
+          const holeCounts = toolZones.map(z => 4 * z.posts).join('+');
+          pushCombDirect('경비', `[개별합산] 앵커 시공 외주·비트 마모 (${toolZones.map(z => z.shortNo).join('·')})`,
+            `지주 실천공(${holeCounts} = ${ancWearSum.qty}${ancWearSum.unit}) · 다이아몬드 비트 마모·천공 인력은 공수 비례로 합동 절감 비대상(100% 유지)`,
+            ancWearSum.unit, ancWearSum.qty, ancWearSum.rate, ancWearSum.stated, '개별합산', `절감 비대상 · ${ancWearSum.qty}${ancWearSum.unit} 비트마모·천공 100%`);
+        }
+        const twQty = toolZones.length;
+        const twRate = KICT_RENTAL_RATES.anchorTool;
+        pushCombDirect('경비', `[개별합산] 해머드릴·앙커 공도구·실리콘건 (${toolZones.map(z => z.shortNo).join('·')} 개별 × ${twQty}회)`,
+          `단독 ${twQty}회 × ₩${money(twRate)} = +₩${money(twRate * twQty)}${saveToolExp > 0 ? ` (아래 -${twQty - 1}식 공제 시 순 1식 ₩${money(twRate)} 잔존)` : ''}`,
+          '식', twQty, twRate, twRate * twQty, '개별합산', saveToolExp > 0 ? `+${twQty}식 − ${twQty - 1}식 = 순 1식 (₩${money(twRate)})` : '단일 구역 1식');
       }
-      if(!assembly&&saveWeldExp){
-        pushCombDirect('경비','[개별합산] TIG 알곤용접기·Ar가스·불티보양 (구역①~⑤ 개별 × 5회)',
-          `구역①~⑤ 단독 5회 × ₩${money(weldRatePerZone)} = +₩${money(weldRatePerZone*5)} (아래 -4식 공제 시 순 1식 ₩${money(weldRatePerZone)} 잔존)`,
-          '식',5,weldRatePerZone,weldRatePerZone*5,'개별합산',`+5식 − 4식 = 순 1식 (₩${money(weldRatePerZone)})`);
+      if (weldZones.length > 0) {
+        const wzQty = weldZones.length;
+        const wzSum = weldZones.reduce((s, z) => s + z.weldRatePerZone, 0);
+        const wzKeep = weldZones[0].weldRatePerZone;
+        const wzAvg = Math.round(wzSum / wzQty);
+        pushCombDirect('경비', `[개별합산] TIG 알곤용접기·Ar가스·불티보양 (${weldZones.map(z => z.shortNo).join('·')} 개별 × ${wzQty}회)`,
+          `단독 ${wzQty}회 합계 = +₩${money(wzSum)}${saveWeldExp > 0 ? ` (아래 -${wzQty - 1}식 공제 시 순 1식 ₩${money(wzKeep)} 잔존)` : ''}`,
+          '식', wzQty, wzAvg, wzSum, '개별합산', saveWeldExp > 0 ? `+${wzQty}식 − ${wzQty - 1}식 = 순 1식 (₩${money(wzKeep)})` : '단일 구역 1식');
       }
-      if(anchor&&saveToolExp){
-        pushCombDirect('경비','[개별합산] 해머드릴·앙커 공도구·실리콘건 (구역①~⑤ 개별 × 5회)',
-          `구역①~⑤ 단독 5회 × ₩${money(KICT_RENTAL_RATES.anchorTool)} = +₩${money(KICT_RENTAL_RATES.anchorTool*5)} (아래 -4식 공제 시 순 1식 ₩${money(KICT_RENTAL_RATES.anchorTool)} 잔존)`,
-          '식',5,KICT_RENTAL_RATES.anchorTool,KICT_RENTAL_RATES.anchorTool*5,'개별합산',`+5식 − 4식 = 순 1식 (₩${money(KICT_RENTAL_RATES.anchorTool)})`);
-      }
-      const savingsRows=[];
-      const addCredit=(type,name,spec,unit,qty,rate,amt,remark='')=>{
-        if(!amt)return;
-        const cleanQty=+Number(qty).toFixed(6);
-        combinedLedgerDirect.push({type,name,spec,unit,qty:cleanQty,rate,stated:-amt,origin:'합동절감',remark});
-        const isLab=type==='노무';
-        const isExp=type==='경비';
+
+      const savingsRows = [];
+      const addCredit = (type, name, spec, unit, qty, rate, amt, remark = '') => {
+        if (!amt) return;
+        const cleanQty = +Number(qty).toFixed(6);
+        combinedLedgerDirect.push({ type, name, spec, unit, qty: cleanQty, rate, stated: -amt, origin: '합동절감', remark });
+        const isLab = type === '노무';
+        const isExp = type === '경비';
         items.push({
-          name,spec,unit,qty:cleanQty,
-          matUnit:isLab?'–':(isExp?'경비 '+money(rate):money(rate)),
-          matAmt:isLab?'0':money(-amt),
-          labUnit:isLab?money(rate):'–',
-          labAmt:isLab?money(-amt):'0',
-          total:money(-amt)
+          name, spec, unit, qty: cleanQty,
+          matUnit: isLab ? '–' : (isExp ? '경비 ' + money(rate) : money(rate)),
+          matAmt: isLab ? '0' : money(-amt),
+          labUnit: isLab ? money(rate) : '–',
+          labAmt: isLab ? money(-amt) : '0',
+          total: money(-amt)
         });
-        savingsRows.push({type,name,spec,amount:amt});
+        savingsRows.push({ type, name, spec, amount: amt });
       };
-      addCredit('재료','[합동절감] STS304 6m 정척 5구역 통합 절단(네스팅)','개별 '+sepOrderBars+'본 → 합동 '+combStock.totalOrderBars+'본 ('+savedBars+'본 · '+savedStockKg.toFixed(3)+' kg 잔재 절감)','kg',-savedStockKg,STS_RAW_PIPE_RATE_KG,saveNestingMat,`개별 ${sepOrderBars}본 − ${savedBars}본 = ${combStock.totalOrderBars}본`);
-      addCredit('경비','[합동절감] 습식 코어 드릴 장비·급수/오수 회수 공용 (구역②~⑤)','상단 5구역 개별 +5식 중 1식(구역① 기준 ₩120,000)만 공용 존치하고 구역②~⑤ 중복 4식(-4) 차감 (위 천공 외주·비트 마모 14공은 100% 유지)','식',-4,KICT_RENTAL_RATES.wetCoreEquip,saveCoreExp,`+5식 − 4식 = 순 1식 (₩${money(KICT_RENTAL_RATES.wetCoreEquip)} 잔존)`);
-      addCredit('경비','[합동절감] TIG 알곤용접기·Ar가스·불티보양 공용 (구역②~⑤)','상단 5구역 개별 +5식 중 1세트만 공용 존치하고 구역②~⑤ 중복 4식(-4) 차감 (실용접 공량·소모잡재 100% 유지)','식',-4,weldRatePerZone,saveWeldExp,`+5식 − 4식 = 순 1식 (₩${money(weldRatePerZone)} 잔존)`);
-      addCredit('경비','[합동절감] 해머드릴·앙커 공도구·실리콘건 공용 (구역②~⑤)','상단 5구역 개별 +5식 중 1세트(₩45,000)만 공용 존치하고 구역②~⑤ 중복 4식(-4) 차감 (위 앵커 천공 외주·비트 마모 56개 및 앵커·실리콘 100% 유지)','식',-4,KICT_RENTAL_RATES.anchorTool,saveToolExp,`+5식 − 4식 = 순 1식 (₩${money(KICT_RENTAL_RATES.anchorTool)} 잔존)`);
-      addCredit('노무','[합동절감] 5구역 통합 출동·준비·양중·정리 공량 공유','구역②~⑤ 표준품셈 설치 노무비 기준 10% 공제 (구역① 100% + 구역②~⑤ 90% 반영 · 현장 필수인력 5인일 100% 유지)','식',-1,saveMobLabor,saveMobLabor,'구역① 100% + ②~⑤ 90% (필수인력 100%)');
 
-      const methodTitle={
-        prefab:'B-코어+조립(①~⑤합동최적)',
-        onsite:'A-코어+용접(①~⑤합동)',
-        anchorWeld:'C-앙커+용접(①~⑤합동)',
-        anchorAssembly:'D-앙커+조립(①~⑤합동)'
-      }[key]||cfg.label;
+      if (saveNestingMat > 0) {
+        addCredit('재료', `[합동절감] STS304 6m 정척 ${nCount}구역 통합 절단(네스팅)`,
+          `개별 ${sepOrderBars}본 → 합동 ${combStock.totalOrderBars}본 (${savedBars}본 · ${savedStockKg.toFixed(3)} kg 잔재 절감)`,
+          'kg', -savedStockKg, STS_RAW_PIPE_RATE_KG, saveNestingMat, `개별 ${sepOrderBars}본 − ${savedBars}본 = ${combStock.totalOrderBars}본`);
+      }
+      if (saveCoreExp > 0) {
+        const coreQty = coreZones.length;
+        const coreHoles = coreZones.reduce((s, z) => s + z.posts, 0);
+        const coreRest = coreZones.slice(1).map(z => z.shortNo).join('·');
+        addCredit('경비', `[합동절감] 습식 코어 드릴 장비·급수/오수 회수 공용 (구역 ${coreRest} 중복)`,
+          `상단 ${coreQty}구역 개별 +${coreQty}식 중 1식(${coreZones[0].shortNo} 기준 ₩120,000)만 공용 존치하고 나머지 중복 ${coreQty - 1}식(-${coreQty - 1}) 차감 (위 천공 외주·비트 마모 ${coreHoles}공은 100% 유지 · 이유: 화강석 천공 구멍 수와 다이아몬드 비트 마모는 현장 통합 여부와 무관하게 지주 수만큼 동일한 소모임.)`,
+          '식', -(coreQty - 1), KICT_RENTAL_RATES.wetCoreEquip, saveCoreExp, `+${coreQty}식 − ${coreQty - 1}식 = 순 1식 (₩${money(KICT_RENTAL_RATES.wetCoreEquip)} 잔존)`);
+      }
+      if (saveWeldExp > 0) {
+        const wzQty = weldZones.length;
+        const wzRest = weldZones.slice(1).map(z => z.shortNo).join('·');
+        const wzKeep = weldZones[0].weldRatePerZone;
+        const wzDropAvg = Math.round(saveWeldExp / (wzQty - 1));
+        addCredit('경비', `[합동절감] TIG 알곤용접기·Ar가스·불티보양 공용 (구역 ${wzRest} 중복)`,
+          `상단 ${wzQty}구역 개별 +${wzQty}식 중 1세트(₩${money(wzKeep)})만 공용 존치하고 중복 ${wzQty - 1}식(-${wzQty - 1}) 차감 (실용접 공량·소모잡재 100% 유지)`,
+          '식', -(wzQty - 1), wzDropAvg, saveWeldExp, `+${wzQty}식 − ${wzQty - 1}식 = 순 1식 (₩${money(wzKeep)} 잔존)`);
+      }
+      if (saveToolExp > 0) {
+        const ancQty = toolZones.length;
+        const ancHoles = toolZones.reduce((s, z) => s + 4 * z.posts, 0);
+        const ancRest = toolZones.slice(1).map(z => z.shortNo).join('·');
+        addCredit('경비', `[합동절감] 해머드릴·앙커 공도구·실리콘건 공용 (구역 ${ancRest} 중복)`,
+          `상단 ${ancQty}구역 개별 +${ancQty}식 중 1세트(₩45,000)만 공용 존치하고 나머지 중복 ${ancQty - 1}식(-${ancQty - 1}) 차감 (위 앵커 천공 외주·비트 마모 ${ancHoles}개 및 앵커·실리콘 100% 유지 · 이유: 화강석 천공 구멍 수와 다이아몬드 비트 마모는 현장 통합 여부와 무관하게 지주 수만큼 동일한 소모임.)`,
+          '식', -(ancQty - 1), KICT_RENTAL_RATES.anchorTool, saveToolExp, `+${ancQty}식 − ${ancQty - 1}식 = 순 1식 (₩${money(KICT_RENTAL_RATES.anchorTool)} 잔존)`);
+      }
+      if (saveMobLabor > 0) {
+        addCredit('노무', `[합동절감] ${nCount}구역 통합 출동·준비·양중·정리 공량 공유`,
+          `구역 ${lbl.rest} 표준품셈 설치 노무비 기준 10% 공제 (${zoneSummaries[0].shortNo} 100% + ${lbl.rest} 90% 반영 · 현장 필수인력 100% 유지)`,
+          '식', -1, saveMobLabor, saveMobLabor, `${zoneSummaries[0].shortNo} 100% + ${lbl.rest} 90% (필수인력 100%)`);
+      }
 
-      const quote={
+      const methodTitle = isMixedMethod
+        ? `혼합공법(${displayLetter}) (${scopeTag}합동)`
+        : ({
+            prefab: `B-코어+조립(${scopeTag}합동${lbl.isFull ? '최적' : ''})`,
+            onsite: `A-코어+용접(${scopeTag}합동)`,
+            anchorWeld: `C-앙커+용접(${scopeTag}합동)`,
+            anchorAssembly: `D-앙커+조립(${scopeTag}합동)`
+          }[primaryKey] || `${cfg.label}(${scopeTag}합동)`);
+
+      const quote = {
         ...baseRef,
-        key,letter:cfg.letter,
-        name:methodTitle,shortName:methodTitle,
-        projectName:`[구역 ①+②+③+④+⑤ 전 구역 합동] 현관·계단 STS304 난간대 일괄 시공 — ${methodTitle}`,
-        isAllFiveCombined:true,
-        baseTotal:combBaseTotal,
-        marketMarkup:combMv.markup,
-        marketMarkupRatePct:combMv.ratePct,
-        marketMarkupRemark:combMv.remark,
-        amountNum:'₩ '+money(combTotal),
-        amountHangul:`①~⑤ 합동 (직접비 -₩${money(directSavings)} 절감${combMv.ratePct>0?' · 시장할증 +'+combMv.rateLabel+'%':''})`,
-        materialCost:money(combMat),laborCost:money(combLab),expenseCost:money(combExp),
-        directSubtotal:money(combDirect),indirectSubtotal:money(combInd),indirect,adjustment:0,
-        calcRemark:`기준 원가 ₩${money(combBaseTotal)}${combMv.markup>0?' + 시장편차 할증('+combMv.rateLabel+'%) ₩'+money(combMv.markup):''} (공용·정척 직접비 절감 -₩${money(directSavings)})`,
-        materialSpec:`①~⑤ 전 구역 통합 6m 정척 ${combStock.totalOrderBars}본 (${combStock.totalPurchaseKg.toFixed(3)} kg · 개별 대비 ${savedBars}본 절감)`,
-        laborSpec:'①~⑤ 출동·준비 절감 반영 · '+siteLaborSummary(assembly,zoneSummaries.length),
-        items,combinedLedgerDirect,stock:combStock,
-        combinedDetail:{
-          zoneSummaries,sepMat,sepLab,sepExp,sepDirect,sepInd,sepBaseTotal,sepTotal,
-          combMat,combLab,combExp,combDirect,combInd,combBaseTotal,combMarkup:combMv.markup,combTotal,
-          directSavings,netSavings,savingsRows,
-          sepOrderBars,combOrderBars:combStock.totalOrderBars,savedBars,savedStockKg,saveNestingMat
+        key, letter: displayLetter,
+        name: methodTitle, shortName: methodTitle,
+        combinedLabel: lbl.full,
+        combinedShort: lbl.short,
+        projectName: `[${lbl.full}] 현관·계단 STS304 난간대 일괄 시공 — ${methodTitle}`,
+        isAllFiveCombined: true,
+        isSubsetCombined: !lbl.isFull,
+        baseTotal: combBaseTotal,
+        marketMarkup: combMv.markup,
+        marketMarkupRatePct: combMv.ratePct,
+        marketMarkupRemark: combMv.remark,
+        amountNum: '₩ ' + money(combTotal),
+        amountHangul: nCount === 1
+          ? `${lbl.short} 단독선택 (다구역 합동 절감 없음${combMv.ratePct > 0 ? ' · 시장할증 +' + combMv.rateLabel + '%' : ''})`
+          : `${lbl.short} 합동 (직접비 -₩${money(directSavings)} 절감${combMv.ratePct > 0 ? ' · 시장할증 +' + combMv.rateLabel + '%' : ''})`,
+        materialCost: money(combMat), laborCost: money(combLab), expenseCost: money(combExp),
+        directSubtotal: money(combDirect), indirectSubtotal: money(combInd), indirect, adjustment: 0,
+        calcRemark: `기준 원가 ₩${money(combBaseTotal)}${combMv.markup > 0 ? ' + 시장편차 할증(' + combMv.rateLabel + '%) ₩' + money(combMv.markup) : ''} (공용·정척 직접비 절감 -₩${money(directSavings)})`,
+        materialSpec: `${lbl.short} 통합 6m 정척 ${combStock.totalOrderBars}본 (${combStock.totalPurchaseKg.toFixed(3)} kg · 개별 대비 ${savedBars}본 절감)`,
+        laborSpec: `${nCount > 1 ? lbl.short + ' 출동·준비 절감 반영 · ' : ''}구역별 필수인력 유지`,
+        items, combinedLedgerDirect, stock: combStock,
+        combinedDetail: {
+          combinedLabel: lbl.full, combinedShort: lbl.short, activeIds, uniqueMethods, isMixedMethod,
+          zoneSummaries, sepMat, sepLab, sepExp, sepDirect, sepInd, sepBaseTotal, sepTotal,
+          combMat, combLab, combExp, combDirect, combInd, combBaseTotal, combMarkup: combMv.markup, combTotal,
+          directSavings, netSavings, savingsRows,
+          sepOrderBars, combOrderBars: combStock.totalOrderBars, savedBars, savedStockKg, saveNestingMat
         },
-        estimateBasis:{
-          contexts:['ramp','leftOpening','rightOpening','stairLeft','stairRight'],
-          base:zoneSummaries,actual:zoneSummaries,work:1,metal:1,length:1,fixing:1,
-          assembly,materialRate:STS_RAW_PIPE_RATE_KG,deltaKg:0,
-          delta:{material:0,labor:0,expense:0},indirectDelta:0,changes:[],changed:true,
-          baseRawTotal:sepTotal,adjustment:0,stock:combStock,totalNetKg
+        estimateBasis: {
+          contexts: [...activeIds],
+          base: zoneSummaries, actual: zoneSummaries, work: 1, metal: 1, length: 1, fixing: 1,
+          assembly, materialRate: STS_RAW_PIPE_RATE_KG, deltaKg: 0,
+          delta: { material: 0, labor: 0, expense: 0 }, indirectDelta: 0, changes: [], changed: true,
+          baseRawTotal: sepTotal, adjustment: 0, stock: combStock, totalNetKg
         },
-        supplier:{
-          isOriginal:false,
-          title:'<span>🤝 공급자 정보 (미상 · ①~⑤ 전 구역 합동 공용절감 적산)</span>',
-          badgeText:'공급자 미상 · ①~⑤ 합동',
-          badgeClass:'px-2 py-0.5 rounded text-[10px] font-black bg-indigo-500/30 text-indigo-200 border border-indigo-400/60',
-          company:'<span class="text-amber-300 font-black">미상</span> <span class="text-slate-400 text-[10.5px]">(①~⑤ 전 구역 일괄 통합 발주안 · 개별 5회 → 1회 통합 시공)</span>',
-          bizNum:'<span class="text-amber-300 font-black">미상</span> <span class="text-indigo-200 font-mono text-[10.5px]">(전 5개 구역 KICT 2026 표준품셈 · 국가공인 시중노임 통합)</span>',
-          address:'<span class="text-amber-300 font-black">미상</span> <span class="text-slate-300 text-[10.5px]">(대한민국 표준 건설공사 단가 기준 · 3동 전 구역 현장)</span>',
-          bizType:'<span class="text-indigo-200 font-semibold">[①+②+③+④+⑤ 합동] 공용 장비·공도구·6m 정척 통합 절단 적산</span>',
-          contact:`<span class="text-emerald-300 font-bold">직접비 절감 -₩${money(directSavings)} · 총공급가 절감 ${netSavings>=0?'-₩':'+₩'}${money(Math.abs(netSavings))} (법정 간접비 7종 전 구역 반영)</span>`,
-          noticeText:'제출 시공사가 미정(미상)이므로 전 5개 구역(①~⑤)을 KICT 2026 표준품셈과 대한건설협회 2026 하반기 시중노임단가로 통합 적산했습니다. 5개 구역 개별 합산(+5식 반입·개별 정척)을 상단에 먼저 계상한 뒤 1대 통합 공용으로 줄어드는 구역②~⑤ 중복 4식(-4식) 및 네스팅 절감분만 투명 공제하여 순 잔여 1식·최종 정척 본수가 상세 내역서에서 1:1 대조되도록 구성했습니다.'
+        supplier: {
+          isOriginal: false,
+          title: `<span>🤝 공급자 정보 (미상 · ${lbl.full} 공용절감 적산)</span>`,
+          badgeText: `공급자 미상 · ${lbl.short} 합동`,
+          badgeClass: 'px-2 py-0.5 rounded text-[10px] font-black bg-indigo-500/30 text-indigo-200 border border-indigo-400/60',
+          company: `<span class="text-amber-300 font-black">미상</span> <span class="text-slate-400 text-[10.5px]">(${lbl.full} 일괄 발주안 · ${nCount}개 구역 통합 시공)</span>`,
+          bizNum: `<span class="text-amber-300 font-black">미상</span> <span class="text-indigo-200 font-mono text-[10.5px]">(${nCount}개 구역 KICT 2026 표준품셈 · 국가공인 시중노임 통합)</span>`,
+          address: '<span class="text-amber-300 font-black">미상</span> <span class="text-slate-300 text-[10.5px]">(대한민국 표준 건설공사 단가 기준 · 3동 현장)</span>',
+          bizType: `<span class="text-indigo-200 font-semibold">[${lbl.full}] 공용 장비·공도구·6m 정척 통합 절단 적산</span>`,
+          contact: `<span class="text-emerald-300 font-bold">직접비 절감 -₩${money(directSavings)} · 총공급가 절감 ${netSavings >= 0 ? '-₩' : '+₩'}${money(Math.abs(netSavings))} (법정 간접비 7종 반영)</span>`,
+          noticeText: `선택된 ${nCount}개 구역(${lbl.short})을 KICT 2026 표준품셈과 대한건설협회 2026 하반기 시중노임단가로 통합 적산했습니다. 상단에 구역별 개별 합산을 먼저 계상한 뒤 공용·네스팅 절감분만 투명 공제하여 상세 내역서에서 1:1 대조되도록 구성했습니다.`
         },
-        noteHtml:`<p>①~⑤ 전 5개 구역을 일괄 통합 시공 시 상단 <b>[개별합산] 5구역분(+5식/개별정척)</b>에서 <b>[합동절감] 구역②~⑤ 중복 4식(-4)</b>과 6 m 정척 네스팅(${savedBars}본)을 차감하여 <b>순 1식(예: 습식코어 +5 − 4 = 1식 ₩120,000)</b>과 통합 정척(${combStock.totalOrderBars}본)만 남도록 투명 대조·산출했습니다.</p>`
+        noteHtml: `<p>${lbl.full}(${nCount}개 구역) 통합 시공 시 상단 <b>[개별합산]</b>에서 <b>[합동절감] 중복 공용장비·출동노무·6m 정척 네스팅(${savedBars}본)</b>을 차감해 순 잔여 수량과 통합 정척(${combStock.totalOrderBars}본)만 남도록 투명 대조·산출했습니다.</p>`
       };
-      combinedEstimateCache.set(key,{sources,quote});
+      if (isUniformAllFive) {
+        combinedEstimateCache.set(primaryKey, { sources: zoneSources.map(s => s.qObj), quote });
+      }
       return quote;
     }
 
-    function designEstimate(zone,method,original,opts={}){
-      if(!hasDesignEstimate(zone))return original;
-      if(zone==='combined')return buildAllFiveCombinedEstimate(method,original);
+    function buildAllFiveCombinedEstimate(method, fallbackOriginal, opts = {}) {
+      const targetIds = opts?.zoneIds || COMBINED_ZONE_ORDER;
+      const targetMethod = opts?.methodMap || method;
+      return buildSubsetCombinedEstimate(targetIds, targetMethod, fallbackOriginal, opts);
+    }
+
+    function designEstimate(zone, method, original, opts = {}) {
+      if (!hasDesignEstimate(zone)) return original;
+      if (zone === 'combined') return buildAllFiveCombinedEstimate(method, original, opts);
       const num=quoteNumber,money=value=>value.toLocaleString('ko-KR');
       const values=opts.values||state;
       const cfg=METHOD_CONFIG[method]||METHOD_CONFIG.prefab;
@@ -28552,33 +28736,40 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
     function designUnitBasis(zone,estimate,original){
       if(estimate?.isAllFiveCombined && estimate.combinedDetail){
         const d=estimate.combinedDetail;
+        const cLbl=d.combinedLabel||'구역①~⑤ 합동';
+        const cShort=d.combinedShort||'①~⑤';
+        const nZ=d.zoneSummaries.length;
+        const allAnch=d.zoneSummaries.every(z=>z.anchor);
+        const coreHoles=d.zoneSummaries.filter(z=>!z.anchor).reduce((s,z)=>s+z.posts,0);
+        const ancHoles=d.zoneSummaries.filter(z=>z.anchor).reduce((s,z)=>s+4*z.posts,0);
+        const drillSummaryText=coreHoles&&ancHoles?`습식코어 ${coreHoles}공 + 앵커 ${ancHoles}개`:(allAnch?`앵커 시공 외주·비트 마모 (${ancHoles}개)`:`습식 천공 외주·비트 마모 (${coreHoles}공)`);
         const zRows=d.zoneSummaries.map(z=>[
           z.label,z.height+' mm',z.posts+'본',z.kg.toFixed(3)+' kg',
           z.stock.totalOrderBars+'본 ('+z.stock.totalPurchaseKg.toFixed(3)+' kg)',
           won3(z.dir)+'원',won3(z.tot)+'원'
         ]);
         zRows.push([
-          '①~⑤ 개별 단독 시공 합계','전 구역',d.zoneSummaries.reduce((s,z)=>s+z.posts,0)+'본',
+          `${cShort} 개별 단독 시공 합계`,`선택 ${nZ}개 구역`,d.zoneSummaries.reduce((s,z)=>s+z.posts,0)+'본',
           d.zoneSummaries.reduce((s,z)=>s+z.kg,0).toFixed(3)+' kg',
           d.sepOrderBars+'본',won3(d.sepDirect)+'원',won3(d.sepTotal)+'원'
         ]);
         const sRows=d.savingsRows.map(r=>[r.type,r.name,r.spec,'-'+won3(r.amount)+'원']);
-        sRows.push(['합계','공용 장비·공도구·6m 정척 네스팅 직접비 절감 소계','개별 5회 출동 → 1회 통합 시공 공용화','-'+won3(d.directSavings)+'원']);
+        sRows.push(['합계','공용 장비·공도구·6m 정척 네스팅 직접비 절감 소계',nZ>1?`개별 ${nZ}회 출동 → 1회 통합 시공 공용화`:'단일 구역 선택(다구역 절감 0원)','-'+won3(d.directSavings)+'원']);
         const totalPostsComb=d.zoneSummaries.reduce((s,z)=>s+z.posts,0);
         const retainedRows=[
           ['재료','STS304 주자재 순중량 · 10% 가공할증',d.zoneSummaries.reduce((s,z)=>s+z.kg,0).toFixed(3)+' kg 순중량 및 10% 가공손실은 구역마다 실소비','절감 비대상 · 100% 유지'],
-          ['재료',METHOD_CONFIG[estimate.key]?.anchor?'M10 앵커·캡·실링 & 벽체플랜지':'코어 보양·그라우트·실링 & 벽체플랜지',totalPostsComb+'본 지주 정착부속·구역② 벽체플랜지는 물리 수량 고정','절감 비대상 · 100% 유지'],
-          ['경비',METHOD_CONFIG[estimate.key]?.anchor?'앵커 시공 외주·비트 마모 ('+(totalPostsComb*4)+'개)':'습식 천공 외주·비트 마모 ('+totalPostsComb+'공)','화강석 천공 횟수('+totalPostsComb+'지주)만큼 다이아몬드 비트 마모·천공 인력이 동일 소모됨','절감 비대상 · 100% 유지'],
+          ['재료','정착자재(코어/앵커) & 벽체플랜지',totalPostsComb+'본 지주 정착부속·벽체플랜지는 물리 수량 고정','절감 비대상 · 100% 유지'],
+          ['경비',drillSummaryText,'화강석 천공 횟수('+totalPostsComb+'지주)만큼 다이아몬드 비트 마모·천공 인력이 동일 소모됨','절감 비대상 · 100% 유지'],
           ['경비/재료','공구·경장비 & 용접 소모 잡재료 (A/C)', 'KICT 총칙 공구손료(2~3%)·용접 잡재(2%)는 개별 원안 기준 보수 유지','절감 비대상 · 100% 유지'],
-          ['노무','현장 필수인력 ('+siteLaborSummary(estimate.estimateBasis.assembly,5)+')','구역별 안전·환경관리·화기감시 법정 인력은 공용 통합과 무관하게 전 구역 배치','절감 비대상 · 100% 유지']
+          ['노무',`현장 필수인력 (${nZ}개 구역 배치)`,'구역별 안전·환경관리·화기감시 법정 인력은 공용 통합과 무관하게 전 구역 배치','절감 비대상 · 100% 유지']
         ];
-        return estimateTable('①~⑤ 구역별 개별 단독 시공 집계 (합동 비교 기준)',
+        return estimateTable(`${cShort} 구역별 개별 단독 시공 집계 (${cLbl} 기준)`,
           ['구역','설계 높이','지주','3D 순중량','개별 6m 정척','단독 직접비','단독 총액'],zRows)+
-          estimateTable('①+②+③+④+⑤ 합동 시공 공용 장비·공도구·6m 정척 네스팅 절감 명세',
+          estimateTable(`${cLbl} 공용 장비·공도구·6m 정척 네스팅 절감 명세`,
             ['비목','공용 절감 항목','절감 산출 근거','절감 금액'],sRows)+
-          estimateTable('합동 시공 시 절감 비대상 (개별 100% 유지) 항목 근거 · 상세 내역 1:1 대조',
+          estimateTable(`${cLbl} 시 절감 비대상 (개별 100% 유지) 항목 근거 · 상세 내역 1:1 대조`,
             ['비목','유지 항목 (상세내역 동일 표기)','합동 공제 제외 사유 (공학·품셈 논리)','적용 기준'],retainedRows)+
-          '<p><strong>합동 공급가 산식:</strong> 개별 직접비 합 ₩'+won3(d.sepDirect)+' − 공용 절감 ₩'+won3(d.directSavings)+' = 합동 직접비 ₩'+won3(d.combDirect)+' + 전 구역 법정 간접비(7종) ₩'+won3(d.combInd)+' = <b>'+estimate.amountNum+'</b> (개별 총액 합계 ₩'+won3(d.sepTotal)+' 대비 '+(d.netSavings>=0?'-₩':'+₩')+won3(Math.abs(d.netSavings))+').</p>';
+          '<p><strong>합동 공급가 산식:</strong> 개별 직접비 합 ₩'+won3(d.sepDirect)+' − 공용 절감 ₩'+won3(d.directSavings)+' = 합동 직접비 ₩'+won3(d.combDirect)+' + 선택 구역 법정 간접비(7종) ₩'+won3(d.combInd)+' = <b>'+estimate.amountNum+'</b> (개별 총액 합계 ₩'+won3(d.sepTotal)+' 대비 '+(d.netSavings>=0?'-₩':'+₩')+won3(Math.abs(d.netSavings))+').</p>';
       }
       if(estimate?.isKictUnified && estimate.kictQuote){
         const q=estimate.kictQuote, stObj=estimate.stock, tk=estimate.estimateBasis.actual[0];
@@ -28854,16 +29045,22 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       return { ok: failures.length === 0, estChecked: estAudit.checked, zonesChecked: zones.length, failures, summary };
     };
 
-    function getUnifiedEstimateData(zone,methodKey){
+    function getUnifiedEstimateData(zone,methodKey,opts={}){
       if(typeof curbs!=='undefined'&&curbs&&curbs[zone]){
         return typeof rightUiQuote==='function'?rightUiQuote(methodKey||curbs[zone].spec.railMethod||'prefab',curbs[zone]):null;
       }
       if(!hasDesignEstimate(zone))return null;
       const map=estimateSourceMap(zone);
-      const key=(methodKey&&Object.hasOwn(METHOD_CONFIG,methodKey))?methodKey:(zone==='combined'?(state.combinedEstMethod||state.constructionMethod):(zone==='leftOpening'?state.leftRailMethod:state.constructionMethod))||'prefab';
+      if(zone==='combined'){
+        if(opts.useSummarySync)return getActiveCombinedEstimate();
+        const zoneIds=opts.zoneIds||getActiveCombinedZoneIds();
+        const key=(methodKey&&Object.hasOwn(METHOD_CONFIG,methodKey))?methodKey:(state.combinedEstMethod||state.constructionMethod||'prefab');
+        return designEstimate('combined',key,map[key]||map.prefab,{zoneIds});
+      }
+      const key=(methodKey&&Object.hasOwn(METHOD_CONFIG,methodKey))?methodKey:(zone==='leftOpening'?state.leftRailMethod:state.constructionMethod)||'prefab';
       return designEstimate(zone,key,map[key]||map.prefab);
     }
-    function syncEstimateActiveMethod(targetMethodKey, force = false) {
+    function syncEstimateActiveMethod(targetMethodKey, force = false, opts = {}) {
       const estZone = state.activeEstimateZone || 'ramp';
       const isRightEst = Boolean(typeof curbs !== 'undefined' && curbs && curbs[estZone]);
       const isLeftEst = estZone === 'leftOpening';
@@ -28881,16 +29078,23 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         }
       }
       if (!Object.hasOwn(METHOD_CONFIG, curKey)) curKey = 'prefab';
+      const activeCombIds = isCombinedEst ? getActiveCombinedZoneIds() : null;
       const curData = isRightEst
         ? getUnifiedEstimateData(estZone, curKey)
-        : designEstimate(estZone, curKey, dataMap[curKey] || dataMap.prefab);
+        : (isCombinedEst
+            ? ((opts.useSummarySync || (!targetMethodKey && typeof summaryCombinedMethod !== 'undefined' && summaryCombinedMethod === null))
+                ? getActiveCombinedEstimate()
+                : designEstimate(estZone, curKey, dataMap[curKey] || dataMap.prefab, { zoneIds: activeCombIds }))
+            : designEstimate(estZone, curKey, dataMap[curKey] || dataMap.prefab));
       if (!curData) return;
       if (hasUnifiedModalEstimate(estZone)) {
-        document.getElementById('estModalMainTitle').textContent='난간대 개산 견적 · '+(estZone==='combined'?'구역①+②+③+④+⑤ 합동':estimateZoneName(estZone));
+        const cLabel = curData.combinedLabel || '구역①~⑤ 합동';
+        const cCount = curData.combinedDetail?.zoneSummaries?.length || 5;
+        document.getElementById('estModalMainTitle').textContent='난간대 개산 견적 · '+(estZone==='combined'?cLabel:estimateZoneName(estZone));
         document.getElementById('estModalMainSubtitle').textContent=estZone==='combined'
-          ?('설계 '+estimateTallLabel(estZone)+' · 5개 구역 공용장비·6m정척 네스팅 절감 · 공급가, 부가세 별도')
+          ?(`설계 ${estimateTallLabel(estZone)} · 선택 ${cCount}개 구역 공용장비·6m정척 네스팅 절감 · 공급가, 부가세 별도`)
           :('설계 '+estimateTallLabel(estZone)+' · 구역 단독 시공(10%할증·6m정척 반영) · 공급가, 부가세 별도');
-        document.getElementById('estModalZonePill').textContent=estZone==='combined'?'①~⑤ 합동 절감':'단독·할증 연동';
+        document.getElementById('estModalZonePill').textContent=estZone==='combined'?`${curData.combinedShort||'①~⑤'} 합동 절감`:'단독·할증 연동';
       }
       const syncSig = `${estZone}:${curData.key}`;
       if (!force && lastSyncedEstimateKey === syncSig && lastSyncedEstimateData===curData) return;
@@ -29933,8 +30137,36 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       return zoneConstructionMethod(state.activeRailingZone || 'ramp');
     }
 
-    function computeSummaryRowData(zoneId, methodKey) {
-      const mKey = Object.hasOwn(METHOD_CONFIG, methodKey) ? methodKey : zoneConstructionMethod(zoneId === 'combined' ? (state.activeRailingZone || 'ramp') : zoneId);
+    function computeSummaryRowData(zoneId, methodKey, scopeIds = null) {
+      if (zoneId === 'combined') {
+        const activeIds = scopeIds && scopeIds.length > 0 ? normalizeCombinedZoneIds(scopeIds) : getActiveCombinedZoneIds();
+        const useFixed = Boolean(methodKey && methodKey !== 'sync' && Object.hasOwn(METHOD_CONFIG, methodKey));
+        const methodArg = useFixed ? methodKey : getActiveCombinedMethodMap();
+        let combMap = null;
+        try { combMap = COMBINED_SYNERGY_ESTIMATE_DATA; } catch {}
+        const repKey = typeof methodArg === 'string' ? methodArg : (methodArg[activeIds[0]] || 'prefab');
+        const est = buildSubsetCombinedEstimate(activeIds, methodArg, (combMap && (combMap[repKey] || combMap.prefab)) || ESTIMATE_METHOD_DATA.prefab, { primaryMethodKey: repKey });
+        const cd = est.combinedDetail || {};
+        const lbl = formatCombinedZoneLabel(activeIds);
+        return {
+          zoneId: 'combined',
+          label: lbl.full,
+          shortNo: lbl.short,
+          scopeIds: activeIds,
+          methodKey: useFixed ? repKey : 'sync',
+          actualMethodKey: est.key,
+          methodLetter: est.letter,
+          isMixed: Boolean(cd.isMixedMethod),
+          mat: quoteNumber(est.materialCost),
+          labor: quoteNumber(est.laborCost),
+          expense: quoteNumber(est.expenseCost),
+          indirect: quoteNumber(est.indirectSubtotal) + (est.adjustment || 0),
+          total: quoteNumber(est.amountNum),
+          heightMm: railHeightMm(activeIds[0] || 'ramp'),
+          est
+        };
+      }
+      const mKey = Object.hasOwn(METHOD_CONFIG, methodKey) ? methodKey : zoneConstructionMethod(zoneId);
       const cfg = METHOD_CONFIG[mKey] || METHOD_CONFIG.prefab;
       if (curbs[zoneId]) {
         const curb = curbs[zoneId];
@@ -29958,7 +30190,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       return {
         zoneId,
         label: estimateZoneName(zoneId),
-        shortNo: zoneId === 'ramp' ? '①' : (zoneId === 'leftOpening' ? '②' : '합'),
+        shortNo: zoneId === 'ramp' ? '①' : (zoneId === 'leftOpening' ? '②' : '합동'),
         methodKey: mKey,
         methodLetter: cfg.letter,
         mat: quoteNumber(est.materialCost),
@@ -29966,23 +30198,36 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         expense: quoteNumber(est.expenseCost),
         indirect: quoteNumber(est.indirectSubtotal) + (est.adjustment || 0),
         total: quoteNumber(est.amountNum),
-        heightMm: zoneId === 'combined' ? railHeightMm('ramp') : railHeightMm(zoneId)
+        heightMm: railHeightMm(zoneId)
       };
     }
 
     function applySummaryZoneMethod(zoneId, methodKey, { silent = false } = {}) {
-      if (!Object.hasOwn(METHOD_CONFIG, methodKey)) return false;
       if (zoneId === 'combined') {
+        const lbl = formatCombinedZoneLabel(getActiveCombinedZoneIds());
+        if (methodKey === 'sync') {
+          summaryCombinedMethod = null;
+          if (!document.getElementById('estimateModal').classList.contains('hidden') && state.activeEstimateZone === 'combined') {
+            syncEstimateActiveMethod(null, true, { useSummarySync: true });
+          }
+          refreshZoneSummaryPanel();
+          if (!silent && typeof showNonBlockingToast === 'function') {
+            showNonBlockingToast(`${lbl.full} 공법 → 각 구역 선택 공법 실시간 연동`, '#38bdf8');
+          }
+          return true;
+        }
+        if (!Object.hasOwn(METHOD_CONFIG, methodKey)) return false;
         summaryCombinedMethod = methodKey;
         if (!document.getElementById('estimateModal').classList.contains('hidden') && state.activeEstimateZone === 'combined') {
           syncEstimateActiveMethod(methodKey, true);
         }
         refreshZoneSummaryPanel();
         if (!silent && typeof showNonBlockingToast === 'function') {
-          showNonBlockingToast(`구역①~⑤ 합동 기준 공법 → ${METHOD_CONFIG[methodKey].letter} 공법 반영 완료`, '#38bdf8');
+          showNonBlockingToast(`${lbl.full} 기준 공법 → ${METHOD_CONFIG[methodKey].letter} 공법 반영 완료`, '#38bdf8');
         }
         return true;
       }
+      if (!Object.hasOwn(METHOD_CONFIG, methodKey)) return false;
       if (!canBuildProtectedModel()) return false;
       const cfg = METHOD_CONFIG[methodKey];
       const fieldKey = zoneId === 'ramp'
@@ -30044,6 +30289,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       syncActiveZone4DTimelineUI();
       if (!document.getElementById('estimateModal').classList.contains('hidden')) {
         if (state.activeEstimateZone === zoneId) syncEstimateActiveMethod(methodKey, true);
+        else if (state.activeEstimateZone === 'combined') syncEstimateActiveMethod(summaryCombinedMethod, true, { useSummarySync: summaryCombinedMethod === null });
         else switchEstimateZone(state.activeEstimateZone);
       }
       if (!document.getElementById('methodCompareModal').classList.contains('hidden')) {
@@ -30063,7 +30309,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       for (const [zId] of railingZoneEntries()) {
         applySummaryZoneMethod(zId, methodKey, { silent: true });
       }
-      summaryCombinedMethod = methodKey;
+      summaryCombinedMethod = null;
       refreshZoneSummaryPanel();
       if (typeof showNonBlockingToast === 'function') {
         showNonBlockingToast(`3동 전 5구역 + 합동 공법 → ${METHOD_CONFIG[methodKey].letter} 공법 일괄 연동 완료`, '#34d399');
@@ -30088,11 +30334,20 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
       const zoneEntries = railingZoneEntries();
       const indivRows = zoneEntries.map(([zId]) => computeSummaryRowData(zId, zoneConstructionMethod(zId)));
-      const combMethodKey = getSummaryCombinedMethodKey();
-      const combRow = computeSummaryRowData('combined', combMethodKey);
+      const selectedRows = indivRows.filter(r => summarySelectedZones.has(r.zoneId));
+      const combScopeIds = selectedRows.length > 0 ? selectedRows.map(r => r.zoneId) : [...COMBINED_ZONE_ORDER];
+      const combScopeRows = selectedRows.length > 0 ? selectedRows : indivRows;
+      const combLabelObj = formatCombinedZoneLabel(combScopeIds);
+      const combModeKey = (summaryCombinedMethod && Object.hasOwn(METHOD_CONFIG, summaryCombinedMethod)) ? summaryCombinedMethod : 'sync';
+      const combRow = computeSummaryRowData('combined', combModeKey, combScopeIds);
 
-      const uniqueLetters = [...new Set(indivRows.map(r => r.methodLetter))];
-      const indivMethodBadge = uniqueLetters.length === 1 ? uniqueLetters[0] : '혼합';
+      const combBtn = document.querySelector('.btn-est-zone-switch[data-est-zone="combined"]');
+      if (combBtn) combBtn.textContent = `${combLabelObj.short.replace(/~/g, '+')} 합동 비교`;
+      const combOpt = document.querySelector('#quoteZoneSelect option[value="combined"]');
+      if (combOpt) combOpt.textContent = `${combLabelObj.short.replace(/~/g, '+')} 합동 비교`;
+
+      const scopeLetters = [...new Set(combScopeRows.map(r => r.methodLetter))];
+      const indivMethodBadge = scopeLetters.length === 1 ? scopeLetters[0] : '혼합';
 
       const sumFields = (rows) => rows.reduce((acc, r) => ({
         mat: acc.mat + r.mat,
@@ -30102,7 +30357,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         total: acc.total + r.total
       }), { mat: 0, labor: 0, expense: 0, indirect: 0, total: 0 });
 
-      const indivSum = sumFields(indivRows);
+      const indivSum = sumFields(combScopeRows);
       const savings = {
         mat: indivSum.mat - combRow.mat,
         labor: indivSum.labor - combRow.labor,
@@ -30111,15 +30366,17 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         total: indivSum.total - combRow.total
       };
 
-      const selectedRows = indivRows.filter(r => summarySelectedZones.has(r.zoneId));
       const selSum = selectedRows.length > 0 ? sumFields(selectedRows) : null;
       const allSelected = selectedRows.length === indivRows.length;
 
-      const buildMethodSelect = (zoneId, currentKey) => {
-        const opts = SUMMARY_METHOD_OPTIONS.map(([k, ltr, tip]) =>
-          `<option value="${k}"${k === currentKey ? ' selected' : ''} title="${escH(tip)}">${ltr}</option>`
-        ).join('');
-        return `<select class="zsum-method-sel" data-zsum-method="${escH(zoneId)}" aria-label="${escH(estimateZoneName(zoneId))} 적용 공법 선택">${opts}</select>`;
+      const buildMethodSelect = (zoneId, currentKey, extraOpt = null) => {
+        const opts = [
+          ...(extraOpt ? [extraOpt] : []),
+          ...SUMMARY_METHOD_OPTIONS.map(([k, ltr, tip]) =>
+            `<option value="${k}"${k === currentKey ? ' selected' : ''} title="${escH(tip)}">${ltr}</option>`
+          )
+        ].join('');
+        return `<select class="zsum-method-sel" data-zsum-method="${escH(zoneId)}" aria-label="${escH(zoneId === 'combined' ? combLabelObj.full : estimateZoneName(zoneId))} 적용 공법 선택">${opts}</select>`;
       };
 
       const renderNumTd = (val, { dashZero = false, green = false, currency = false } = {}) => {
@@ -30147,17 +30404,19 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         </tr>`;
       }).join('');
 
+      const combSyncOpt = `<option value="sync"${combModeKey === 'sync' ? ' selected' : ''} title="선택된 각 구역의 적용 공법을 실시간 합산 연동">연동(${escH(combRow.methodLetter)})</option>`;
+      const combFocusBadge = selectedRows.length > 0 ? `★ 선택 합동(${selectedRows.length}구역)` : '★ 합동 포커스';
       const combTrHtml = `<tr class="is-combined" data-zsum-row="combined">
         <td><div class="zsum-zone-cell" style="padding-left:20px">
-          <button type="button" class="zsum-zone-btn" data-zsum-quote="combined" title="구역①~⑤ 합동 견적서 열기">구역①~⑤ 합동</button>
+          <button type="button" class="zsum-zone-btn" data-zsum-quote="combined" title="${escH(combLabelObj.full)} 견적서 열기">${escH(combLabelObj.full)}</button>
         </div></td>
-        <td class="zsum-center">${buildMethodSelect('combined', combRow.methodKey)}</td>
+        <td class="zsum-center">${buildMethodSelect('combined', combModeKey, combSyncOpt)}</td>
         ${renderNumTd(combRow.mat, { green: true })}
         ${renderNumTd(combRow.labor, { green: true })}
         ${renderNumTd(combRow.expense, { green: true })}
         ${renderNumTd(combRow.indirect, { dashZero: true, green: true })}
-        <td class="zsum-num"><button type="button" class="zsum-price-btn" data-zsum-quote="combined" title="구역①~⑤ 합동 공식 견적갑지 열기">${formatSummaryNum(combRow.total)}</button></td>
-        <td class="zsum-center"><button type="button" class="zsum-status-btn" data-zsum-quote="combined" title="합동 비교 견적 열기">비교 대기</button></td>
+        <td class="zsum-num"><button type="button" class="zsum-price-btn" data-zsum-quote="combined" title="${escH(combLabelObj.full)} 공식 견적갑지 열기">${formatSummaryNum(combRow.total)}</button></td>
+        <td class="zsum-center"><button type="button" class="zsum-status-btn" data-zsum-quote="combined" title="${escH(combLabelObj.full)} 비교 견적 열기">${escH(combFocusBadge)}</button></td>
       </tr>`;
 
       const selSubTrHtml = selSum ? (() => {
@@ -30176,8 +30435,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         </tr>`;
       })() : '';
 
+      const indivSumLabel = (selectedRows.length > 0 && !combLabelObj.isFull)
+        ? `${combLabelObj.short} 개별 구역 합계 (선택 ${selectedRows.length}개)`
+        : '①~⑤ 개별 구역 합계 (합동 제외)';
       const indivSumTrHtml = `<tr class="is-indiv-total">
-        <td><div class="zsum-zone-cell" style="padding-left:4px">①~⑤ 개별 구역 합계 (합동 제외)</div></td>
+        <td><div class="zsum-zone-cell" style="padding-left:4px">${escH(indivSumLabel)}</div></td>
         <td class="zsum-center">${escH(indivMethodBadge)}</td>
         ${renderNumTd(indivSum.mat)}
         ${renderNumTd(indivSum.labor)}
@@ -30187,15 +30449,16 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         <td class="zsum-center"><button type="button" class="zsum-status-btn zsum-status-link" data-zsum-quote="${escH(activeZone)}" title="공식 견적서 갑지 바로 열기">견적갑지 ↗</button></td>
       </tr>`;
 
+      const savingsLabel = `${combLabelObj.short} 합동 절감액 (개별합계 − 합동)`;
       const savingsTrHtml = `<tr class="is-savings">
-        <td><div class="zsum-zone-cell" style="padding-left:4px">①~⑤ 합동 절감액 (개별합계 − 합동)</div></td>
+        <td><div class="zsum-zone-cell" style="padding-left:4px">${escH(savingsLabel)}</div></td>
         <td class="zsum-center">${escH(combRow.methodLetter)}</td>
         ${renderNumTd(savings.mat)}
         ${renderNumTd(savings.labor)}
         ${renderNumTd(savings.expense)}
         ${renderNumTd(savings.indirect)}
         ${renderNumTd(savings.total)}
-        <td class="zsum-center"><button type="button" class="zsum-status-btn" data-zsum-quote="combined" title="합동 6m 네스팅·공용장비 절감 내역 보기">공용·6m네스팅</button></td>
+        <td class="zsum-center"><button type="button" class="zsum-status-btn" data-zsum-quote="combined" title="${escH(combLabelObj.full)} 6m 네스팅·공용장비 절감 내역 보기">${combScopeIds.length > 1 ? '공용·6m네스팅' : '단일 구역(0)'}</button></td>
       </tr>`;
 
       const markupPresetList = [0, 10, 15, 20];
@@ -30206,22 +30469,28 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
       const activeRow = indivRows.find(r => r.zoneId === activeZone) || indivRows[0];
       const miniSummary = selSum
-        ? `선택 ${selectedRows.length}개 ₩${formatSummaryNum(selSum.total)}`
+        ? `${combLabelObj.full} ₩${formatSummaryNum(combRow.total)}`
         : `${activeRow.label}(${activeRow.methodLetter}) ₩${formatSummaryNum(activeRow.total)}`;
 
-      // [제128장] 공법(A~D) 풀네임 범례: 선택 체크 구역이 있으면 선택 구역, 없으면 전 5개 구역 기준 실시간 적용 현황
-      const legendScopeRows = selectedRows.length > 0 ? selectedRows : indivRows;
-      const legendScopeLabel = selectedRows.length > 0 ? `선택 ${selectedRows.length}개 구역` : '전 5개 구역';
+      // [제128장·제134장] 공법(A~D) + 합동 풀네임/절감 설명 범례: 선택 체크 구역 기준 실시간 적용 현황 + '합동' 약어 풀네임·절감 사유 병기
+      const legendScopeRows = combScopeRows;
+      const legendScopeLabel = selectedRows.length > 0 ? `선택 ${selectedRows.length}개(${combLabelObj.short})` : '전 5개 구역';
       const legendUse = Object.create(null);
       legendScopeRows.forEach(r => { (legendUse[r.methodKey] ||= []).push(r.shortNo); });
-      const legendHtml = SUMMARY_METHOD_LEGEND.map(([k, ltr, base, join]) => {
+      const legendCombKeys = new Set(combModeKey === 'sync' ? combScopeRows.map(r => r.methodKey) : [combModeKey]);
+      const legendHtmlAtoD = SUMMARY_METHOD_LEGEND.map(([k, ltr, base, join]) => {
         const users = legendUse[k] || [];
-        const combUse = combRow.methodKey === k;
+        const combUse = legendCombKeys.has(k);
         const inUse = users.length > 0;
-        const tag = inUse ? users.join('') + (combUse ? '·합' : '') : (combUse ? '합' : '');
-        const tip = `${ltr} 공법: ${base} + ${join}` + (inUse ? ` · ${legendScopeLabel} 중 적용: ${users.join(' ')}${combUse ? ' · 합동 적용' : ''}` : (combUse ? ' · 합동 견적에만 적용' : ' · 현재 미적용'));
+        const tag = inUse ? users.join('') + (combUse ? '·합동' : '') : (combUse ? '합동' : '');
+        const tip = `${ltr} 공법: ${base} + ${join}` + (inUse ? ` · ${legendScopeLabel} 중 적용: ${users.join(' ')}${combUse ? ` · ${combLabelObj.full} 적용` : ''}` : (combUse ? ` · ${combLabelObj.full} 견적에 적용` : ' · 현재 미적용'));
         return `<span class="zsum-lg zsum-lg-${ltr}${inUse ? ' is-use' : ''}" title="${escH(tip)}"><b class="zsum-lg-ltr">${ltr}</b><span class="zsum-lg-txt">(${escH(base)} + ${escH(join)})</span>${tag ? `<em class="zsum-lg-zones">${escH(tag)}</em>` : ''}</span>`;
       }).join('<span class="zsum-lg-sep" aria-hidden="true">,</span>');
+      const combSaveTxt = combScopeIds.length > 1
+        ? `선택 ${combScopeIds.length}개 구역 동시 통합 시공 · 공용장비(코어/TIG/공도구) 중복·출동공량(-10%)·6m정척 자투리 절감 ${savings.total >= 0 ? '-₩' + formatSummaryNum(savings.total) : '+₩' + formatSummaryNum(Math.abs(savings.total))}`
+        : `단일 구역(${combLabelObj.short}) 선택 — 타 구역 통합 없음(절감 ₩0) · 2개 이상 체크 시 공용·정척 절감 자동 반영`;
+      const legendCombPill = `<span class="zsum-lg zsum-lg-comb" title="합동 = ${escH(combLabelObj.full)} (${escH(combSaveTxt)})"><b class="zsum-lg-ltr">합동 (${escH(combLabelObj.full)})</b><span class="zsum-lg-txt"> ${escH(combSaveTxt)}</span></span>`;
+      const legendHtml = `${legendHtmlAtoD}<span class="zsum-lg-sep" aria-hidden="true">·</span>${legendCombPill}`;
 
       panel.classList.toggle('is-minimized', summaryPanelMinimized);
       const panelHtml = `
@@ -30364,7 +30633,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           if (quoteBtn) {
             const zId = quoteBtn.dataset.zsumQuote;
             openEstimateModal(0, zId);
-            if (zId === 'combined') syncEstimateActiveMethod(getSummaryCombinedMethodKey(), true);
+            if (zId === 'combined') syncEstimateActiveMethod(summaryCombinedMethod, true, { useSummarySync: summaryCombinedMethod === null });
             return;
           }
         });
@@ -31259,14 +31528,75 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
     function captureRailWorkbook(scope=null,pickedMethod=null) {
       const allZones=railingZoneEntries();
+      const activeCombIds=getActiveCombinedZoneIds();
+      const combLabelObj=formatCombinedZoneLabel(activeCombIds);
+      const combLabel=combLabelObj.full;
+      const combShort=combLabelObj.short;
+      const summarySelectedFlag=typeof summarySelectedZones!=='undefined'&&summarySelectedZones&&summarySelectedZones.size>0&&summarySelectedZones.size<allZones.length;
+      const zoneSelectedMap=Object.fromEntries(allZones.map(([zid])=>[zid,!summarySelectedFlag||summarySelectedZones.has(zid)]));
+      const zoneMethodMap=Object.fromEntries(allZones.map(([zid])=>[zid,zoneConstructionMethod(zid)]));
+      const combModeOverride=(typeof summaryCombinedMethod!=='undefined'&&summaryCombinedMethod&&Object.hasOwn(METHOD_CONFIG,summaryCombinedMethod))?summaryCombinedMethod:null;
       const initZone=(scope&&(scope==='combined'||curbs[scope]||scope==='leftOpening'||scope==='ramp'))
         ?scope:(state.activeEstimateZone||state.activeRailingZone||'ramp');
       const initMethodKey=(Object.hasOwn(METHOD_CONFIG,pickedMethod)?pickedMethod:null)
-        ||(initZone==='combined'?(state.combinedEstMethod||state.constructionMethod):zoneConstructionMethod(initZone));
+        ||(initZone==='combined'?(combModeOverride||state.combinedEstMethod||zoneMethodMap[activeCombIds[0]]||state.constructionMethod):zoneConstructionMethod(initZone));
       const zones=allZones;
       const methods=Object.keys(METHOD_CONFIG);
       const bids=[],bom=[],design=[],lawRows=[],drawingSummaries=[];
-      const bidZones=[...allZones,['combined','구역①~⑤ 합동']];
+      const bidZones=[...allZones,['combined',combLabel]];
+      const combNestRows=[];
+      const zoneModeParts={};
+      for(const [zid] of allZones){
+        zoneModeParts[zid]={};
+        for(const modeNum of [1,2]){
+          const mKey=modeNum===2?'anchorWeld':'prefab';
+          if(curbs[zid]){
+            const q=rightQuote(mKey,curbs[zid]);
+            zoneModeParts[zid][modeNum]={stock:q.stock,parts:rightQuoteBomParts(q).filter(p=>p.wall&&p.count&&p.length>0)};
+          }else{
+            const srcMap=zid==='leftOpening'?LEFT_OPENING_ESTIMATE_DATA:ESTIMATE_METHOD_DATA;
+            const est=designEstimate(zid,mKey,srcMap[mKey]);
+            zoneModeParts[zid][modeNum]={stock:est.stock,parts:(est.estimateBasis.actual[0].parts||[]).filter(p=>p.wall&&p.count&&p.length>0)};
+          }
+        }
+      }
+      for(let t1=0;t1<=2;t1++)for(let t2=0;t2<=2;t2++)for(let t3=0;t3<=2;t3++)for(let t4=0;t4<=2;t4++)for(let t5=0;t5<=2;t5++){
+        const ts=[t1,t2,t3,t4,t5];
+        const keyStr=ts.join('');
+        if(keyStr==='00000')continue;
+        let activeCnt=0, sepBars=0, sepExtraKg=0;
+        const allPipeParts=[];
+        ts.forEach((tv,zi)=>{
+          if(tv===0)return;
+          activeCnt++;
+          const zid=allZones[zi][0];
+          const zm=zoneModeParts[zid][tv];
+          sepBars+=zm.stock.totalOrderBars;
+          sepExtraKg+=zm.stock.totalStockExtraKg;
+          for(const p of zm.parts)allPipeParts.push(p);
+        });
+        const combSt=activeCnt>1?analyzeStsPipeStock(allPipeParts):{totalOrderBars:sepBars,totalStockExtraKg:sepExtraKg};
+        const savedBars=activeCnt>1?Math.max(0,sepBars-combSt.totalOrderBars):0;
+        const savedKg=activeCnt>1?Math.max(0,sepExtraKg-combSt.totalStockExtraKg):0;
+        const saveMat=activeCnt>1?Math.round(savedKg*STS_RAW_PIPE_RATE_KG):0;
+        combNestRows.push([keyStr,sepBars,combSt.totalOrderBars,savedBars,+savedKg.toFixed(3),saveMat]);
+      }
+      const zoneMethodMetaRows=[];
+      for(const [zid,zLabel] of allZones){
+        for(const mKey of methods){
+          const mLet=METHOD_CONFIG[mKey].letter;
+          const isAnc=METHOD_CONFIG[mKey].anchor?1:0;
+          const isAssem=METHOD_CONFIG[mKey].assembly;
+          const wRate=isAssem?0:(isAnc?KICT_RENTAL_RATES.tigWeldAnchor:KICT_RENTAL_RATES.tigWeldCore);
+          let lb=0;
+          if(curbs[zid]){ lb=rightQuote(mKey,curbs[zid]).laborBase; }
+          else{
+            const srcMap=zid==='leftOpening'?LEFT_OPENING_ESTIMATE_DATA:ESTIMATE_METHOD_DATA;
+            lb=designEstimate(zid,mKey,srcMap[mKey]).kictQuote.laborBase;
+          }
+          zoneMethodMetaRows.push([zLabel+'|'+mLet,lb,isAnc?0:1,isAnc,wRate]);
+        }
+      }
       const fieldLabels={railingHeight:'높이 (mm)',leftRailHeight:'높이 (mm)',rightRailHeight:'높이 (mm)',stairLeftRailHeight:'높이 (mm)',stairRightRailHeight:'높이 (mm)',z1HeightMode:'높이 모드',z1HeightLaw:'설계 기준',z1HeightDatum:'측정 기준면',leftHeightMode:'높이 모드',leftHeightLaw:'설계 기준',leftHeightDatum:'측정 기준면',topRailDia:'파지관 외경 (mm)',leftBalustersPerBay:'경간당 간살 (개)',balustersPerBay:'경간당 간살 (개)',z1BalusterMode:'간살 모드',coreHoleDia:'코어 직경 (mm)',coreHoleDepth:'코어 깊이 (mm)'};
       const modeLabels={auto:'기준 연동',manual:'수동',safety:railHeightLaws[900].name,disability:railHeightLaws[850].name,building:railHeightLaws[1200].name,treadCenter:'디딤판 중심',treadNosing:'계단코',rampSurface:'경사로 면',curbTop:'턱 상면',landingFloor:'계단참'};
       const friendly=value=>modeLabels[value]??value;
@@ -31305,10 +31635,13 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
             }
           }else{
             const map=id==='combined'?COMBINED_SYNERGY_ESTIMATE_DATA:id==='leftOpening'?LEFT_OPENING_ESTIMATE_DATA:ESTIMATE_METHOD_DATA;
-            const original=map[key],current=designEstimate(id,key,original);
+            const original=map[key];
+            const current=id==='combined'
+              ?buildSubsetCombinedEstimate(activeCombIds,key,original)
+              :designEstimate(id,key,original);
             const lines=buildDesignQuoteLedger(original,current).map(line=>({...line,proof:describeUnitCostProof(id,key,line,{estimate:current})}));
             const bH=id==='combined'?DEFAULTS.railingHeight:DEFAULTS[zoneDesignFields[id][0]];
-            const cH=id==='combined'?railHeightMm('ramp'):railHeightMm(id);
+            const cH=id==='combined'?railHeightMm(activeCombIds[0]||'ramp'):railHeightMm(id);
             const baseEstObj=id==='combined'?null:designEstimate(id,key,original,{values:DEFAULTS});
             const baseVal=id==='combined'&&current.combinedDetail
               ?current.combinedDetail.sepTotal
@@ -31319,7 +31652,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
             const curBaseTot=current.baseTotal??(quoteNumber(current.directSubtotal)+quoteNumber(current.indirectSubtotal));
             bid={zone:id,key,label,lines,total:quoteNumber(current.amountNum),baseTotal:curBaseTot,marketMarkup:current.marketMarkup||0,
               base:baseVal,baseBaseTotal:baseBaseVal,baseHeight:bH,curHeight:cH,
-              basis:id==='combined'?'①~⑤ 전 구역 통합 합동(공용장비·공도구·6m정척 네스팅 절감 · 공급자 미상)':'3D 모델 실측 · 구역 단독 장비·STS 10%할증·6m정척 · KICT 8-2-1/8-2-2 (공급자 미상)',note:quoteMethodNotes(key),
+              basis:id==='combined'?`${combLabel}(공용장비·공도구·6m정척 네스팅 절감 · 공급자 미상)`:'3D 모델 실측 · 구역 단독 장비·STS 10%할증·6m정척 · KICT 8-2-1/8-2-2 (공급자 미상)',note:quoteMethodNotes(key),
               kg:current.estimateBasis.totalNetKg??current.estimateBasis.actual.reduce((s,a)=>s+a.kg,0)};
             if(id==='combined'&&current.combinedDetail){
               for(const z of current.combinedDetail.zoneSummaries){
@@ -31332,14 +31665,14 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
                     weightKg:wt,source:'3D 실측 '+z.height+' mm · '+(isPipe?'π(D−t)t×0.00793':'모델 수량 1:1')});
                 }
               }
-              const cs=current.stock, cd=current.combinedDetail;
-              bom.push({zone:label,method:method.letter,part:'[할증] ①~⑤ 통합 STS304 주자재 10% 가공·손실 할증',spec:'5구역 순물량 × 10% (마이터·새들·레벨여유·용접손실)',dia:null,wall:null,
+              const cs=current.stock, cd=current.combinedDetail, nSel=cd.zoneSummaries.length;
+              bom.push({zone:label,method:method.letter,part:`[할증] ${combShort} 통합 STS304 주자재 10% 가공·손실 할증`,spec:`${nSel}구역 순물량 × 10% (마이터·새들·레벨여유·용접손실)`,dia:null,wall:null,
                 qty:+cs.totalAllow10Len.toFixed(3),unitLen:1,unit:'m',weightKg:+cs.totalAllow10Kg.toFixed(3),explicitWeightKg:true,
-                source:'KICT 표준품셈 10% 할증 (5구역 순중량 '+cs.totalNetKg.toFixed(3)+' kg × 10%)'});
+                source:`KICT 표준품셈 10% 할증 (${nSel}구역 순중량 `+cs.totalNetKg.toFixed(3)+' kg × 10%)'});
               if(cs.totalStockExtraKg>0){
-                bom.push({zone:label,method:method.letter,part:'[통합네스팅] ①~⑤ 통합 6m 정척 절단·자투리 잔재',spec:'개별 '+cd.sepOrderBars+'본 → 합동 '+cs.totalOrderBars+'본 ('+cd.savedBars+'본 절감)',dia:null,wall:null,
+                bom.push({zone:label,method:method.letter,part:`[통합네스팅] ${combShort} 통합 6m 정척 절단·자투리 잔재`,spec:'개별 '+cd.sepOrderBars+'본 → 합동 '+cs.totalOrderBars+'본 ('+cd.savedBars+'본 절감)',dia:null,wall:null,
                   qty:+cs.totalStockExtraLen.toFixed(3),unitLen:1,unit:'m',weightKg:+cs.totalStockExtraKg.toFixed(3),explicitWeightKg:true,
-                  source:'5구역 통합 6m 네스팅 · 커프 '+(cs.totalKerfLen*1000).toFixed(0)+'mm · 개별 대비 '+cd.savedBars+'본('+cd.savedStockKg.toFixed(3)+'kg) 절감'});
+                  source:`${nSel}구역 통합 6m 네스팅 · 커프 `+(cs.totalKerfLen*1000).toFixed(0)+'mm · 개별 대비 '+cd.savedBars+'본('+cd.savedStockKg.toFixed(3)+'kg) 절감'});
               }
             }else{
               const takeoff=railTakeoff(id,key);
@@ -31367,7 +31700,8 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           bids.push({...bid,stsUpgrade:stsUp,review:quoteMethodReview(id,key,{baseTotal:bid.total}),method:method.letter,selected:key===picked});
           // 도면 요약 DB(전 24조합) — Excel 내 구역(C4)/공법(E4) 변경 시 BOM 우측 도면 요약·용접포인트·판정 100% 실시간 연동
           if(id==='combined'){
-            const specs=allZones.map(([zid])=>computeBomTakeoffDrawingSpec(zid,key));
+            const specs=activeCombIds.map(zid=>computeBomTakeoffDrawingSpec(zid,key));
+            const nSelC=specs.length;
             const sumHand=specs.reduce((s,x)=>s+x.m.totalHandrailLenMm,0);
             const sumPosts=specs.reduce((s,x)=>s+x.m.postCount,0);
             const sumBals=specs.reduce((s,x)=>s+x.m.balusterCount,0);
@@ -31377,7 +31711,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
             const sumSlv=specs.reduce((s,x)=>s+x.fieldSleevePts,0);
             const sumFix=specs.reduce((s,x)=>s+x.fixingCount,0);
             const isAnc=METHOD_CONFIG[key].anchor;
-            const cEst=designEstimate('combined',key,COMBINED_SYNERGY_ESTIMATE_DATA[key]);
+            const cEst=buildSubsetCombinedEstimate(activeCombIds,key,COMBINED_SYNERGY_ESTIMATE_DATA[key]);
             const cStock=cEst.stock;
             const cNet=+(cEst.estimateBasis.totalNetKg||specs.reduce((s,x)=>s+x.netKg,0)).toFixed(3);
             const cPurch=cStock?+(cNet+cStock.totalAllow10Kg+cStock.totalStockExtraKg).toFixed(3):cNet;
@@ -31385,15 +31719,15 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
             const cLen=cStock?cStock.totalPurchaseLen:0;
             drawingSummaries.push({
               key:label+'|'+method.letter, zoneId:id, zoneLabel:label, methodKey:key, methodLetter:method.letter,
-              handrail:`5구역 합계 ${Math.round(sumHand).toLocaleString('ko-KR')} mm (①~⑤ 통합)`,
+              handrail:`${nSelC}구역 합계 ${Math.round(sumHand).toLocaleString('ko-KR')} mm (${combShort} 통합)`,
               postSpan:`총 지주 ${sumPosts}본 · 수직 간살 ${sumBals}본`,
               clearOpening:+maxClear.toFixed(1),
-              lowerCurb:`5구역 최대 간살 순안목 ${maxClear.toFixed(1)} mm · 공용장비·6m 통합 네스팅`,
-              memberSpec:`STS304(1.2~2.0T) 5구역 통합 — 6m 정척 ${cBars}본(${cLen.toFixed(1)}m · 개별 대비 ${cEst.combinedDetail?.savedBars||0}본 절감) · 순중량 ${cNet.toFixed(3)}kg`,
+              lowerCurb:`${nSelC}구역 최대 간살 순안목 ${maxClear.toFixed(1)} mm · 공용장비·6m 통합 네스팅`,
+              memberSpec:`STS304(1.2~2.0T) ${nSelC}구역 통합 — 6m 정척 ${cBars}본(${cLen.toFixed(1)}m · 개별 대비 ${cEst.combinedDetail?.savedBars||0}본 절감) · 순중량 ${cNet.toFixed(3)}kg`,
               weld:`현장TIG(W) ${sumSiteW} · 공장TIG(FW) ${sumFacW} · 현장조립(S1) ${sumSlv}개소`,
-              fixingLabel:isAnc?'정착 (5구역 세트앙카 A1)':'정착 (5구역 습식코어 C1)',
+              fixingLabel:isAnc?`정착 (${nSelC}구역 세트앙카 A1)`:`정착 (${nSelC}구역 습식코어 C1)`,
               fixing:isAnc?`120×120×8T 베이스 ${sumPosts}장 + M10×90 앙카 ${sumFix}EA`:`습식코어 총 ${sumFix}공 + 무수축 그라우트·좌대`,
-              legend:`※ ①~⑤ 합동 ${method.letter} 공법: 현장TIG(${sumSiteW}) · 공장TIG(${sumFacW}) · 현장조립(${sumSlv}) · ${isAnc?'앙카':'코어'}(${sumFix}) | 순중량 ${cNet.toFixed(3)}kg · 통합 발주 ${cPurch.toFixed(3)}kg`,
+              legend:`※ ${combLabel} ${method.letter} 공법: 현장TIG(${sumSiteW}) · 공장TIG(${sumFacW}) · 현장조립(${sumSlv}) · ${isAnc?'앙카':'코어'}(${sumFix}) | 순중량 ${cNet.toFixed(3)}kg · 통합 발주 ${cPurch.toFixed(3)}kg`,
               purchaseKg:cPurch, netKg:cNet
             });
           }else{
@@ -31433,6 +31767,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         }
       }
       return {scope,zone:initZone,initZone,initMethodKey,initMethodLetter:METHOD_CONFIG[initMethodKey].letter,
+        activeCombIds,combLabel,combShort,zoneSelectedMap,zoneMethodMap,combNestRows,zoneMethodMetaRows,
         zones,bids,bom,design,law:lawRows,drawingSummaries,marketMarkupRatePct:getMarketVarianceRatePct(),
         date:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())};
     }
@@ -31450,7 +31785,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           '<numFmt numFmtId="206" formatCode="#,##0.00&quot;h&quot;"/>'+
           '<numFmt numFmtId="207" formatCode="#,##0.0000"/>'+
         '</numFmts>'+
-        '<fonts count="10">'+
+        '<fonts count="11">'+
           '<font><sz val="10"/><color rgb="FF1E293B"/><name val="맑은 고딕"/></font>'+
           '<font><b/><sz val="14"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/></font>'+
           '<font><i/><sz val="9"/><color rgb="FF475569"/><name val="맑은 고딕"/></font>'+
@@ -31461,8 +31796,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           '<font><b/><sz val="10"/><color rgb="FF0B3D3B"/><name val="맑은 고딕"/></font>'+
           '<font><b/><sz val="13"/><color rgb="FF0B3D3B"/><name val="맑은 고딕"/></font>'+
           '<font><u/><sz val="10"/><color rgb="FF0369A1"/><name val="맑은 고딕"/></font>'+
+          '<font><b/><sz val="10"/><color rgb="FF713F12"/><name val="맑은 고딕"/></font>'+
         '</fonts>'+
-        '<fills count="10">'+
+        '<fills count="11">'+
           '<fill><patternFill patternType="none"/></fill>'+
           '<fill><patternFill patternType="gray125"/></fill>'+
           '<fill><patternFill patternType="solid"><fgColor rgb="FF1B365D"/></patternFill></fill>'+
@@ -31473,6 +31809,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           '<fill><patternFill patternType="solid"><fgColor rgb="FFEFF6FF"/></patternFill></fill>'+
           '<fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/></patternFill></fill>'+
           '<fill><patternFill patternType="solid"><fgColor rgb="FF0F766E"/></patternFill></fill>'+
+          '<fill><patternFill patternType="solid"><fgColor rgb="FFFEF9C3"/></patternFill></fill>'+
         '</fills>'+
         '<borders count="6">'+
           '<border><left/><right/><top/><bottom/><diagonal/></border>'+
@@ -31536,7 +31873,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         [205,0,0,0,'right','center',0],       // 48: D_MIN
         [206,0,0,0,'right','center',0],       // 49: D_HR
         [200,6,0,0,'right','center',0],       // 50: D_LNUM
-        [202,5,4,1,'right','center',0]        // 51: IN_PCT (editable yellow-highlighted percentage input)
+        [202,5,4,1,'right','center',0],       // 51: IN_PCT (editable yellow-highlighted percentage input)
+        [0,10,10,3,'left','center',0],        // 52: HILITE_L (옅은 노란색 형광펜 합동 행 강조)
+        [0,10,10,3,'center','center',0],      // 53: HILITE_C
+        [200,10,10,3,'right','center',0],     // 54: HILITE_INT
+        [204,10,10,3,'right','center',0]      // 55: HILITE_N
       ];
       const xfXml = '<cellXfs count="'+xfs.length+'">'+xfs.map(([nf,f,fl,b,h,v,w])=>{
         const al = (h||v||w)?'<alignment'+(h?' horizontal="'+h+'"':'')+(v?' vertical="'+v+'"':'')+(w?' wrapText="1"':'')+'/>':'';
@@ -31559,7 +31900,8 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           SUB_P:26,TOT_L:27,TOT_N:28,TOT_P:29,HERO_L:30,HERO_N:31,LINK:32,NOTE:33,
           SUB_C:34,TOT_C:35,TOT_INT:36,SUB_DEC:37,NAV_BTN:38,NAV_TOP:39,
           D_TXT:40,D_TXTC:41,D_WRAP:42,D_NUM:43,D_DEC:44,D_WT:45,D_PCT:46,D_RATE:47,
-          D_MIN:48,D_HR:49,D_LNUM:50,IN_PCT:51
+          D_MIN:48,D_HR:49,D_LNUM:50,IN_PCT:51,
+          HILITE_L:52,HILITE_C:53,HILITE_INT:54,HILITE_N:55
         }
       };
     })();
@@ -31622,6 +31964,18 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         || data.bids[0];
       const initZoneLabel=selected.label;
 
+      const initCombLabel=data.combLabel||'구역①~⑤ 합동';
+      const initCombShort=data.combShort||'①~⑤';
+      const initCombIds=data.activeCombIds||[...COMBINED_ZONE_ORDER];
+      const initCombNameSet=new Set(initCombIds.map(zid=>estimateZoneName(zid)));
+      const zoneSelMap=data.zoneSelectedMap||Object.fromEntries(data.zones.map(([z])=>[z,true]));
+      const zoneMethMap=data.zoneMethodMap||Object.fromEntries(data.zones.map(([z])=>[z,initMethodKey]));
+      const scopeLabel=data.scope?(data.scope==='combined'?initCombLabel:estimateZoneName(data.scope)):'';
+      const isInitComb=(initZoneId==='combined');
+      const initCombEst=(isInitComb&&typeof getActiveCombinedEstimate==='function')?getActiveCombinedEstimate(typeof summaryCombinedMethod!=='undefined'?summaryCombinedMethod:null):null;
+      const combModeFixed=typeof summaryCombinedMethod!=='undefined'&&summaryCombinedMethod&&Object.hasOwn(METHOD_CONFIG,summaryCombinedMethod);
+      const combInitLetter=initCombEst?(initCombEst.combinedDetail?.isMixedMethod&&!combModeFixed?'혼합':initCombEst.letter):initMethodLetter;
+
       const sheets=[];
       function make(name,title,note,cols,widths,{customLayout=false,landscape=true,freezeRow=6,autoFilter=true,hidden=false,hideColA=false,dynamicSub=false,noGrid=false}={}) {
         const sheet={name,title,note,cols,widths,rows:[],colACells:[],merges:[],conditional:[],validations:[],links:[],customLayout,landscape,freezeRow,autoFilter,hidden,hideColA,dynamicSub,noGrid};
@@ -31630,12 +31984,12 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       }
 
       // =========================================================================
-      // [제122장] 11개 표시 시트(활성 구역·공법 전용 동적 뷰) + 10개 숨김 원본 DB(_DB_*) 구조
-      // - 엑셀 최초 오픈 시: 현재 앱에서 활성화된 구역·공법 내역만 전 시트에 깔끔하게 표시
-      // - 엑셀 내부 [견적갑지] C4(검토 구역) · E4(적용 공법) 변경 시: 11개 전 시트가 해당 구역·공법만 자동 표시
+      // [제122장·제134장] 11개 표시 시트(활성 구역·공법 전용 동적 뷰) + 11개 숨김 원본 DB(_DB_*) 구조
+      // - 엑셀 최초 오픈 시: 현재 앱에서 활성화된 구역·공법·Summary 체크 선택 내역만 전 시트에 깔끔하게 표시
+      // - 엑셀 내부 [견적갑지] C4·E4 또는 [전체구역총괄] 선택(☑/☐)·적용공법(A~D) 변경 시 가변 합동 명칭·금액 자동 연동
       // =========================================================================
-      const coverTitle=(data.scope?estimateZoneName(data.scope)+' ':'현관 계단 측면 난간대 ')+'STS304 난간대 공식 견적서 (갑지)';
-      const cover=make('견적갑지',coverTitle,data.date+' 기준 | VAT 별도 · Fee 제외 | 구역(C4)·공법(E4)·시장할증(F30) 변경 시 전 11개 시트 자동 연동 재계산',
+      const coverTitle=(scopeLabel?scopeLabel+' ':'현관 계단 측면 난간대 ')+'STS304 난간대 공식 견적서 (갑지)';
+      const cover=make('견적갑지',coverTitle,data.date+' 기준 | VAT 별도 · Fee 제외 | 구역(C4)·공법(E4)·시장할증(F30) 및 전체구역총괄 선택(☑/☐) 변경 시 전 시트 자동 연동 재계산',
         ['NO','비목 (품명)','산출 근거 및 적용 요율','기준액 (원)','적용 요율','금액 (원)','비고 (구성비)'],
         [8,24,44,16,13,18,16],{customLayout:true,landscape:false,freezeRow:0,autoFilter:false});
       const detail=make('견적내역','상세 견적 내역서 (선택 구역·공법 전용)','선택한 구역·공법의 재료비·노무비·경비 내역 및 합계만 표시합니다.',
@@ -31665,12 +32019,12 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         ['구역','공법','앱 산출 공급가','엑셀 수식 합계','오차 (원)','검산 판정','산출 기준'],
         [18,8,16,16,14,14,48],{hideColA:true,dynamicSub:true,autoFilter:false});
       const summarySheet=make('전체구역총괄',
-        '전체 구역(①~⑤) 및 ①~⑤ 합동 총괄 요약표 (검토 구역 드롭다운 원천 · 적용 공법·시장할증 연동)',
-        '견적갑지 검토 구역(C4) 드롭다운(ZoneChoices) 원천 시트입니다. 적용 공법(E4) 및 시장할증(F30) 변경 시 전 구역 예상 금액이 자동 갱신되며 현재 선택 구역이 녹색 강조됩니다.',
-        ['구역','적용 공법','재료비 (원)','노무비 (원)','기계·기타경비 (원)','간접비·조정 (원)','예상 공급가 (할증포함)','상태'],
-        [22,12,16,16,16,16,19,16],{landscape:true,freezeRow:6,autoFilter:false,dynamicSub:true});
+        `전체 구역(①~⑤) 및 가변 합동(${initCombLabel}) 총괄 요약표 (검토 구역 드롭다운 원천 · 구역별 선택(☑/☐)·공법(A~D)·시장할증 실시간 연동)`,
+        'B열 선택(☑/☐)과 D열 적용 공법(A~D)을 바꾸면 12행 합동 명칭·재료비·노무비·경비·간접비·공급가와 합계·절감액(13~14행) 및 견적갑지(합동 시)가 자동 재계산됩니다.',
+        ['선택','구역','적용 공법','재료비 (원)','노무비 (원)','기계·기타경비 (원)','간접비·조정 (원)','예상 공급가 (할증포함)','상태'],
+        [7,22,11,16,16,16,16,19,17],{landscape:true,freezeRow:6,autoFilter:false,dynamicSub:true});
 
-      // 숨김 원본 DB 시트 10종 (state="hidden" · 전 6구역 × 4공법 마스터 수식 데이터 저장)
+      // 숨김 원본 DB 시트 11종 (state="hidden" · 전 6구역 × 4공법 마스터 수식 + 242조합 가변 네스팅 DB 저장)
       const dbUnit=make('_DB_일위대가','마스터 일위대가 DB','숨김 원본 DB',unit.cols,unit.widths,{hidden:true,autoFilter:false,freezeRow:0});
       const dbDetail=make('_DB_견적내역','마스터 견적내역 DB','숨김 원본 DB',detail.cols,detail.widths,{hidden:true,autoFilter:false,freezeRow:0});
       const dbBom=make('_DB_BOM','마스터 BOM DB','숨김 원본 DB',bom.cols,bom.widths,{hidden:true,autoFilter:false,freezeRow:0});
@@ -31685,6 +32039,25 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         [24,24,12,24,44,32,20,32,48,14,14],{hidden:true,autoFilter:false,freezeRow:0});
       const dbDrawImg=make('_DB_도면','마스터 도면 이미지 DB (24조합)','숨김 동적 도면 DB',
         ['조회키','도면 이미지'],[28,118],{customLayout:true,hidden:true,autoFilter:false,freezeRow:0,noGrid:true});
+      const dbNesting=make('_DB_합동네스팅','마스터 6m 정척 가변 네스팅·노무·장비 DB (242조합)','숨김 가변 합동 DB',
+        ['네스팅키','개별본수','합동본수','절감본수','절감중량(kg)','네스팅절감(원)','','구역공법키','설치직접노무비','코어여부','앙커여부','용접장비단가'],
+        [12,10,10,10,14,16,4,24,16,10,10,14],{customLayout:true,hidden:true,autoFilter:false,freezeRow:0});
+      dbNesting.rows.push({r:1,ht:20,items:[
+        st('네스팅키','TH'),st('개별본수','TH'),st('합동본수','TH'),st('절감본수','TH'),st('절감중량(kg)','TH'),st('네스팅절감(원)','TH'),
+        null,st('구역공법키','TH'),st('설치직접노무비','TH'),st('코어여부','TH'),st('앙커여부','TH'),st('용접장비단가','TH')
+      ]});
+      const nestTotalRows=Math.max((data.combNestRows||[]).length,(data.zoneMethodMetaRows||[]).length);
+      for(let ni=0;ni<nestTotalRows;ni++){
+        const nr=data.combNestRows?.[ni];
+        const mr=data.zoneMethodMetaRows?.[ni];
+        dbNesting.rows.push({r:ni+2,ht:18,items:[
+          nr?st(nr[0],'TXT_C'):null,nr?st(nr[1],'IN_NUM'):null,nr?st(nr[2],'IN_NUM'):null,
+          nr?st(nr[3],'IN_NUM'):null,nr?st(nr[4],'IN_DEC'):null,nr?st(nr[5],'IN_NUM'):null,
+          null,
+          mr?st(mr[0],'TXT'):null,mr?st(mr[1],'IN_NUM'):null,mr?st(mr[2],'IN_NUM'):null,
+          mr?st(mr[3],'IN_NUM'):null,mr?st(mr[4],'IN_NUM'):null
+        ]});
+      }
 
       // 1) 숨김 마스터 DB 채우기: _DB_일위대가 + _DB_간접비 + _DB_견적내역
       const bidMeta=new Map();
@@ -31734,7 +32107,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           const rateStyle=fee?'F_RATE':'IN_NUM';
           if(isInitBid)rankInitUnit++;
           groupCountUnit.set(gk,(groupCountUnit.get(gk)||0)+1);
-          dbUnit.colACells.push(fm('IF(AND(B'+r+'=ReviewZone,C'+r+'=ReviewMethod),COUNTIFS($B$7:B'+r+',ReviewZone,$C$7:C'+r+',ReviewMethod),0)',isInitBid?rankInitUnit:0,'DEF'));
+          dbUnit.colACells.push(fm('IF(AND(B'+r+'=DbReviewZone,C'+r+'=ReviewMethod),COUNTIFS($B$7:B'+r+',DbReviewZone,$C$7:C'+r+',ReviewMethod),0)',isInitBid?rankInitUnit:0,'DEF'));
           dbUnit.rows.push([
             st(bid.label,'TXT'),st(bid.method,'TXT_C'),st(line.type,'TXT_C'),
             st(line.name+' / '+line.spec,'WRAP'),st(line.unit,'TXT_C'),qtyCell,
@@ -31748,7 +32121,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
             const ir=dbIndirect.rows.length+7;
             if(isInitBid)rankInitInd++;
             groupCountInd.set(gk,(groupCountInd.get(gk)||0)+1);
-            dbIndirect.colACells.push(fm('IF(AND(B'+ir+'=ReviewZone,C'+ir+'=ReviewMethod),COUNTIFS($B$7:B'+ir+',ReviewZone,$C$7:C'+ir+',ReviewMethod),0)',isInitBid?rankInitInd:0,'DEF'));
+            dbIndirect.colACells.push(fm('IF(AND(B'+ir+'=DbReviewZone,C'+ir+'=ReviewMethod),COUNTIFS($B$7:B'+ir+',DbReviewZone,$C$7:C'+ir+',ReviewMethod),0)',isInitBid?rankInitInd:0,'DEF'));
             dbIndirect.rows.push([
               st(bid.label,'TXT'),st(bid.method,'TXT_C'),st(canon,'TXT'),
               st(proof.standard+' ('+proof.mdFormula+')','WRAP'),
@@ -31773,7 +32146,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           const dr=dbDetail.rows.length+7;
           if(isInitBid)rankInitDetail++;
           groupCountDetail.set(gk,(groupCountDetail.get(gk)||0)+1);
-          dbDetail.colACells.push(fm('IF(AND(B'+dr+'=ReviewZone,C'+dr+'=ReviewMethod),COUNTIFS($B$7:B'+dr+',ReviewZone,$C$7:C'+dr+',ReviewMethod),0)',isInitBid?rankInitDetail:0,'DEF'));
+          dbDetail.colACells.push(fm('IF(AND(B'+dr+'=DbReviewZone,C'+dr+'=ReviewMethod),COUNTIFS($B$7:B'+dr+',DbReviewZone,$C$7:C'+dr+',ReviewMethod),0)',isInitBid?rankInitDetail:0,'DEF'));
           dbDetail.rows.push(rowArr);
           return dr;
         };
@@ -31859,7 +32232,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           grpKg+=wtVal;
           if(isInitG)rankInitBom++;
           groupCountBom.set(k,(groupCountBom.get(k)||0)+1);
-          dbBom.colACells.push(fm('IF(AND(B'+r+'=ReviewZone,C'+r+'=ReviewMethod),COUNTIFS($B$7:B'+r+',ReviewZone,$C$7:C'+r+',ReviewMethod),0)',isInitG?rankInitBom:0,'DEF'));
+          dbBom.colACells.push(fm('IF(AND(B'+r+'=DbReviewZone,C'+r+'=ReviewMethod),COUNTIFS($B$7:B'+r+',DbReviewZone,$C$7:C'+r+',ReviewMethod),0)',isInitG?rankInitBom:0,'DEF'));
           dbBom.rows.push([
             st(item.zone,'TXT'),st(item.method,'TXT_C'),st(item.part,'TXT'),st(item.spec,'WRAP'),
             isPipe?st(item.dia,'IN_DEC'):null,isPipe?st(item.wall,'IN_DEC'):null,
@@ -31875,7 +32248,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         const bSub=dbBom.rows.length+7;
         if(isInitG)rankInitBom++;
         groupCountBom.set(k,(groupCountBom.get(k)||0)+1);
-        dbBom.colACells.push(fm('IF(AND(B'+bSub+'=ReviewZone,C'+bSub+'=ReviewMethod),COUNTIFS($B$7:B'+bSub+',ReviewZone,$C$7:C'+bSub+',ReviewMethod),0)',isInitG?rankInitBom:0,'DEF'));
+        dbBom.colACells.push(fm('IF(AND(B'+bSub+'=DbReviewZone,C'+bSub+'=ReviewMethod),COUNTIFS($B$7:B'+bSub+',DbReviewZone,$C$7:C'+bSub+',ReviewMethod),0)',isInitG?rankInitBom:0,'DEF'));
         dbBom.rows.push([
           st(zLabel,'SUB_L'),st(mLet,'SUB_C'),st('[소계] STS304 발주 총중량 (순중량+10%할증+6m정척)','SUB_L'),st('강관 + 베이스플레이트 + 10%할증 + 6m 정척 절단·자투리 합계','SUB_L'),
           null,null,null,null,null,st('kg','SUB_C'),null,
@@ -31888,9 +32261,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       let rankInitDesign=0;
       for(const entry of data.design){
         const r=dbDesign.rows.length+7;
-        const hit=(initZoneLabel==='구역①~⑤ 합동'||entry.label===initZoneLabel);
+        const hit=(isInitComb?initCombNameSet.has(entry.label):entry.label===initZoneLabel);
         if(hit)rankInitDesign++;
-        dbDesign.colACells.push(fm('IF(IF(ReviewZone="구역①~⑤ 합동",TRUE,B'+r+'=ReviewZone),COUNTIF($B$7:B'+r+',IF(ReviewZone="구역①~⑤ 합동","*",ReviewZone)),0)',hit?rankInitDesign:0,'DEF'));
+        dbDesign.colACells.push(fm('IF(IF(RIGHT(ReviewZone,2)="합동",OR(COUNTIF(\'전체구역총괄\'!$B$7:$B$11,"☑")=0,INDEX(\'전체구역총괄\'!$B$7:$B$11,MATCH(B'+r+',\'전체구역총괄\'!$C$7:$C$11,0))="☑"),B'+r+'=ReviewZone),MAX($A$6:A'+(r-1)+')+1,0)',hit?rankInitDesign:0,'DEF'));
         dbDesign.rows.push([st(entry.label,'TXT'),st(entry.field,'TXT'),st(entry.base,'TXT_C'),st(entry.current,'IN_TXT'),st(entry.selection,'TXT_C')]);
       }
       const dsgnLast=Math.max(7,dbDesign.rows.length+6);
@@ -31898,9 +32271,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       let rankInitLaw=0;
       for(const [z,m,prio,item,summary,value,result,note] of data.law){
         const r=dbLegal.rows.length+7;
-        const hit=((initZoneLabel==='구역①~⑤ 합동'||z===initZoneLabel)&&m===initMethodLetter);
+        const hit=((isInitComb?initCombNameSet.has(z):z===initZoneLabel)&&m===initMethodLetter);
         if(hit)rankInitLaw++;
-        dbLegal.colACells.push(fm('IF(AND(IF(ReviewZone="구역①~⑤ 합동",TRUE,B'+r+'=ReviewZone),C'+r+'=ReviewMethod),COUNTIFS($C$7:C'+r+',ReviewMethod,$B$7:B'+r+',IF(ReviewZone="구역①~⑤ 합동","*",ReviewZone)),0)',hit?rankInitLaw:0,'DEF'));
+        dbLegal.colACells.push(fm('IF(AND(IF(RIGHT(ReviewZone,2)="합동",OR(COUNTIF(\'전체구역총괄\'!$B$7:$B$11,"☑")=0,INDEX(\'전체구역총괄\'!$B$7:$B$11,MATCH(B'+r+',\'전체구역총괄\'!$C$7:$C$11,0))="☑"),B'+r+'=ReviewZone),C'+r+'=ReviewMethod),MAX($A$6:A'+(r-1)+')+1,0)',hit?rankInitLaw:0,'DEF'));
         dbLegal.rows.push([st(z,'TXT'),st(m,'TXT_C'),st(prio,'TXT_C'),st(item,'WRAP'),st(summary,'WRAP'),st(value,'WRAP'),st(result,'TXT_C'),st(note,'WRAP')]);
       }
       const lawLast=Math.max(7,dbLegal.rows.length+6);
@@ -31923,7 +32296,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         const hitZone=(bid.label===initZoneLabel);
         const hitBoth=(hitZone&&bid.method===initMethodLetter);
         if(hitZone)rankInitMethod++;
-        dbMethods.colACells.push(fm('IF(B'+mr+'=ReviewZone,COUNTIF($B$7:B'+mr+',ReviewZone),0)',hitZone?rankInitMethod:0,'DEF'));
+        dbMethods.colACells.push(fm('IF(B'+mr+'=DbReviewZone,COUNTIF($B$7:B'+mr+',DbReviewZone),0)',hitZone?rankInitMethod:0,'DEF'));
         dbMethods.rows.push([
           st(bid.label,'TXT'),st(bid.method,'TXT_C'),
           fm('IF(C'+mr+'=ReviewMethod,"★ 선택 적용","")',hitBoth?'★ 선택 적용':'','TXT_C'),
@@ -31941,7 +32314,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
         const cr=dbCompare.rows.length+7;
         if(hitBoth)rankInitCompare++;
-        dbCompare.colACells.push(fm('IF(AND(B'+cr+'=ReviewZone,C'+cr+'=ReviewMethod),COUNTIFS($B$7:B'+cr+',ReviewZone,$C$7:C'+cr+',ReviewMethod),0)',hitBoth?rankInitCompare:0,'DEF'));
+        dbCompare.colACells.push(fm('IF(AND(B'+cr+'=DbReviewZone,C'+cr+'=ReviewMethod),COUNTIFS($B$7:B'+cr+',DbReviewZone,$C$7:C'+cr+',ReviewMethod),0)',hitBoth?rankInitCompare:0,'DEF'));
         dbCompare.rows.push([
           st(bid.label,'TXT'),st(bid.method,'TXT_C'),
           st(bid.baseHeight,'IN_NUM'),st(bid.curHeight,'IN_NUM'),
@@ -31954,7 +32327,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
         const ar=dbAudit.rows.length+7;
         if(hitBoth)rankInitAudit++;
-        dbAudit.colACells.push(fm('IF(AND(B'+ar+'=ReviewZone,C'+ar+'=ReviewMethod),COUNTIFS($B$7:B'+ar+',ReviewZone,$C$7:C'+ar+',ReviewMethod),0)',hitBoth?rankInitAudit:0,'DEF'));
+        dbAudit.colACells.push(fm('IF(AND(B'+ar+'=DbReviewZone,C'+ar+'=ReviewMethod),COUNTIFS($B$7:B'+ar+',DbReviewZone,$C$7:C'+ar+',ReviewMethod),0)',hitBoth?rankInitAudit:0,'DEF'));
         dbAudit.rows.push([
           st(bid.label,'TXT'),st(bid.method,'TXT_C'),
           fm((bid.baseTotal??bid.total)+'+ROUND('+(bid.baseTotal??bid.total)+'*MarketMarkupRate,0)',bid.total,'F_NUM'),
@@ -32130,7 +32503,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           for(let c=cStart+1;c<=cEnd;c++)setR(r,c,st('',padS));
           if(cEnd>cStart)bom.merges.push(col(cStart)+r+':'+col(cEnd)+r);
         };
-        const dsKeyExpr='SUBSTITUTE(ReviewZone,"~","-")&"|"&ReviewMethod';
+        const dsKeyExpr='SUBSTITUTE(DbReviewZone,"~","-")&"|"&ReviewMethod';
         const dsIdx=(colL)=>`IFERROR(INDEX('_DB_도면요약'!${colL}$7:${colL}$${drawSumLast},MATCH(${dsKeyExpr},'_DB_도면요약'!$A$7:$A$${drawSumLast},0)),"")`;
 
         // Row 7: 실시간 선택 상태 배너 (도면 이미지 + 하단 치수·규격·용접포인트 100% 동시 자동 전환)
@@ -32187,7 +32560,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
         setSpan(31,14,15,st('BOM 발주중량(kg)','TOT_L'));
         setSpan(31,16,18,fm(
-          'SUMIFS(\'_DB_BOM\'!$M$7:$M$'+bLast+',\'_DB_BOM\'!$B$7:$B$'+bLast+',ReviewZone,\'_DB_BOM\'!$C$7:$C$'+bLast+',ReviewMethod,\'_DB_BOM\'!$D$7:$D$'+bLast+',"[소계]*")',
+          'SUMIFS(\'_DB_BOM\'!$M$7:$M$'+bLast+',\'_DB_BOM\'!$B$7:$B$'+bLast+',DbReviewZone,\'_DB_BOM\'!$C$7:$C$'+bLast+',ReviewMethod,\'_DB_BOM\'!$D$7:$D$'+bLast+',"[소계]*")',
           initDrawSum.purchaseKg,'SUB_DEC'
         ));
         setSpan(31,19,20,st('도면↔BOM 정합 판정','TOT_L'));
@@ -32203,23 +32576,28 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         setSpan(32,14,23,fm(dsIdx('J'),initDrawSum.legend,'NOTE'));
       }
 
-      // 6) Sheet 1: 공식 견적서 갑지 (검토 구역 C4 · 적용 공법 E4 드롭다운 → 전 11개 시트 마스터 제어)
+      // 6) Sheet 1: 공식 견적서 갑지 (검토 구역 C4 · 적용 공법 E4 드롭다운 + 전체구역총괄 가변 합동 실시간 연동)
       const selMeta=bidMeta.get(selected.zone+selected.key);
-      const selDirect=selMeta.sums.재료+selMeta.sums.노무+selMeta.sums.경비;
-      const selInd=selMeta.sums.간접비;
-      const selAdj=selMeta.sums.조정;
+      const selMat=initCombEst?quoteNumber(initCombEst.materialCost):selMeta.sums.재료;
+      const selLab=initCombEst?quoteNumber(initCombEst.laborCost):selMeta.sums.노무;
+      const selExp=initCombEst?quoteNumber(initCombEst.expenseCost):selMeta.sums.경비;
+      const selDirect=selMat+selLab+selExp;
+      const selInd=initCombEst?quoteNumber(initCombEst.indirectSubtotal):selMeta.sums.간접비;
+      const selAdj=initCombEst?0:selMeta.sums.조정;
       const selBaseTot=selDirect+selInd+selAdj;
-      const selMarkup=Math.round(selBaseTot*initMarkupRate);
-      const selTot=selBaseTot+selMarkup;
+      const selMarkup=initCombEst?(initCombEst.marketMarkup||0):Math.round(selBaseTot*initMarkupRate);
+      const selTot=initCombEst?quoteNumber(initCombEst.amountNum):(selBaseTot+selMarkup);
       const selVat=Math.round(selTot*0.1);
+      const combFeeMap=initCombEst?.indirect||null;
+      const isInitCombWrap='RIGHT(ReviewZone,2)="합동"';
 
-      const sumIfU=kind=>`SUMIFS('_DB_일위대가'!$J$7:$J$${uLast},'_DB_일위대가'!$B$7:$B$${uLast},ReviewZone,'_DB_일위대가'!$C$7:$C$${uLast},ReviewMethod,'_DB_일위대가'!$D$7:$D$${uLast},"${kind}")`;
-      const sumIfIBasis=rowRef=>`SUMIFS('_DB_간접비'!$F$7:$F$${iLast},'_DB_간접비'!$B$7:$B$${iLast},ReviewZone,'_DB_간접비'!$C$7:$C$${iLast},ReviewMethod,'_DB_간접비'!$D$7:$D$${iLast},${rowRef})`;
-      const sumIfIAmt=rowRef=>`SUMIFS('_DB_간접비'!$H$7:$H$${iLast},'_DB_간접비'!$B$7:$B$${iLast},ReviewZone,'_DB_간접비'!$C$7:$C$${iLast},ReviewMethod,'_DB_간접비'!$D$7:$D$${iLast},${rowRef})`;
+      const sumIfU=kind=>`SUMIFS('_DB_일위대가'!$J$7:$J$${uLast},'_DB_일위대가'!$B$7:$B$${uLast},DbReviewZone,'_DB_일위대가'!$C$7:$C$${uLast},ReviewMethod,'_DB_일위대가'!$D$7:$D$${uLast},"${kind}")`;
+      const sumIfIBasis=rowRef=>`SUMIFS('_DB_간접비'!$F$7:$F$${iLast},'_DB_간접비'!$B$7:$B$${iLast},DbReviewZone,'_DB_간접비'!$C$7:$C$${iLast},ReviewMethod,'_DB_간접비'!$D$7:$D$${iLast},${rowRef})`;
+      const sumIfIAmt=rowRef=>`SUMIFS('_DB_간접비'!$H$7:$H$${iLast},'_DB_간접비'!$B$7:$B$${iLast},DbReviewZone,'_DB_간접비'!$C$7:$C$${iLast},ReviewMethod,'_DB_간접비'!$D$7:$D$${iLast},${rowRef})`;
 
       const addCover=(items,ht=18)=>{cover.rows.push({r:cover.rows.length+2,items,ht});return cover.rows.length+1;};
       const pad=(s)=>st('',s);
-      addCover([fm('ReviewZone&" STS304 난간대 공식 견적서 (갑지)"',coverTitle,'TITLE'),pad('TITLE'),pad('TITLE'),pad('TITLE'),pad('TITLE'),pad('TITLE'),pad('TITLE')],28);
+      addCover([fm('IF('+isInitCombWrap+',\'전체구역총괄\'!$C$12,ReviewZone)&" STS304 난간대 공식 견적서 (갑지)"',coverTitle,'TITLE'),pad('TITLE'),pad('TITLE'),pad('TITLE'),pad('TITLE'),pad('TITLE'),pad('TITLE')],28);
       cover.merges.push('B2:H2');
       addCover([st(cover.note,'SUB'),pad('SUB'),pad('SUB'),pad('SUB'),pad('SUB'),pad('SUB'),pad('SUB')],18);
       cover.merges.push('B3:H3');
@@ -32227,7 +32605,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         st('검토 구역','CARD_L'),st(selected.label,'IN_TXT'),
         st('적용 공법 (A·B·C·D)','CARD_L'),st(selected.method,'IN_TXT'),
         st('설계 높이','CARD_L'),
-        fm('IFERROR(IF(\'설계비교\'!E7="",900,\'설계비교\'!E7),900)&" mm ("&ReviewMethod&" 공법)"',selected.curHeight+' mm ('+selected.method+' 공법)','CARD_V'),
+        fm('IFERROR(IF(\'설계비교\'!E7="",900,\'설계비교\'!E7),900)&" mm ("&IF('+isInitCombWrap+',\'전체구역총괄\'!$D$12,ReviewMethod)&" 공법)"',selected.curHeight+' mm ('+combInitLetter+' 공법)','CARD_V'),
         pad('CARD_V')
       ],22);
       cover.merges.push('G4:H4');
@@ -32236,11 +32614,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       cover.merges.push('B6:D6','E6:H6');
       addCover([st('수신처','CARD_L'),st('귀중','CARD_V'),pad('CARD_V'),st('상호 / 대표','CARD_L'),st('미상 (국가 공인 기준 직접 적산)','CARD_V'),pad('CARD_V'),pad('CARD_V')],19);
       cover.merges.push('C7:D7','F7:H7');
-      addCover([st('공사명','CARD_L'),fm('ReviewZone&" STS304 난간대 제작·설치공사 ("&ReviewMethod&" 공법)"',selected.label+' STS304 난간대 제작·설치공사 ('+selected.method+' 공법)','CARD_V'),pad('CARD_V'),st('사업자번호','CARD_L'),st('미상 (표준품셈·물가정보 기준)','CARD_V'),pad('CARD_V'),pad('CARD_V')],19);
+      addCover([st('공사명','CARD_L'),fm('IF('+isInitCombWrap+',\'전체구역총괄\'!$C$12,ReviewZone)&" STS304 난간대 제작·설치공사 ("&IF('+isInitCombWrap+',\'전체구역총괄\'!$D$12,ReviewMethod)&" 공법)"',selected.label+' STS304 난간대 제작·설치공사 ('+combInitLetter+' 공법)','CARD_V'),pad('CARD_V'),st('사업자번호','CARD_L'),st('미상 (표준품셈·물가정보 기준)','CARD_V'),pad('CARD_V'),pad('CARD_V')],19);
       cover.merges.push('C8:D8','F8:H8');
       addCover([st('기준 자료','CARD_L'),st('2026 하반기 KICT 표준품셈 · CAK 시중노임 · 3D 실측','CARD_V'),pad('CARD_V'),st('소재지','CARD_L'),st('미상 (대한민국 표준 건설공사 단가 기준)','CARD_V'),pad('CARD_V'),pad('CARD_V')],19);
       cover.merges.push('C9:D9','F9:H9');
-      addCover([st('견적 조건','CARD_L'),st('Fee 제외 / 부가가치세(VAT) 별도 ('+data.date+')','CARD_V'),pad('CARD_V'),st('연락처 / 증빙','CARD_L'),st('일위대가·BOM·간접비명세 시트 증빙 참조','CARD_V'),pad('CARD_V'),pad('CARD_V')],19);
+      addCover([st('견적 조건','CARD_L'),st('Fee 제외 / 부가가치세(VAT) 별도 ('+data.date+')','CARD_V'),pad('CARD_V'),st('연락처 / 증빙','CARD_L'),st('일위대가·BOM·간접비명세·전체구역총괄 시트 증빙 참조','CARD_V'),pad('CARD_V'),pad('CARD_V')],19);
       cover.merges.push('C10:D10','F10:H10');
       addCover([],8);
       addCover([st('총 예상 견적금액 · 공급가 (시장할증 포함 · VAT 별도)','HERO_L'),pad('HERO_L'),pad('HERO_L'),fm('G31',selTot,'HERO_N'),pad('HERO_N'),st('부가세(10%) 참고','CARD_L'),fm('ROUND(E12*0.1,0)',selVat,'F_NUM')],28);
@@ -32250,35 +32628,37 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       addCover([],8);
       addCover(cover.cols.map(c=>st(c,'TH')),22);
       addCover([st('I','SUB_C'),st('직접공사비 소계','SUB_L'),st('재료비 + 노무비 + 기계·기타경비 합계','SUB_L'),null,null,fm('SUM(G17:G19)',selDirect,'SUB_N'),fm('IFERROR(G16/$G$31,0)',selTot?selDirect/selTot:0,'SUB_P')],20);
-      addCover([st(1,'TXT_C'),st('재료비','TXT'),st('STS304 강관·부속·정착자재 (견적내역·BOM 연동)','TXT'),null,null,fm(sumIfU('재료'),selMeta.sums.재료,'L_NUM'),fm('IFERROR(G17/$G$31,0)',selTot?selMeta.sums.재료/selTot:0,'F_PCT')],19);
-      addCover([st(2,'TXT_C'),st('노무비','TXT'),st('표준품셈 직종별 MD × 2026 하반기 시중노임 (일위대가 연동)','TXT'),null,null,fm(sumIfU('노무'),selMeta.sums.노무,'L_NUM'),fm('IFERROR(G18/$G$31,0)',selTot?selMeta.sums.노무/selTot:0,'F_PCT')],19);
-      addCover([st(3,'TXT_C'),st('기계·기타경비','TXT'),st('장비손료·공구손료·천공/앵커 경비 (일위대가 연동)','TXT'),null,null,fm(sumIfU('경비'),selMeta.sums.경비,'L_NUM'),fm('IFERROR(G19/$G$31,0)',selTot?selMeta.sums.경비/selTot:0,'F_PCT')],19);
+      addCover([st(1,'TXT_C'),st('재료비','TXT'),st('STS304 강관·부속·정착자재 (견적내역·BOM·전체구역총괄 연동)','TXT'),null,null,fm('IF('+isInitCombWrap+',\'전체구역총괄\'!$E$12,'+sumIfU('재료')+')',selMat,'L_NUM'),fm('IFERROR(G17/$G$31,0)',selTot?selMat/selTot:0,'F_PCT')],19);
+      addCover([st(2,'TXT_C'),st('노무비','TXT'),st('표준품셈 직종별 MD × 2026 하반기 시중노임 (일위대가·전체구역총괄 연동)','TXT'),null,null,fm('IF('+isInitCombWrap+',\'전체구역총괄\'!$F$12,'+sumIfU('노무')+')',selLab,'L_NUM'),fm('IFERROR(G18/$G$31,0)',selTot?selLab/selTot:0,'F_PCT')],19);
+      addCover([st(3,'TXT_C'),st('기계·기타경비','TXT'),st('장비손료·공구손료·천공/앵커 경비 (일위대가·전체구역총괄 연동)','TXT'),null,null,fm('IF('+isInitCombWrap+',\'전체구역총괄\'!$G$12,'+sumIfU('경비')+')',selExp,'L_NUM'),fm('IFERROR(G19/$G$31,0)',selTot?selExp/selTot:0,'F_PCT')],19);
       addCover([st('II','SUB_C'),st('간접공사비 소계','SUB_L'),st('법정 4대보험 5종 + 산안비 + 일반관리비·이윤 + 대조조정','SUB_L'),null,null,fm('SUM(G21:G28)',selInd,'SUB_N'),fm('IFERROR(G20/$G$31,0)',selTot?selInd/selTot:0,'SUB_P')],20);
       const coverFeeDefs=[
-        ['4','국민연금보험료','직접노무비 × 법정 4.75% (국민연금법)'],
-        ['5','건강보험료','직접노무비 × 법정 3.595% (국민건강보험법)'],
-        ['6','노인장기요양보험료','건강보험료 × 법정 12.95% (노인장기요양보험법)'],
-        ['7','고용보험료','직접노무비 × 법정 1.01% (고용산재징수법)'],
-        ['8','산재보험료','직접노무비 × 법정 3.56% (건설업 산재요율)'],
-        ['9','산업안전보건관리비','(재료비 + 노무비) × 2.93% (산안법 제72조)'],
-        ['10','일반관리비 및 이윤','(노무비 + 기타 간접비) × 5.0% (기재부 계약예규)'],
-        ['11','원안 간접비 대조 조정','원안 7항목 합계와 총괄 간접비 차액 보정']
+        ['4','국민연금보험료','직접노무비 × 법정 4.75% (국민연금법)','pension','G18','ROUND($G$18*0.0475,0)'],
+        ['5','건강보험료','직접노무비 × 법정 3.595% (국민건강보험법)','health','G18','ROUND($G$18*0.03595,0)'],
+        ['6','노인장기요양보험료','건강보험료 × 법정 12.95% (노인장기요양보험법)','care','G22','ROUND($G$22*0.1295,0)'],
+        ['7','고용보험료','직접노무비 × 법정 1.01% (고용산재징수법)','employ','G18','ROUND($G$18*0.0101,0)'],
+        ['8','산재보험료','직접노무비 × 법정 3.56% (건설업 산재요율)','accident','G18','ROUND($G$18*0.0356,0)'],
+        ['9','산업안전보건관리비','(재료비 + 노무비) × 2.93% (산안법 제72조)','safety','G17+G18','ROUND(($G$17+$G$18)*0.0293,0)'],
+        ['10','일반관리비 및 이윤','(노무비 + 기타 간접비) × 5.0% (기재부 계약예규)','admin','G18+SUM(G21:G26)','ROUND(($G$18+SUM($G$21:$G$26))*0.05,0)'],
+        ['11','원안 간접비 대조 조정','원안 7항목 합계와 총괄 간접비 차액 보정',null,'0','0']
       ];
-      coverFeeDefs.forEach(([no,fname,fdesc],idx)=>{
+      const combStatFees=initCombEst?computeStatutoryIndirect7(selMat,selLab):null;
+      coverFeeDefs.forEach(([no,fname,fdesc,fKey,combBasisF,combAmtF],idx)=>{
         const r=21+idx;
-        const fAmt=selMeta.feeAmounts[fname]||0;
+        const combRowInfo=combStatFees?.rows?.find(rr=>rr.key===fKey);
+        const fAmt=combRowInfo?combRowInfo.amount:(combFeeMap?(quoteNumber(combFeeMap[fKey])||0):(selMeta.feeAmounts[fname]||0));
         const fLine=selected.lines.find(l=>l.type==='간접비'&&canonicalFeeName(l.name)===fname);
-        const fBasis=fLine?fLine.qty:0;
+        const fBasis=combRowInfo?combRowInfo.basis:(fLine?fLine.qty:0);
         const fRate=fBasis?fAmt/fBasis:0;
         addCover([
           st(no,'TXT_C'),st(fname,'TXT'),st(fdesc,'TXT'),
-          fm(sumIfIBasis('C'+r),fBasis,'L_NUM'),
+          fm('IF('+isInitCombWrap+','+combBasisF+','+sumIfIBasis('C'+r)+')',fBasis,'L_NUM'),
           fm('IFERROR(G'+r+'/E'+r+',0)',fRate,'F_RATE'),
-          fm(sumIfIAmt('C'+r),fAmt,'L_NUM'),
+          fm('IF('+isInitCombWrap+','+combAmtF+','+sumIfIAmt('C'+r)+')',fAmt,'L_NUM'),
           fm('IFERROR(G'+r+'/$G$31,0)',selTot?fAmt/selTot:0,'F_PCT')
         ],19);
       });
-      addCover([st('III','SUB_C'),st('기준 원가 소계 (I + II)','SUB_L'),st('표준품셈·물가정보 원가 소계 (단수 조정 포함)','SUB_L'),null,null,fm('G16+G20+'+sumIfU('조정'),selBaseTot,'SUB_N'),fm('IFERROR(G29/$G$31,0)',selTot?selBaseTot/selTot:0,'SUB_P')],20);
+      addCover([st('III','SUB_C'),st('기준 원가 소계 (I + II)','SUB_L'),st('표준품셈·물가정보 원가 소계 (단수 조정 포함)','SUB_L'),null,null,fm('G16+G20+IF('+isInitCombWrap+',0,'+sumIfU('조정')+')',selBaseTot,'SUB_N'),fm('IFERROR(G29/$G$31,0)',selTot?selBaseTot/selTot:0,'SUB_P')],20);
       addCover([
         st('IV','SUB_C'),st('시장 편차 예상 할증','SUB_L'),
         st('표준품셈·물가정보 기준과 실제 시공사 견적 편차 최소화용 (F30 요율 수정·0% 삭제 시 전 시트 연동)','WRAP'),
@@ -32288,63 +32668,125 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       ],28);
       addCover([st('합계','TOT_C'),st('총 예상 견적금액 (VAT 별도)','TOT_L'),st('III. 기준 원가 소계 + IV. 시장 편차 예상 할증 (F30 연동)','TOT_L'),null,null,fm('G29+G30',selTot,'TOT_N'),fm('IFERROR(G31/$G$31,0)',1,'TOT_P')],24);
 
-      // 7) Sheet 11: 전체구역총괄 (ZoneChoices 드롭다운 원천 + ReviewMethod 연동 + 활성 ReviewZone 행 녹색 강조)
+      // 7) Sheet 11: 전체구역총괄 (ZoneChoices 드롭다운 원천 + B열 선택(☑/☐) + D열 구역별 공법 + 12행 옅은 노란색 형광펜 가변 합동)
       const zoneListStart=7;
-      const summaryZones=[...data.zones,['combined','구역①~⑤ 합동']];
-      const sumIfUZ=(zCell,kind)=>`SUMIFS('_DB_일위대가'!$J$7:$J$${uLast},'_DB_일위대가'!$B$7:$B$${uLast},${zCell},'_DB_일위대가'!$C$7:$C$${uLast},ReviewMethod,'_DB_일위대가'!$D$7:$D$${uLast},"${kind}")`;
-      summaryZones.forEach(([zId,zLabel])=>{
+      const sumIfUZ=(zCell,mCell,kind)=>`SUMIFS('_DB_일위대가'!$J$7:$J$${uLast},'_DB_일위대가'!$B$7:$B$${uLast},${zCell},'_DB_일위대가'!$C$7:$C$${uLast},${mCell},'_DB_일위대가'!$D$7:$D$${uLast},"${kind}")`;
+      data.zones.forEach(([zId,zLabel])=>{
         const sr=summarySheet.rows.length+7;
-        const bMatch=data.bids.find(b=>b.zone===zId&&b.method===initMethodLetter)||data.bids.find(b=>b.zone===zId&&b.selected);
+        const zMethKey=zoneMethMap[zId]||initMethodKey;
+        const zMethLet=METHOD_CONFIG[zMethKey]?.letter||initMethodLetter;
+        const isChk=Boolean(zoneSelMap[zId]);
+        const bMatch=data.bids.find(b=>b.zone===zId&&b.method===zMethLet)||data.bids.find(b=>b.zone===zId&&b.selected);
         const m=bMatch?bidMeta.get(bMatch.zone+bMatch.key):null;
+        const initStateTxt=(!isChk&&Object.values(zoneSelMap).some(Boolean)&&!Object.values(zoneSelMap).every(Boolean))?'합동 제외':(zLabel===initZoneLabel?'★ 현재 검토 중':'비교 대기');
         summarySheet.rows.push([
-          st(zLabel,'TXT'),fm('ReviewMethod',initMethodLetter,'TXT_C'),
-          fm(sumIfUZ('B'+sr,'재료'),m?m.sums.재료:0,'L_NUM'),
-          fm(sumIfUZ('B'+sr,'노무'),m?m.sums.노무:0,'L_NUM'),
-          fm(sumIfUZ('B'+sr,'경비'),m?m.sums.경비:0,'L_NUM'),
-          fm(sumIfUZ('B'+sr,'간접비')+'+'+sumIfUZ('B'+sr,'조정'),m?(m.sums.간접비+m.sums.조정):0,'L_NUM'),
-          fm('SUM(D'+sr+':G'+sr+')+ROUND(SUM(D'+sr+':G'+sr+')*MarketMarkupRate,0)',bMatch?bMatch.total:0,'F_NUM'),
-          fm('IF(B'+sr+'=ReviewZone,"★ 현재 검토 중","비교 대기")',zLabel===initZoneLabel?'★ 현재 검토 중':'비교 대기','TXT_C')
+          st(isChk?'☑':'☐','IN_TXT'),
+          st(zLabel,'TXT'),
+          st(zMethLet,'IN_TXT'),
+          fm(sumIfUZ('C'+sr,'D'+sr,'재료'),m?m.sums.재료:0,'L_NUM'),
+          fm(sumIfUZ('C'+sr,'D'+sr,'노무'),m?m.sums.노무:0,'L_NUM'),
+          fm(sumIfUZ('C'+sr,'D'+sr,'경비'),m?m.sums.경비:0,'L_NUM'),
+          fm(sumIfUZ('C'+sr,'D'+sr,'간접비')+'+'+sumIfUZ('C'+sr,'D'+sr,'조정'),m?(m.sums.간접비+m.sums.조정):0,'L_NUM'),
+          fm('SUM(E'+sr+':H'+sr+')+ROUND(SUM(E'+sr+':H'+sr+')*MarketMarkupRate,0)',bMatch?bMatch.total:0,'F_NUM'),
+          fm('IF(AND(COUNTIF($B$7:$B$11,"☑")>0,B'+sr+'<>"☑"),"합동 제외",IF(C'+sr+'=ReviewZone,"★ 현재 검토 중","비교 대기"))',initStateTxt,'TXT_C')
         ]);
       });
-      const zoneListEnd=zoneListStart+summaryZones.length-1;
       const indivEnd=zoneListStart+data.zones.length-1;
-      const combRow=zoneListEnd;
-      const sumIndRow=summarySheet.rows.length+7;
-      const indivBids=data.zones.map(([zId])=>data.bids.find(b=>b.zone===zId&&b.method===initMethodLetter)).filter(Boolean);
-      const combBid=data.bids.find(b=>b.zone==='combined'&&b.method===initMethodLetter);
-      const sepMat=indivBids.reduce((s,b)=>s+bidMeta.get(b.zone+b.key).sums.재료,0);
-      const sepLab=indivBids.reduce((s,b)=>s+bidMeta.get(b.zone+b.key).sums.노무,0);
-      const sepExp=indivBids.reduce((s,b)=>s+bidMeta.get(b.zone+b.key).sums.경비,0);
-      const sepInd=indivBids.reduce((s,b)=>s+bidMeta.get(b.zone+b.key).sums.간접비+bidMeta.get(b.zone+b.key).sums.조정,0);
-      const sepTot=indivBids.reduce((s,b)=>s+b.total,0);
+      const combRow=indivEnd+1;
+      const zoneListEnd=combRow;
+      const sumIndRow=combRow+1;
+
+      const actExpr=(r)=>`OR(COUNTIF($B$7:$B$11,"☑")=0,B${r}="☑")`;
+      const combLabels32=[];
+      for(let mask=0;mask<32;mask++){
+        const subIds=mask===0?[...COMBINED_ZONE_ORDER]:COMBINED_ZONE_ORDER.filter((_,bi)=>(mask&(1<<bi))!==0);
+        combLabels32.push(formatCombinedZoneLabel(subIds).full);
+      }
+      const combLabelFormula=`CHOOSE(1+(B7="☑")*1+(B8="☑")*2+(B9="☑")*4+(B10="☑")*8+(B11="☑")*16,${combLabels32.map(s=>'"'+s+'"').join(',')})`;
+      const effCnt='IF(COUNTIF($B$7:$B$11,"☑")=0,5,COUNTIF($B$7:$B$11,"☑"))';
+      const letterCnt=(letCh)=>[7,8,9,10,11].map(r=>`IF(AND(${actExpr(r)},D${r}="${letCh}"),1,0)`).join('+');
+      const combMethodFormula=`IF((${letterCnt('A')})=${effCnt},"A",IF((${letterCnt('B')})=${effCnt},"B",IF((${letterCnt('C')})=${effCnt},"C",IF((${letterCnt('D')})=${effCnt},"D","혼합"))))`;
+      const tDigit=(r)=>`IF(${actExpr(r)},IF(OR(D${r}="C",D${r}="D"),"2","1"),"0")`;
+      const tKeyExpr=[7,8,9,10,11].map(tDigit).join('&');
+      const nestRowEnd=1+(data.combNestRows?.length||242);
+      const metaRowEnd=1+(data.zoneMethodMetaRows?.length||20);
+      const combMatFormula=`E${sumIndRow}-INDEX('_DB_합동네스팅'!$G$2:$G$${nestRowEnd},MATCH(${tKeyExpr},'_DB_합동네스팅'!$B$2:$B$${nestRowEnd},0))`;
+      const lbExpr=(r)=>`INDEX('_DB_합동네스팅'!$J$2:$J$${metaRowEnd},MATCH(C${r}&"|"&D${r},'_DB_합동네스팅'!$I$2:$I$${metaRowEnd},0))`;
+      const lbSum=`(${[7,8,9,10,11].map(r=>`IF(${actExpr(r)},${lbExpr(r)},0)`).join('+')})`;
+      const lbFirst=`IF(${actExpr(7)},${lbExpr(7)},IF(${actExpr(8)},${lbExpr(8)},IF(${actExpr(9)},${lbExpr(9)},IF(${actExpr(10)},${lbExpr(10)},${lbExpr(11)}))))`;
+      const combLabFormula=`F${sumIndRow}-IF(OR(COUNTIF($B$7:$B$11,"☑")=0,COUNTIF($B$7:$B$11,"☑")>1),ROUND((${lbSum}-${lbFirst})*0.1,0),0)`;
+      const coreCnt=`(${[7,8,9,10,11].map(r=>`IF(AND(${actExpr(r)},D${r}<>"C",D${r}<>"D"),1,0)`).join('+')})`;
+      const toolCnt=`(${[7,8,9,10,11].map(r=>`IF(AND(${actExpr(r)},OR(D${r}="C",D${r}="D")),1,0)`).join('+')})`;
+      const wRate=(r)=>`IF(D${r}="A",75000,IF(D${r}="C",65000,0))`;
+      const wTotal=`(${[7,8,9,10,11].map(r=>`IF(${actExpr(r)},${wRate(r)},0)`).join('+')})`;
+      const wFirst=`IF(AND(${actExpr(7)},OR(D7="A",D7="C")),${wRate(7)},IF(AND(${actExpr(8)},OR(D8="A",D8="C")),${wRate(8)},IF(AND(${actExpr(9)},OR(D9="A",D9="C")),${wRate(9)},IF(AND(${actExpr(10)},OR(D10="A",D10="C")),${wRate(10)},IF(AND(${actExpr(11)},OR(D11="A",D11="C")),${wRate(11)},0)))))`;
+      const combExpFormula=`G${sumIndRow}-(MAX(0,${coreCnt}-1)*120000+MAX(0,${toolCnt}-1)*45000+MAX(0,${wTotal}-${wFirst}))`;
+      const combIndFormula=`ROUND(F${combRow}*0.0475,0)+ROUND(F${combRow}*0.03595,0)+ROUND(ROUND(F${combRow}*0.03595,0)*0.1295,0)+ROUND(F${combRow}*0.0101,0)+ROUND(F${combRow}*0.0356,0)+ROUND((E${combRow}+F${combRow})*0.0293,0)+ROUND((F${combRow}+ROUND(F${combRow}*0.0475,0)+ROUND(F${combRow}*0.03595,0)+ROUND(ROUND(F${combRow}*0.03595,0)*0.1295,0)+ROUND(F${combRow}*0.0101,0)+ROUND(F${combRow}*0.0356,0)+ROUND((E${combRow}+F${combRow})*0.0293,0))*0.05,0)`;
+
+      const initActiveMethodMap=combModeFixed
+        ?Object.fromEntries(COMBINED_ZONE_ORDER.map(z=>[z,summaryCombinedMethod]))
+        :zoneMethMap;
+      const initCombRowEst=buildSubsetCombinedEstimate(initCombIds,initActiveMethodMap,COMBINED_SYNERGY_ESTIMATE_DATA[initMethodKey]||COMBINED_SYNERGY_ESTIMATE_DATA.prefab,{primaryMethodKey:initMethodKey});
+      const initCd=initCombRowEst.combinedDetail||{};
+      const chkInitCount=initCombIds.length;
+      const combInitMatVal=quoteNumber(initCombRowEst.materialCost);
+      const combInitLabVal=quoteNumber(initCombRowEst.laborCost);
+      const combInitExpVal=quoteNumber(initCombRowEst.expenseCost);
+      const combInitIndVal=quoteNumber(initCombRowEst.indirectSubtotal);
+      const combInitTotVal=quoteNumber(initCombRowEst.amountNum);
+      const sepMatVal=initCd.sepMat??0;
+      const sepLabVal=initCd.sepLab??0;
+      const sepExpVal=initCd.sepExp??0;
+      const sepIndVal=initCd.sepInd??0;
+      const sepTotVal=initCd.sepTotal??0;
+
       summarySheet.rows.push([
-        st('①~⑤ 개별 구역 합계 (합동 제외)','TOT_L'),fm('ReviewMethod',initMethodLetter,'TOT_C'),
-        fm('SUM(D'+zoneListStart+':D'+indivEnd+')',sepMat,'TOT_INT'),
-        fm('SUM(E'+zoneListStart+':E'+indivEnd+')',sepLab,'TOT_INT'),
-        fm('SUM(F'+zoneListStart+':F'+indivEnd+')',sepExp,'TOT_INT'),
-        fm('SUM(G'+zoneListStart+':G'+indivEnd+')',sepInd,'TOT_INT'),
-        fm('SUM(H'+zoneListStart+':H'+indivEnd+')',sepTot,'TOT_N'),
+        fm('IF(COUNTIF(B7:B11,"☑")=0,"全",COUNTIF(B7:B11,"☑")&"개")',chkInitCount===5?'全':(chkInitCount+'개'),'HILITE_C'),
+        fm(combLabelFormula,initCombLabel,'HILITE_L'),
+        fm(combMethodFormula,combInitLetter,'HILITE_C'),
+        fm(combMatFormula,combInitMatVal,'HILITE_INT'),
+        fm(combLabFormula,combInitLabVal,'HILITE_INT'),
+        fm(combExpFormula,combInitExpVal,'HILITE_INT'),
+        fm(combIndFormula,combInitIndVal,'HILITE_INT'),
+        fm('SUM(E'+combRow+':H'+combRow+')+ROUND(SUM(E'+combRow+':H'+combRow+')*MarketMarkupRate,0)',combInitTotVal,'HILITE_N'),
+        fm('IF(COUNTIF(B7:B11,"☑")=0,"★ 합동 포커스",IF(COUNTIF(B7:B11,"☑")=1,"단일 구역(0)","★ 선택 합동("&COUNTIF(B7:B11,"☑")&"구역)"))',chkInitCount===5?'★ 합동 포커스':(chkInitCount===1?'단일 구역(0)':('★ 선택 합동('+chkInitCount+'구역)')),'HILITE_C')
+      ]);
+
+      const sumIndivInitLabel=initCombLabel==='구역①~⑤ 합동'?'①~⑤ 개별 구역 합계 (합동 제외)':`${initCombShort} 개별 구역 합계 (선택)`;
+      const sumIfActive=(colL)=>`IF(COUNTIF($B$7:$B$11,"☑")=0,SUM(${colL}${zoneListStart}:${colL}${indivEnd}),SUMIF($B$7:$B$11,"☑",${colL}${zoneListStart}:${colL}${indivEnd}))`;
+      summarySheet.rows.push([
+        st('','TOT_C'),
+        fm('IF(C'+combRow+'="구역①~⑤ 합동","①~⑤ 개별 구역 합계 (합동 제외)",SUBSTITUTE(C'+combRow+'," 합동"," 개별 구역 합계 (선택)"))',sumIndivInitLabel,'TOT_L'),
+        fm('D'+combRow,combInitLetter,'TOT_C'),
+        fm(sumIfActive('E'),sepMatVal,'TOT_INT'),
+        fm(sumIfActive('F'),sepLabVal,'TOT_INT'),
+        fm(sumIfActive('G'),sepExpVal,'TOT_INT'),
+        fm(sumIfActive('H'),sepIndVal,'TOT_INT'),
+        fm(sumIfActive('I'),sepTotVal,'TOT_N'),
         st('견적갑지 ↗','LINK')
       ]);
-      summarySheet.links.push(['I'+sumIndRow,"'견적갑지'!B2",'견적갑지 ↗']);
-      if(combBid){
-        const cm=bidMeta.get(combBid.zone+combBid.key);
-        summarySheet.rows.push([
-          st('①~⑤ 합동 절감액 (개별합계 − 합동)','SUB_L'),fm('ReviewMethod',initMethodLetter,'SUB_C'),
-          fm('D'+sumIndRow+'-D'+combRow,sepMat-cm.sums.재료,'SUB_N'),
-          fm('E'+sumIndRow+'-E'+combRow,sepLab-cm.sums.노무,'SUB_N'),
-          fm('F'+sumIndRow+'-F'+combRow,sepExp-cm.sums.경비,'SUB_N'),
-          fm('G'+sumIndRow+'-G'+combRow,sepInd-(cm.sums.간접비+cm.sums.조정),'SUB_N'),
-          fm('H'+sumIndRow+'-H'+combRow,sepTot-combBid.total,'SUB_N'),
-          st('공용·6m네스팅','SUB_C')
-        ]);
-      }
-      summarySheet.conditional.push({type:'expression',range:'B'+zoneListStart+':I'+zoneListEnd,formula:'$B7=ReviewZone',dxf:1});
+      summarySheet.links.push(['J'+sumIndRow,"'견적갑지'!B2",'견적갑지 ↗']);
+      summarySheet.rows.push([
+        st('','SUB_C'),
+        fm('SUBSTITUTE(C'+combRow+'," 합동"," 합동 절감액 (개별합계 − 합동)")',`${initCombShort} 합동 절감액 (개별합계 − 합동)`,'SUB_L'),
+        fm('D'+combRow,combInitLetter,'SUB_C'),
+        fm('E'+sumIndRow+'-E'+combRow,sepMatVal-combInitMatVal,'SUB_N'),
+        fm('F'+sumIndRow+'-F'+combRow,sepLabVal-combInitLabVal,'SUB_N'),
+        fm('G'+sumIndRow+'-G'+combRow,sepExpVal-combInitExpVal,'SUB_N'),
+        fm('H'+sumIndRow+'-H'+combRow,sepIndVal-combInitIndVal,'SUB_N'),
+        fm('I'+sumIndRow+'-I'+combRow,sepTotVal-combInitTotVal,'SUB_N'),
+        fm('IF(OR(COUNTIF(B7:B11,"☑")=0,COUNTIF(B7:B11,"☑")>1),"공용·6m네스팅","단일 구역(0)")',chkInitCount>1?'공용·6m네스팅':'단일 구역(0)','SUB_C')
+      ]);
+      summarySheet.validations.push(
+        {sqref:'B7:B11',formula:'"☑,☐"',title:'합동 구역 선택',msg:'☑ 선택 / ☐ 해제를 바꾸면 12행 가변 합동 명칭·금액(옅은 노란색 강조)과 13~14행·견적갑지가 자동 연동됩니다.'},
+        {sqref:'D7:D11',formula:'"A,B,C,D"',title:'구역별 공법 선택',msg:'구역별 적용 공법(A~D)을 개별 변경하면 해당 구역과 12행 합동 금액이 실시간 재계산됩니다.'}
+      );
+      summarySheet.conditional.push({type:'expression',range:'B'+zoneListStart+':J'+indivEnd,formula:'$C7=ReviewZone',dxf:1});
 
       // 견적갑지 하단 특기사항 및 표시 시트 10종 바로가기 목차 (숨김 _DB_* 시트 제외)
       addCover([],8);
       const noteR=cover.rows.length+2;
-      addCover([st('※ 특기사항: 본 워크북은 최초 열기 시 앱에서 선택된 구역·공법 내역만 전 11개 시트에 깔끔하게 표시합니다. 상단 검토 구역(C4) 또는 적용 공법(E4) 드롭다운을 변경하면 [견적내역·일위대가·BOM·간접비명세·공법비교·설계비교·설계조건·법령검토·검산·전체구역총괄] 전 시트가 해당 선택 항목만으로 자동 전환·재계산됩니다.','NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE')],34);
+      addCover([st('※ 특기사항: 본 워크북은 최초 열기 시 앱에서 선택된 구역·공법·Summary 체크 선택만 전 시트에 표시합니다. [견적갑지] C4·E4 드롭다운 또는 [전체구역총괄] 선택(☑/☐)·적용 공법(A~D)을 변경하면 12행 가변 합동 명칭(예: 구역①~② 합동)과 모든 금액이 즉시 연동 재계산됩니다.','NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE')],34);
       cover.merges.push('B'+noteR+':H'+noteR);
       const stsAlertR=cover.rows.length+2;
       const initStsUp=selected.stsUpgrade;
@@ -32420,17 +32862,18 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
       const definedNames={
         ReviewZone:"'견적갑지'!$C$4",
+        DbReviewZone:'IF(RIGHT(ReviewZone,2)="합동","'+initCombLabel+'",ReviewZone)',
         ReviewMethod:"'견적갑지'!$E$4",
         MarketMarkupRate:"'견적갑지'!$F$30",
-        ZoneChoices:"'전체구역총괄'!$B$"+zoneListStart+":$B$"+zoneListEnd,
+        ZoneChoices:"'전체구역총괄'!$C$"+zoneListStart+":$C$"+zoneListEnd,
         DirectCostTotal:"'견적갑지'!$G$16",
         IndirectCostTotal:"'견적갑지'!$G$20",
         EstimateTotal:"'견적갑지'!$E$12",
-        AllZonesTotal:"'전체구역총괄'!$H$"+sumIndRow,
+        AllZonesTotal:"'전체구역총괄'!$I$"+sumIndRow,
         UnitCostTable:"'일위대가'!$B$6:$O$"+(6+maxUnitSlots),
         BomTable:"'BOM'!$B$6:$N$"+bomVisLast,
         IndirectCostTable:"'간접비명세'!$B$6:$I$"+(6+maxIndSlots),
-        ...(dbDrawImg.drawings.length?{BomDrawingPic:`INDEX('_DB_도면'!$C$2:$C$${dbDrawImgLast},MATCH(SUBSTITUTE(ReviewZone,"~","-")&"|"&ReviewMethod,'_DB_도면'!$B$2:$B$${dbDrawImgLast},0))`}:{})
+        ...(dbDrawImg.drawings.length?{BomDrawingPic:`INDEX('_DB_도면'!$C$2:$C$${dbDrawImgLast},MATCH(SUBSTITUTE(DbReviewZone,"~","-")&"|"&ReviewMethod,'_DB_도면'!$B$2:$B$${dbDrawImgLast},0))`}:{})
       };
       files['xl/workbook.xml']=header+'<workbook xmlns="'+mail+'" xmlns:r="'+rel+'"><bookViews><workbookView activeTab="0"/></bookViews><sheets>'+
         sheets.map((s,i)=>'<sheet name="'+esc(s.name)+'" sheetId="'+(i+1)+'"'+(s.hidden?' state="hidden"':'')+' r:id="rId'+(i+1)+'"/>').join('')+'</sheets><definedNames>'+
@@ -32646,9 +33089,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
     }
 
     async function prepareBomDrawingAssets(data) {
-      // 전 6구역(①~⑤ + 합동) × 4공법(A·B·C·D) = 24도면을 960×610(원본 SVG 1:1 선명 해상도)으로 병렬 래스터화
+      // 전 6구역(①~⑤ + 가변 합동) × 4공법(A·B·C·D) = 24도면을 960×610(원본 SVG 1:1 선명 해상도)으로 병렬 래스터화
       // → Excel 숨김 [_DB_도면] 시트 + BomDrawingPic 카메라 도구에 연동되어 C4(구역)·E4(공법) 변경 시 도면 이미지가 즉시 자동 전환됨
-      const allScopes=[...data.zones,['combined','구역①~⑤ 합동']];
+      const allScopes=[...data.zones,['combined',data.combLabel||'구역①~⑤ 합동']];
       const allMethods=['onsite','prefab','anchorWeld','anchorAssembly'];
       const tasks=[];
       for(const [zId,zLabel] of allScopes){
@@ -38191,8 +38634,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const esc=value=>String(value??'—').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
       const curb=curbs[zone];
       const map=curb?null:estimateSourceMap(zone);
+      const combZoneIds=zone==='combined'?getActiveCombinedZoneIds():null;
       const quotes=Object.keys(METHOD_CONFIG).map(key=>{
-        const q=curb?rightQuote(key,curb):designEstimate(zone,key,map[key]);
+        const q=curb?rightQuote(key,curb):designEstimate(zone,key,map[key],combZoneIds?{zoneIds:combZoneIds}:{});
         return curb?{key,name:q.name,amount:q.total,mat:q.mat,lab:q.labor,exp:q.expense,ind:q.indirect,rawQuote:q}:
           {key,name:q.name,amount:quoteNumber(q.amountNum),mat:quoteNumber(q.materialCost),lab:quoteNumber(q.laborCost),
             exp:quoteNumber(q.expenseCost),ind:quoteNumber(q.indirectSubtotal),rawQuote:q};
@@ -38246,15 +38690,16 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         return row;
       });
       const mkRateCmp = getMarketVarianceRatePct();
+      const combLblTxt = zone === 'combined' ? formatCombinedZoneLabel(combZoneIds).full : estimateZoneName(zone);
       return '<div class="method-review-table">'+
         '<p><strong>검토안 기준 B 공법</strong> · 채택 표시는 현장 실측과 정착 검토를 전제로 합니다. 공급가는 '+(mkRateCmp>0?'<strong style="color:#67e8f9">시장 편차 예상 할증(+'+formatRatePct(mkRateCmp)+'%) 반영 · </strong>':'')+'부가세 별도'+
         (curb?' · 법정 간접비 7종 자동 반영':'')+'이며, <strong style="color:#fde68a">C·D 베이스플레이트 공법은 현행 일반 도금 기준 아래에 스테인리스(STS304/316 · 8T, 고소 12T) 변경 시 증가 금액과 제설제 부식 리스크를 병기</strong>했습니다.</p>'+
-        estimateTable('4대 공법 비교 · '+estimateZoneName(zone),headers,rows)+
+        estimateTable('4대 공법 비교 · '+combLblTxt,headers,rows)+
         buildStsBaseplateDeepAnalysisHtml(zone,quotes,ref)+
         '<p>앵커는 콘크리트 모재와 제품 조건을 확인하고, 옥외 제설제 노출 환경에서 베이스플레이트 방식 검토 시 반드시 스테인리스(STS304/STS316 · 8T, 고소 12T) 베이스·앵커 및 부동태 처리 비용을 가산해 비교해야 합니다. <a target="_blank" rel="noopener noreferrer" href="'+ANCHOR_DESIGN_SOURCE+'">KDS 14 20 54 콘크리트용 앵커 설계기준</a></p></div>';
     }
     function quoteMethodNotes(key){
-      const method=METHOD_CONFIG[key];
+      const method=METHOD_CONFIG[key]||METHOD_CONFIG.prefab;
       const fixing=method.anchor?'일반 도금 베이스플레이트·M10 앵커·코킹·캡 기준 (⚠️ 옥외 제설제·갈바닉 부식 방지를 위한 STS304/316 8T·고소 12T 베이스·앵커 변경 시 개소당 +65,000~85,000원 추가 필요 — [공법별 비교] 참조). 모재 강도, 정착 깊이, 연단거리 확인.':'습식 천공·공극 충진·좌대 마감 (노출 베이스플레이트 0개로 제설제·갈바닉 녹물 원천 배제). 석재 두께, 철근·방수층, 오수 회수 확인.';
       const work=method.assembly?'공장 선조립 후 현장 체결. 접합 공차, 운반과 양중 경로 확인.':'현장 용접·연마. 실제 화기작업 범위와 불티 보양·화재감시 조건 확인.';
       return fixing+' '+work+' 구역별 배치 '+siteLaborSummary(method.assembly)+'.';
@@ -38276,7 +38721,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         modal.dataset.quoteMethod=key;
         const adjustment=ledger.find(row=>row.type==='조정')?.stated||0;
         const gap=ledger.find(row=>row.name==='원안 간접비 대조 조정')?.stated||0;
-        document.getElementById('estCoverZoneHeading').textContent=estimateZoneName(zone)+' · 견적 갑지';
+        document.getElementById('estCoverZoneHeading').textContent=(zone==='combined'?(estimate.combinedLabel||'구역①~⑤ 합동'):estimateZoneName(zone))+' · 견적 갑지';
         document.getElementById('estCoverBaseDate').textContent='KICT 2026 표준품셈 · 대한건설협회 2026 하반기 시중노임 · 3D 실측';
         document.getElementById('estCoverAdjustment').textContent=won3(adjustment);
         const adjRow=document.getElementById('estCoverAdjustmentRow');
@@ -38297,13 +38742,18 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         if(tab===1)return;
         let section=pane.querySelector(':scope > .design-estimate-compare');
         if(!section){section=document.createElement('section');section.className='design-estimate-compare quote-document';pane.append(section);}
-        const heading='<h3>'+estimateZoneName(zone)+' · '+titles[tab]+'</h3><p>'+estimate.name+' · 설계 '+estimateTallLabel(zone)+' · 공급가 '+estimate.amountNum+' · 부가세 별도</p>';
+        const heading='<h3>'+(zone==='combined'?(estimate.combinedLabel||'구역①~⑤ 합동'):estimateZoneName(zone))+' · '+titles[tab]+'</h3><p>'+estimate.name+' · 설계 '+estimateTallLabel(zone)+' · 공급가 '+estimate.amountNum+' · 부가세 별도</p>';
         let contents;
         if(tab===2){
           const mkAmt=estimate.marketMarkup||0;
           const mkRate=estimate.marketMarkupRatePct??getMarketVarianceRatePct();
-          const combGuideHtml=(zone==='combined'&&estimate.combinedDetail)
-            ?'<div class="quote-proof-box" style="margin-bottom:8px"><strong>🤝 [합동 비교 전 품목 1:1 대조 및 절감 구분 안내]</strong> 구역①~⑤ 상세 내역의 모든 품목을 1:1로 합산 배치했습니다. <b>① 합동 절감 대상</b>: 공용장비(습식코어/TIG/해머드릴 <code>+5식 − 4식 = 순 1식</code>)·6 m 정척 네스팅(<code>−6본</code>)·통합 출동노무(②~⑤ <code>−10%</code>) / <b>② 절감 비대상(100% 유지)</b>: 주자재·가공할증 10%·<b>습식/앵커 천공 외주·비트 마모(14공/56홀)</b>·정착자재·공구손료·현장 필수인력(5인일).</div>'
+          const cdGuide=estimate.combinedDetail;
+          const cShortG=cdGuide?.combinedShort||'①~⑤';
+          const coreN=cdGuide?cdGuide.zoneSummaries.filter(z=>!z.anchor).length:0;
+          const toolN=cdGuide?cdGuide.zoneSummaries.filter(z=>z.anchor).length:0;
+          const drillSummaryG=cdGuide?`${cdGuide.zoneSummaries.filter(z=>!z.anchor).reduce((s,z)=>s+z.posts,0)}공/${cdGuide.zoneSummaries.filter(z=>z.anchor).reduce((s,z)=>s+4*z.posts,0)}홀`:'14공/56홀';
+          const combGuideHtml=(zone==='combined'&&cdGuide)
+            ?`<div class="quote-proof-box" style="margin-bottom:8px"><strong>🤝 [${cShortG} 합동 전 품목 1:1 대조 및 절감 구분 안내]</strong> 구역 ${cShortG} 상세 내역의 모든 품목을 1:1로 합산 배치했습니다. <b>① 합동 절감 대상</b>: 공용장비(습식코어/TIG/해머드릴 ${Math.max(coreN,toolN)>1?`<code>+${Math.max(coreN,toolN)}식 − ${Math.max(coreN,toolN)-1}식 = 순 1식</code>`:'단일 1식'})·6 m 정척 네스팅(<code>−${cdGuide.savedBars}본</code>)·통합 출동노무(${cdGuide.zoneSummaries.length>1?`<code>−10%</code>`:'단일 0%'}) / <b>② 절감 비대상(100% 유지)</b>: 주자재·가공할증 10%·<b>습식/앵커 천공 외주·비트 마모(${drillSummaryG})</b>·정착자재·공구손료·현장 필수인력(${cdGuide.zoneSummaries.length}개 구역).</div>`
             :'';
           const feeEditorHtml=estimate.isRightCurb?rightFeeEditor(estimate.rightQuoteObj):'';
           contents=combGuideHtml+quoteDetailForm(ledger,zone,key,proofCtx)+feeEditorHtml+
@@ -38316,7 +38766,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
             contents+='<p>'+curbChecks(estimate.rightQuoteObj.zone)+'</p>';
           }else if(zone==='combined'&&estimate.combinedDetail){
             const d=estimate.combinedDetail;
-            contents+='<p><strong>①~⑤ 개별 단독 시공 5구역 합계:</strong> 직접비 ₩ '+won3(d.sepDirect)+' (총액 ₩ '+won3(d.sepTotal)+') → <strong>①+②+③+④+⑤ 합동 시공:</strong> 직접비 ₩ '+won3(d.combDirect)+' (공용장비·공도구·6m정척 네스팅 <b>-₩ '+won3(d.directSavings)+' 절감</b>) + 5구역 법정 간접비(7종) ₩ '+won3(d.combInd)+' = <b>'+estimate.amountNum+'</b> (총액 대비 '+(d.netSavings>=0?'-₩ ':'+₩ ')+won3(Math.abs(d.netSavings))+').</p>';
+            const cLbl=d.combinedLabel||'구역①~⑤ 합동';
+            const cShort=d.combinedShort||'①~⑤';
+            contents+='<p><strong>'+cShort+' 개별 단독 시공 '+d.zoneSummaries.length+'구역 합계:</strong> 직접비 ₩ '+won3(d.sepDirect)+' (총액 ₩ '+won3(d.sepTotal)+') → <strong>'+cLbl+':</strong> 직접비 ₩ '+won3(d.combDirect)+' (공용장비·공도구·6m정척 네스팅 <b>-₩ '+won3(d.directSavings)+' 절감</b>) + 선택 구역 법정 간접비(7종) ₩ '+won3(d.combInd)+' = <b>'+estimate.amountNum+'</b> (총액 대비 '+(d.netSavings>=0?'-₩ ':'+₩ ')+won3(Math.abs(d.netSavings))+').</p>';
           }
         }else if(tab===4){
           if(estimate.isRightCurb){
@@ -38325,14 +38777,17 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
             const d=estimate.combinedDetail;
             const combZones=d.zoneSummaries.map(z=>({id:z.id,label:z.label}));
             const zoneBoms=d.zoneSummaries.map(z=>{
-              const tbl=curbs[z.id]?rightQuoteBom(rightQuote(key,curbs[z.id]),{withDrawing:false}):quoteBillOfMaterials(z.id,key,{withDrawing:false});
-              return '<div class="mb-3 pb-2 border-b border-slate-800"><div class="flex items-center justify-between gap-2 mb-1.5"><span class="text-xs font-extrabold text-cyan-300">▸ '+z.label+'</span><button type="button" class="btn-bom-comb-zone px-2 py-0.5 rounded bg-sky-900/70 hover:bg-sky-800 text-sky-200 border border-sky-500/60 text-[10.5px] font-bold" data-bom-zone="'+z.id+'" data-bom-method="'+key+'">📐 이 구역 근거도면 우측 대조</button></div>'+tbl+'</div>';
+              const zKey=z.methodKey||key;
+              const tbl=curbs[z.id]?rightQuoteBom(rightQuote(zKey,curbs[z.id]),{withDrawing:false}):quoteBillOfMaterials(z.id,zKey,{withDrawing:false});
+              return '<div class="mb-3 pb-2 border-b border-slate-800"><div class="flex items-center justify-between gap-2 mb-1.5"><span class="text-xs font-extrabold text-cyan-300">▸ '+z.label+' ('+z.methodLetter+'공법)</span><button type="button" class="btn-bom-comb-zone px-2 py-0.5 rounded bg-sky-900/70 hover:bg-sky-800 text-sky-200 border border-sky-500/60 text-[10.5px] font-bold" data-bom-zone="'+z.id+'" data-bom-method="'+zKey+'">📐 이 구역 근거도면 우측 대조</button></div>'+tbl+'</div>';
             }).join('');
             const leftHtml=stsAllowanceRationaleHtml(estimate.stock,{
               isCombined:true,sepOrderBars:d.sepOrderBars,savedBars:d.savedBars,
               savedKg:d.savedStockKg,savedCost:d.saveNestingMat
             })+zoneBoms;
-            contents=wrapBomWithDrawingLayout(leftHtml, bomCombinedDrawingZone, key, {combinedZones:combZones});
+            const safeBomZ=combZones.some(z=>z.id===bomCombinedDrawingZone)?bomCombinedDrawingZone:(combZones[0]?.id||'ramp');
+            const drawMethod=(d.zoneSummaries.find(z=>z.id===safeBomZ)?.methodKey)||(METHOD_CONFIG[key]?key:'prefab');
+            contents=wrapBomWithDrawingLayout(leftHtml, safeBomZ, drawMethod, {combinedZones:combZones});
           }else{
             const leftHtml=contexts.map(id=>quoteBillOfMaterials(id,key,{withDrawing:false})).join('')+
               '<details><summary>부재·공정 비용의 단위 환산</summary>'+contexts.map((id,i)=>{
@@ -38582,13 +39037,16 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         }
         if (prefabSwitchBtn) prefabSwitchBtn.textContent='B-코어+조립(최적안)';
       } else if (isCombined) {
-        if (titleEl) titleEl.textContent = '📑 [구역 ①+②+③+④+⑤ 전 구역 합동] 공용 장비·공도구·6m 정척 통합 절감 견적서';
-        if (subEl) subEl.textContent = '5개 구역 일괄 시공 기준 · 개별 단독 발주 5구역 합계 대비 공용장비·6m정척 네스팅 절감';
+        const combIds = getActiveCombinedZoneIds();
+        const cLbl = formatCombinedZoneLabel(combIds);
+        const nZ = combIds.length;
+        if (titleEl) titleEl.textContent = `📑 [${cLbl.full}] 공용 장비·공도구·6m 정척 통합 절감 견적서`;
+        if (subEl) subEl.textContent = `선택 ${nZ}개 구역(${cLbl.short}) 일괄 시공 기준 · 개별 단독 합계 대비 공용장비·6m정척 네스팅 절감`;
         if (pillEl) {
-          pillEl.textContent = '①~⑤ 전 구역 합동 · 공용절감';
+          pillEl.textContent = `${cLbl.short} 합동 · 공용절감`;
           pillEl.className = 'px-2 py-0.5 rounded text-[10px] font-extrabold bg-indigo-500/30 text-indigo-200 border border-indigo-400/60';
         }
-        if (prefabSwitchBtn) prefabSwitchBtn.textContent = 'B-코어+조립(①~⑤합동)';
+        if (prefabSwitchBtn) prefabSwitchBtn.textContent = `B-코어+조립(${cLbl.short}합동)`;
       } else if (isLeft) {
         if (titleEl) titleEl.textContent = '📑 [구역 ② 분리] 좌측 개구부 석재턱 상단 STS304 난간대 공식 견적서';
         if (subEl) subEl.textContent = '구역② 독립 견적 · 원안 단가와 현재 설계 물량 연동';
@@ -38608,8 +39066,8 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       }
 
 
-      const targetMethod = isRight ? isRight.spec.railMethod : isCombined ? (state.combinedEstMethod || state.constructionMethod) : (isLeft ? state.leftRailMethod : state.constructionMethod);
-      syncEstimateActiveMethod(targetMethod, true);
+      const targetMethod = isRight ? isRight.spec.railMethod : isCombined ? ((typeof summaryCombinedMethod !== 'undefined' && summaryCombinedMethod) ? summaryCombinedMethod : null) : (isLeft ? state.leftRailMethod : state.constructionMethod);
+      syncEstimateActiveMethod(targetMethod, true, isCombined ? { useSummarySync: typeof summaryCombinedMethod === 'undefined' || summaryCombinedMethod === null } : {});
       activateEstTab(activeEstimateTab);
       if (sync3DZone && !isCombined) switchActiveRailingZone(state.activeEstimateZone, false);
     }
