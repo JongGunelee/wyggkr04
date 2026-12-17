@@ -21615,6 +21615,41 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
     let cameraObstacles = [];
     let keyPlanBuildingFootprint=[];
     let siteCameraSurface = null;
+    // (제119장) 이 다각형은 아스팔트 메시와 동일한 실물 외곽이며 평면 탐색에 사용한다.
+    const ASPHALT_NAVIGATION_PERIMETER = Object.freeze([
+      [25.3,24.63],[22.5,27.63],[-51.14,27.63],[-51.14,-39.9],
+      [-47.94,-42.1],[22.5,-42.1],[25.3,-39.1],[25.3,-14.6]
+    ]);
+    // 기준 입면 카메라(HOME_VIEW z=65.54m)를 살려 건물·주차장·진입로가
+    // 한 화면에 들어오도록 투시 카메라에만 북측 여유를 준다. 지표·평면은 원 경계를 유지.
+    const CAMERA_NAVIGATION_PERIMETER = Object.freeze([
+      [25.3,24.63],[22.5,27.63],[22.5,68],[-51.14,68],[-51.14,-39.9],
+      [-47.94,-42.1],[22.5,-42.1],[25.3,-39.1],[25.3,-14.6]
+    ]);
+    const ASPHALT_NAVIGATION_MARGIN_M = 0.04;
+    const _asphaltClampPoint = new THREE.Vector3();
+
+    function clampPointToAsphalt(point, perimeter=ASPHALT_NAVIGATION_PERIMETER) {
+      const x=point.x,z=point.z,poly=perimeter;
+      let inside=false,nearestDistanceSq=Infinity,nearestX=x,nearestZ=z;
+      let centroidX=0,centroidZ=0;
+      for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+        const [xi,zi]=poly[i],[xj,zj]=poly[j];
+        centroidX+=xi;centroidZ+=zi;
+        if(((zi>z)!==(zj>z))&&(x<(xj-xi)*(z-zi)/(zj-zi)+xi))inside=!inside;
+        const dx=xj-xi,dz=zj-zi,lenSq=dx*dx+dz*dz;
+        const t=lenSq>0?THREE.MathUtils.clamp(((x-xi)*dx+(z-zi)*dz)/lenSq,0,1):0;
+        const px=xi+dx*t,pz=zi+dz*t,distSq=(x-px)**2+(z-pz)**2;
+        if(distSq<nearestDistanceSq){nearestDistanceSq=distSq;nearestX=px;nearestZ=pz;}
+      }
+      centroidX/=poly.length;centroidZ/=poly.length;
+      const marginSq=ASPHALT_NAVIGATION_MARGIN_M**2;
+      if(inside&&nearestDistanceSq>=marginSq)return false;
+      const dx=centroidX-nearestX,dz=centroidZ-nearestZ,len=Math.hypot(dx,dz)||1;
+      point.x=nearestX+dx/len*ASPHALT_NAVIGATION_MARGIN_M;
+      point.z=nearestZ+dz/len*ASPHALT_NAVIGATION_MARGIN_M;
+      return Math.abs(point.x-x)>1e-7||Math.abs(point.z-z)>1e-7;
+    }
 
     function getAsphaltGroundY(x, z) {
       const y = siteCameraSurface ? siteCameraSurface(x, z) : -0.002;
@@ -21674,6 +21709,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const isPureOrbit = !presetJump && targetDeltaSq < 1e-10 && prevDist > 1e-4 && Math.abs(curDistBeforeClamp - prevDist) < Math.max(0.015, prevDist * 0.012);
 
       let changed=false;
+      // 드래그·궤도·팬·보행·프리셋의 공통 경계. 구역 단면 모드도 대지 외곽 밖으로 이탈하지 않는다.
+      if(clampPointToAsphalt(position,CAMERA_NAVIGATION_PERIMETER))changed=true;
+      if(clampPointToAsphalt(target))changed=true;
       if (!inSection && !position.equals(lastExteriorPosition)) {
         let travel=1;
         const clearEndpoint = presetJump && cameraObstacles.every(volume=>cameraObstacleEntry(position,position,volume)===1);
@@ -31989,7 +32027,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       // - 엑셀 내부 [견적갑지] C4·E4 또는 [전체구역총괄] 선택(☑/☐)·적용공법(A~D) 변경 시 가변 합동 명칭·금액 자동 연동
       // =========================================================================
       const coverTitle=(scopeLabel?scopeLabel+' ':'현관 계단 측면 난간대 ')+'STS304 난간대 공식 견적서 (갑지)';
-      const cover=make('견적갑지',coverTitle,data.date+' 기준 | VAT 별도 · Fee 제외 | 구역(C4)·공법(E4)·시장할증(F30) 및 전체구역총괄 선택(☑/☐) 변경 시 전 시트 자동 연동 재계산',
+      const cover=make('견적갑지',coverTitle,data.date+' 기준 | VAT 별도 · Fee 제외 | 검토 구역(C4)은 31개 단일·다중 구역 조합 중 선택 · 공법(E4)·시장할증(F30) 전 시트 연동',
         ['NO','비목 (품명)','산출 근거 및 적용 요율','기준액 (원)','적용 요율','금액 (원)','비고 (구성비)'],
         [8,24,44,16,13,18,16],{customLayout:true,landscape:false,freezeRow:0,autoFilter:false});
       const detail=make('견적내역','상세 견적 내역서 (선택 구역·공법 전용)','선택한 구역·공법의 재료비·노무비·경비 내역 및 합계만 표시합니다.',
@@ -31998,7 +32036,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const unit=make('일위대가','일위대가 · 표준품셈 · MD(공량) 유도 근거 (선택 구역·공법 전용)','선택한 구역·공법의 표준품셈·MD 공량 및 단가 산출 근거만 표시합니다.',
         ['구역','공법','비목','품목 및 규격','단위','수량(공량)','단가','확정액','산출 금액','적용 품셈 기준 (조항·출처)','MD(공량)·물량 유도산식 및 수치 대입','작업시간(분)','작업시간(시간)','단가 출처'],
         [18,8,10,46,8,11,13,13,14,42,58,13,12,30],{hideColA:true,dynamicSub:true,autoFilter:false});
-      const bom=make('BOM','3D 모델 실측 검증 물량산출서 (BOM) 및 물량산출근거 도면 (선택 구역·공법 전용)','좌측(B:N) 선택 구역·공법 물량산출서와 우측(P:Y) 물량산출근거 도면·용접/조립 포인트를 1:1 수식으로 대조합니다.',
+      const bom=make('BOM','3D 모델 실측 검증 물량산출서 (BOM) 및 물량산출근거 도면 (선택 구역·공법 전용)','좌측(B:N) 물량표는 모든 선택 구역·공법을 합산 표시하고 우측(P:Y) 도면은 선택 구역 중 첫 구역의 대표 형상을 표시합니다.',
         ['구역','공법','부재·공종','규격','외경(mm)','두께(mm)','수량(본/개)','단위길이/물량','총 물량','단위','단위중량(kg/m)','산출중량(kg)','3D 모델 실측 검증 근거'],
         [18,8,26,34,10,10,11,12,12,8,14,13,44],{hideColA:true,dynamicSub:true,autoFilter:false});
       const indirectSheet=make('간접비명세','법정 간접공사비 7종 명세 (선택 구역·공법 전용)','선택한 구역·공법의 법정 간접비 7종 산출 내역만 표시합니다.',
@@ -32040,11 +32078,16 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const dbDrawImg=make('_DB_도면','마스터 도면 이미지 DB (24조합)','숨김 동적 도면 DB',
         ['조회키','도면 이미지'],[28,118],{customLayout:true,hidden:true,autoFilter:false,freezeRow:0,noGrid:true});
       const dbNesting=make('_DB_합동네스팅','마스터 6m 정척 가변 네스팅·노무·장비 DB (242조합)','숨김 가변 합동 DB',
-        ['네스팅키','개별본수','합동본수','절감본수','절감중량(kg)','네스팅절감(원)','','구역공법키','설치직접노무비','코어여부','앙커여부','용접장비단가'],
-        [12,10,10,10,14,16,4,24,16,10,10,14],{customLayout:true,hidden:true,autoFilter:false,freezeRow:0});
+        ['네스팅키','개별본수','합동본수','절감본수','절감중량(kg)','네스팅절감(원)','','구역공법키','설치직접노무비','코어여부','앙커여부','용접장비단가','검토 구역 선택 목록'],
+        [12,10,10,10,14,16,4,24,16,10,10,14,24],{customLayout:true,hidden:true,autoFilter:false,freezeRow:0});
+      const zoneChoiceLabels=[];
+      for(let mask=1;mask<32;mask++){
+        const ids=COMBINED_ZONE_ORDER.filter((_,i)=>(mask&(1<<i))!==0);
+        zoneChoiceLabels.push(ids.length===1?estimateZoneName(ids[0]):formatCombinedZoneLabel(ids).full);
+      }
       dbNesting.rows.push({r:1,ht:20,items:[
         st('네스팅키','TH'),st('개별본수','TH'),st('합동본수','TH'),st('절감본수','TH'),st('절감중량(kg)','TH'),st('네스팅절감(원)','TH'),
-        null,st('구역공법키','TH'),st('설치직접노무비','TH'),st('코어여부','TH'),st('앙커여부','TH'),st('용접장비단가','TH')
+        null,st('구역공법키','TH'),st('설치직접노무비','TH'),st('코어여부','TH'),st('앙커여부','TH'),st('용접장비단가','TH'),st('검토 구역 선택 목록','TH')
       ]});
       const nestTotalRows=Math.max((data.combNestRows||[]).length,(data.zoneMethodMetaRows||[]).length);
       for(let ni=0;ni<nestTotalRows;ni++){
@@ -32055,9 +32098,17 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           nr?st(nr[3],'IN_NUM'):null,nr?st(nr[4],'IN_DEC'):null,nr?st(nr[5],'IN_NUM'):null,
           null,
           mr?st(mr[0],'TXT'):null,mr?st(mr[1],'IN_NUM'):null,mr?st(mr[2],'IN_NUM'):null,
-          mr?st(mr[3],'IN_NUM'):null,mr?st(mr[4],'IN_NUM'):null
+          mr?st(mr[3],'IN_NUM'):null,mr?st(mr[4],'IN_NUM'):null,zoneChoiceLabels[ni]?st(zoneChoiceLabels[ni],'TXT'):null
         ]});
       }
+
+      // C4 선택 구역 집합을 참조해 숨김 DB 행을 전부 선택 구역 기준으로 순번화한다.
+      const selectedZoneFlag=(zoneRef)=>'AND(ISERROR(SEARCH("합동",'+zoneRef+')),ISNUMBER(SEARCH(MID('+zoneRef+',3,1),ReviewZone)))';
+      const selectedDbRank=(row,{method=true}={})=>{
+        const prefix=method?'--($C$7:C'+row+'=ReviewMethod),':'';
+        const criteria=method?'AND('+selectedZoneFlag('B'+row)+',C'+row+'=ReviewMethod)':'('+selectedZoneFlag('B'+row)+')';
+        return 'IF('+criteria+',SUMPRODUCT('+prefix+'--ISERROR(SEARCH("합동",$B$7:B'+row+')),--ISNUMBER(SEARCH(MID($B$7:B'+row+',3,1),ReviewZone))),0)';
+      };
 
       // 1) 숨김 마스터 DB 채우기: _DB_일위대가 + _DB_간접비 + _DB_견적내역
       const bidMeta=new Map();
@@ -32107,7 +32158,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           const rateStyle=fee?'F_RATE':'IN_NUM';
           if(isInitBid)rankInitUnit++;
           groupCountUnit.set(gk,(groupCountUnit.get(gk)||0)+1);
-          dbUnit.colACells.push(fm('IF(AND(B'+r+'=DbReviewZone,C'+r+'=ReviewMethod),COUNTIFS($B$7:B'+r+',DbReviewZone,$C$7:C'+r+',ReviewMethod),0)',isInitBid?rankInitUnit:0,'DEF'));
+          dbUnit.colACells.push(fm(selectedDbRank(r),isInitBid?rankInitUnit:0,'DEF'));
           dbUnit.rows.push([
             st(bid.label,'TXT'),st(bid.method,'TXT_C'),st(line.type,'TXT_C'),
             st(line.name+' / '+line.spec,'WRAP'),st(line.unit,'TXT_C'),qtyCell,
@@ -32121,7 +32172,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
             const ir=dbIndirect.rows.length+7;
             if(isInitBid)rankInitInd++;
             groupCountInd.set(gk,(groupCountInd.get(gk)||0)+1);
-            dbIndirect.colACells.push(fm('IF(AND(B'+ir+'=DbReviewZone,C'+ir+'=ReviewMethod),COUNTIFS($B$7:B'+ir+',DbReviewZone,$C$7:C'+ir+',ReviewMethod),0)',isInitBid?rankInitInd:0,'DEF'));
+            dbIndirect.colACells.push(fm(selectedDbRank(ir),isInitBid?rankInitInd:0,'DEF'));
             dbIndirect.rows.push([
               st(bid.label,'TXT'),st(bid.method,'TXT_C'),st(canon,'TXT'),
               st(proof.standard+' ('+proof.mdFormula+')','WRAP'),
@@ -32146,7 +32197,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           const dr=dbDetail.rows.length+7;
           if(isInitBid)rankInitDetail++;
           groupCountDetail.set(gk,(groupCountDetail.get(gk)||0)+1);
-          dbDetail.colACells.push(fm('IF(AND(B'+dr+'=DbReviewZone,C'+dr+'=ReviewMethod),COUNTIFS($B$7:B'+dr+',DbReviewZone,$C$7:C'+dr+',ReviewMethod),0)',isInitBid?rankInitDetail:0,'DEF'));
+          dbDetail.colACells.push(fm(selectedDbRank(dr),isInitBid?rankInitDetail:0,'DEF'));
           dbDetail.rows.push(rowArr);
           return dr;
         };
@@ -32232,7 +32283,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           grpKg+=wtVal;
           if(isInitG)rankInitBom++;
           groupCountBom.set(k,(groupCountBom.get(k)||0)+1);
-          dbBom.colACells.push(fm('IF(AND(B'+r+'=DbReviewZone,C'+r+'=ReviewMethod),COUNTIFS($B$7:B'+r+',DbReviewZone,$C$7:C'+r+',ReviewMethod),0)',isInitG?rankInitBom:0,'DEF'));
+          dbBom.colACells.push(fm(selectedDbRank(r),isInitG?rankInitBom:0,'DEF'));
           dbBom.rows.push([
             st(item.zone,'TXT'),st(item.method,'TXT_C'),st(item.part,'TXT'),st(item.spec,'WRAP'),
             isPipe?st(item.dia,'IN_DEC'):null,isPipe?st(item.wall,'IN_DEC'):null,
@@ -32248,7 +32299,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         const bSub=dbBom.rows.length+7;
         if(isInitG)rankInitBom++;
         groupCountBom.set(k,(groupCountBom.get(k)||0)+1);
-        dbBom.colACells.push(fm('IF(AND(B'+bSub+'=DbReviewZone,C'+bSub+'=ReviewMethod),COUNTIFS($B$7:B'+bSub+',DbReviewZone,$C$7:C'+bSub+',ReviewMethod),0)',isInitG?rankInitBom:0,'DEF'));
+        dbBom.colACells.push(fm(selectedDbRank(bSub),isInitG?rankInitBom:0,'DEF'));
         dbBom.rows.push([
           st(zLabel,'SUB_L'),st(mLet,'SUB_C'),st('[소계] STS304 발주 총중량 (순중량+10%할증+6m정척)','SUB_L'),st('강관 + 베이스플레이트 + 10%할증 + 6m 정척 절단·자투리 합계','SUB_L'),
           null,null,null,null,null,st('kg','SUB_C'),null,
@@ -32296,7 +32347,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         const hitZone=(bid.label===initZoneLabel);
         const hitBoth=(hitZone&&bid.method===initMethodLetter);
         if(hitZone)rankInitMethod++;
-        dbMethods.colACells.push(fm('IF(B'+mr+'=DbReviewZone,COUNTIF($B$7:B'+mr+',DbReviewZone),0)',hitZone?rankInitMethod:0,'DEF'));
+        dbMethods.colACells.push(fm(selectedDbRank(mr,{method:false}),hitZone?rankInitMethod:0,'DEF'));
         dbMethods.rows.push([
           st(bid.label,'TXT'),st(bid.method,'TXT_C'),
           fm('IF(C'+mr+'=ReviewMethod,"★ 선택 적용","")',hitBoth?'★ 선택 적용':'','TXT_C'),
@@ -32314,7 +32365,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
         const cr=dbCompare.rows.length+7;
         if(hitBoth)rankInitCompare++;
-        dbCompare.colACells.push(fm('IF(AND(B'+cr+'=DbReviewZone,C'+cr+'=ReviewMethod),COUNTIFS($B$7:B'+cr+',DbReviewZone,$C$7:C'+cr+',ReviewMethod),0)',hitBoth?rankInitCompare:0,'DEF'));
+        dbCompare.colACells.push(fm(selectedDbRank(cr),hitBoth?rankInitCompare:0,'DEF'));
         dbCompare.rows.push([
           st(bid.label,'TXT'),st(bid.method,'TXT_C'),
           st(bid.baseHeight,'IN_NUM'),st(bid.curHeight,'IN_NUM'),
@@ -32327,7 +32378,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
         const ar=dbAudit.rows.length+7;
         if(hitBoth)rankInitAudit++;
-        dbAudit.colACells.push(fm('IF(AND(B'+ar+'=DbReviewZone,C'+ar+'=ReviewMethod),COUNTIFS($B$7:B'+ar+',DbReviewZone,$C$7:C'+ar+',ReviewMethod),0)',hitBoth?rankInitAudit:0,'DEF'));
+        dbAudit.colACells.push(fm(selectedDbRank(ar),hitBoth?rankInitAudit:0,'DEF'));
         dbAudit.rows.push([
           st(bid.label,'TXT'),st(bid.method,'TXT_C'),
           fm((bid.baseTotal??bid.total)+'+ROUND('+(bid.baseTotal??bid.total)+'*MarketMarkupRate,0)',bid.total,'F_NUM'),
@@ -32384,10 +32435,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         if(addTotalCF)visSheet.conditional.push({type:'expression',range:'B7:'+endDataCol+endDataRow,formula:'ISNUMBER(SEARCH("[합계]",$D7))',dxf:5});
       }
 
-      const maxDetailSlots=Math.max(...groupCountDetail.values(),12);
-      const maxUnitSlots=Math.max(...groupCountUnit.values(),24);
-      const maxBomSlots=Math.max(...groupCountBom.values(),26);
-      const maxIndSlots=Math.max(...groupCountInd.values(),8);
+      const maxSelectedGroupSlots=(counts,min)=>Math.max(...['A','B','C','D'].map(letter=>data.zones.reduce((sum,[,label])=>sum+(counts.get(label+'|'+letter)||0),0)),min);
+      const maxDetailSlots=maxSelectedGroupSlots(groupCountDetail,12);
+      const maxUnitSlots=maxSelectedGroupSlots(groupCountUnit,24);
+      const maxBomSlots=maxSelectedGroupSlots(groupCountBom,26);
+      const maxIndSlots=maxSelectedGroupSlots(groupCountInd,8);
       const maxDesignSlots=Math.max(data.design.length,10);
       const maxLawSlots=Math.max(...['A','B','C','D'].map(l=>data.law.filter(r=>r[1]===l).length),12);
 
@@ -32401,10 +32453,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         {addSubtotalCF:true});
       populateDynamicSheet(indirectSheet,dbIndirect,maxIndSlots,
         ['D_TXT','D_TXTC','D_TXT','D_WRAP','D_LNUM','D_RATE','D_LNUM','D_TXTC']);
-      populateDynamicSheet(methods,dbMethods,4,
+      populateDynamicSheet(methods,dbMethods,data.zones.length*4,
         ['D_TXT','D_TXTC','D_TXTC','D_LNUM','D_LNUM','D_NUM','D_NUM','D_PCT','D_TXTC','D_NUM','D_NUM','D_NUM','D_WRAP','D_TXTC','D_WRAP','D_WRAP']);
-      // 공법비교 하단(12~13행): 베이스플레이트(C·D) 제설제·갈바닉 부식 리스크 및 STS304/316(8T·고소12T) 변경 비용 심층 요약 (실시간 수식 연동)
-      methods.rowMinHeights=new Map([[11,8],[12,34],[13,34]]);
+      // 선택된 구역별 4공법 비교를 모두 표시한 뒤 공통 부식·보강 안내를 배치한다.
+      const methodNoteRow=7+data.zones.length*4+1;
+      methods.rowMinHeights=new Map([[methodNoteRow-1,8],[methodNoteRow,34],[methodNoteRow+1,34]]);
       methods.colACells.push(null,null,null);
       methods.rows.push(Array(16).fill(null));
       methods.rows.push([
@@ -32425,14 +32478,14 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         ),
         ...Array(15).fill(st('','NOTE'))
       ]);
-      methods.merges.push('B12:Q12','B13:Q13');
-      populateDynamicSheet(compare,dbCompare,1,
+      methods.merges.push('B'+methodNoteRow+':Q'+methodNoteRow,'B'+(methodNoteRow+1)+':Q'+(methodNoteRow+1));
+      populateDynamicSheet(compare,dbCompare,data.zones.length,
         ['D_TXT','D_TXTC','D_NUM','D_NUM','D_NUM','D_NUM','D_LNUM','D_NUM','D_PCT']);
       populateDynamicSheet(design,dbDesign,maxDesignSlots,
         ['D_TXT','D_TXT','D_TXTC','D_TXTC','D_TXTC']);
       populateDynamicSheet(legal,dbLegal,maxLawSlots,
         ['D_TXT','D_TXTC','D_TXTC','D_WRAP','D_WRAP','D_WRAP','D_TXTC','D_WRAP']);
-      populateDynamicSheet(audit,dbAudit,1,
+      populateDynamicSheet(audit,dbAudit,data.zones.length,
         ['D_TXT','D_TXTC','D_NUM','D_LNUM','D_NUM','D_TXTC','D_WRAP']);
 
       // 검산 시트 8행: 전체 숨김 DB 24조합 무결성 요약 1행 추가
@@ -32485,7 +32538,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       if(initDrawSum){
         bom.extraCols=[
           {width:3,header:''},
-          {width:12.2,header:'📐 물량산출근거 도면 (정면도·측면도) · 공법 형상 · 치수 · 규격 · 용접/조립 포인트 (ReviewZone·ReviewMethod 1:1 실시간 연동)'},
+          {width:12.2,header:'📐 대표 물량산출근거 도면 (정면도·측면도) · 선택 구역 중 첫 구역 형상 표시 · 전체 선택구역의 물량표는 좌측 연동'},
           {width:12.2,header:''},{width:12.2,header:''},{width:12.2,header:''},{width:12.2,header:''},
           {width:12.2,header:''},{width:12.2,header:''},{width:12.2,header:''},{width:12.2,header:''},{width:12.2,header:''}
         ];
@@ -32508,8 +32561,8 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
         // Row 7: 실시간 선택 상태 배너 (도면 이미지 + 하단 치수·규격·용접포인트 100% 동시 자동 전환)
         setSpan(7,14,23,fm(
-          '"📐 ["&ReviewZone&" · "&ReviewMethod&" 공법] 정면·측면 물량산출근거 도면 (구역·공법 변경 시 도면·수식 1:1 실시간 연동)"',
-          '📐 ['+initZoneLabel+' · '+initMethodLetter+' 공법] 정면·측면 물량산출근거 도면 (구역·공법 변경 시 도면·수식 1:1 실시간 연동)','CARD_H'
+          '"📐 ["&IF(RIGHT(ReviewZone,2)="합동",DbReviewZone,ReviewZone)&" · "&ReviewMethod&" 공법] 선택 구역 대표 정면·측면 도면 (다중 구역 선택 시 첫 구역 표시 · 전체 물량은 좌측 BOM에 반영)"',
+          '📐 ['+initZoneLabel+' · '+initMethodLetter+' 공법] 선택 구역 대표 정면·측면 도면 (전체 선택구역 물량은 좌측 BOM에 반영)','CARD_H'
         ));
         bom.rowMinHeights.set(7,24);
 
@@ -32679,10 +32732,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         const bMatch=data.bids.find(b=>b.zone===zId&&b.method===zMethLet)||data.bids.find(b=>b.zone===zId&&b.selected);
         const m=bMatch?bidMeta.get(bMatch.zone+bMatch.key):null;
         const initStateTxt=(!isChk&&Object.values(zoneSelMap).some(Boolean)&&!Object.values(zoneSelMap).every(Boolean))?'합동 제외':(zLabel===initZoneLabel?'★ 현재 검토 중':'비교 대기');
+        const zoneMark=zLabel.match(/[①②③④⑤]/)?.[0]||'';
         summarySheet.rows.push([
-          st(isChk?'☑':'☐','IN_TXT'),
+          fm('IF(ISNUMBER(SEARCH("'+zoneMark+'",ReviewZone)),"☑","☐")',isChk?'☑':'☐','IN_TXT'),
           st(zLabel,'TXT'),
-          st(zMethLet,'IN_TXT'),
+          fm('IF(B'+sr+'="☑",ReviewMethod,"'+zMethLet+'")',zMethLet,'IN_TXT'),
           fm(sumIfUZ('C'+sr,'D'+sr,'재료'),m?m.sums.재료:0,'L_NUM'),
           fm(sumIfUZ('C'+sr,'D'+sr,'노무'),m?m.sums.노무:0,'L_NUM'),
           fm(sumIfUZ('C'+sr,'D'+sr,'경비'),m?m.sums.경비:0,'L_NUM'),
@@ -32786,7 +32840,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       // 견적갑지 하단 특기사항 및 표시 시트 10종 바로가기 목차 (숨김 _DB_* 시트 제외)
       addCover([],8);
       const noteR=cover.rows.length+2;
-      addCover([st('※ 특기사항: 본 워크북은 최초 열기 시 앱에서 선택된 구역·공법·Summary 체크 선택만 전 시트에 표시합니다. [견적갑지] C4·E4 드롭다운 또는 [전체구역총괄] 선택(☑/☐)·적용 공법(A~D)을 변경하면 12행 가변 합동 명칭(예: 구역①~② 합동)과 모든 금액이 즉시 연동 재계산됩니다.','NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE')],34);
+      addCover([st('※ 검토 구역(C4) 목록에서 구역 1개 또는 다중 구역 조합을 선택하면 선택 구역 체크·견적·BOM·내역·일위대가·법령·검산이 갱신됩니다. 단일 Excel 데이터 유효성 목록은 한 번에 한 항목만 선택할 수 있어 31개 조합을 목록에 제공합니다. 공법(E4)과 시장할증(F30)도 연동 계산됩니다.','NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE')],34);
       cover.merges.push('B'+noteR+':H'+noteR);
       const stsAlertR=cover.rows.length+2;
       const initStsUp=selected.stsUpgrade;
@@ -32795,7 +32849,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         :'✅ [부식·내구성 안내] 습식 코어 매립 공법(A·B)은 노출 베이스플레이트가 없어 제설제·갈바닉 부식 녹물 위험이 원천 배제됩니다 (C·D 베이스플레이트 STS304 8T/12T · STS316 8T/12T 변경 시 추가비용·비용역전은 [공법비교] 시트 참조).';
       addCover([
         fm(
-          'IF(OR(ReviewMethod="C",ReviewMethod="D"),"⚠️ [베이스플레이트 공법 부식·숨은비용 경고] 현행 "&ReviewMethod&"공법은 일반 도금 베이스 기준이며 옥외 빗물·제설제(염화칼슘) 노출 시 갈바닉 부식·녹물 유출 위험이 큽니다. 내식 베이스("&INDEX(\'공법비교\'!$J$7:$J$10,MATCH(ReviewMethod,\'공법비교\'!$C$7:$C$10,0))&") 변경 시 +"&TEXT(INDEX(\'공법비교\'!$K$7:$K$10,MATCH(ReviewMethod,\'공법비교\'!$C$7:$C$10,0)),"#,##0")&"원 증가 → 총 "&TEXT(INDEX(\'공법비교\'!$L$7:$L$10,MATCH(ReviewMethod,\'공법비교\'!$C$7:$C$10,0)),"#,##0")&"원 (B 대비 "&TEXT(INDEX(\'공법비교\'!$M$7:$M$10,MATCH(ReviewMethod,\'공법비교\'!$C$7:$C$10,0)),"+#,##0;-#,##0;0")&"원) — 상세는 [공법비교] 시트 참조","✅ [부식·내구성 안내] 습식 코어 매립 공법(A·B)은 노출 베이스플레이트가 없어 제설제·갈바닉 부식 녹물 위험이 원천 배제됩니다 (C·D 베이스플레이트 STS304 8T/12T · STS316 8T/12T 변경 시 추가비용·비용역전은 [공법비교] 시트 참조).")',
+          'IF(OR(ReviewMethod="C",ReviewMethod="D"),"⚠️ [베이스플레이트 공법 부식·숨은비용 경고] 현행 "&ReviewMethod&"공법은 일반 도금 베이스 기준이며 옥외 빗물·제설제(염화칼슘) 노출 시 갈바닉 부식·녹물 유출 위험이 큽니다. 내식 베이스("&INDEX(\'공법비교\'!$J$7:$J$26,MATCH(ReviewMethod,\'공법비교\'!$C$7:$C$26,0))&") 변경 시 +"&TEXT(INDEX(\'공법비교\'!$K$7:$K$26,MATCH(ReviewMethod,\'공법비교\'!$C$7:$C$26,0)),"#,##0")&"원 증가 → 총 "&TEXT(INDEX(\'공법비교\'!$L$7:$L$26,MATCH(ReviewMethod,\'공법비교\'!$C$7:$C$26,0)),"#,##0")&"원 (B 대비 "&TEXT(INDEX(\'공법비교\'!$M$7:$M$26,MATCH(ReviewMethod,\'공법비교\'!$C$7:$C$26,0)),"+#,##0;-#,##0;0")&"원) — 상세는 [공법비교] 시트 참조","✅ [부식·내구성 안내] 습식 코어 매립 공법(A·B)은 노출 베이스플레이트가 없어 제설제·갈바닉 부식 녹물 위험이 원천 배제됩니다 (C·D 베이스플레이트 STS304 8T/12T · STS316 8T/12T 변경 시 추가비용·비용역전은 [공법비교] 시트 참조).")',
           initAlertTxt,'NOTE'
         ),
         pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE'),pad('NOTE')
@@ -32815,21 +32869,21 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       }
 
       cover.validations.push(
-        {sqref:'C4',formula:'ZoneChoices',title:'구역 선택',msg:'목록에서 검토할 구역을 선택하면 전 시트가 해당 구역만 표시합니다.'},
+        {sqref:'C4',formula:'ZoneChoices',title:'구역 선택',msg:'단일 구역 또는 여러 구역 조합을 선택하면 전 시트의 선택 범위와 금액이 함께 갱신됩니다.'},
         {sqref:'E4',formula:'"A,B,C,D"',title:'공법 선택',msg:'A, B, C, D 중 공법을 선택하면 전 시트가 해당 공법만 표시합니다.'},
         {sqref:'F30',type:'decimal',min:0,max:1,title:'시장 편차 할증 요율 (수정·삭제)',msg:'0%~100% 범위로 입력하세요 (예: 0.15 = 15%, 0 또는 삭제 시 할증 0%로 전 시트 자동 재계산).'}
       );
 
       // Conditional Formatting across visible sheets
       methods.conditional.push(
-        {type:'expression',range:'B7:Q10',formula:'$C7=ReviewMethod',dxf:1},
-        {range:'H7:H10',operator:'lessThanOrEqual',formula:'0',dxf:1},
-        {range:'H7:H10',operator:'greaterThan',formula:'0',dxf:0},
-        {range:'K7:K10',operator:'greaterThan',formula:'0',dxf:2},
-        {range:'M7:M10',operator:'greaterThan',formula:'0',dxf:0},
-        {range:'M7:M10',operator:'lessThanOrEqual',formula:'0',dxf:1},
-        {range:'O7:O10',operator:'equal',formula:'"미채택"',dxf:0},
-        {range:'O7:O10',operator:'equal',formula:'"조건부 채택"',dxf:1},
+        {type:'expression',range:'B7:Q26',formula:'$C7=ReviewMethod',dxf:1},
+        {range:'H7:H26',operator:'lessThanOrEqual',formula:'0',dxf:1},
+        {range:'H7:H26',operator:'greaterThan',formula:'0',dxf:0},
+        {range:'K7:K26',operator:'greaterThan',formula:'0',dxf:2},
+        {range:'M7:M26',operator:'greaterThan',formula:'0',dxf:0},
+        {range:'M7:M26',operator:'lessThanOrEqual',formula:'0',dxf:1},
+        {range:'O7:O26',operator:'equal',formula:'"미채택"',dxf:0},
+        {range:'O7:O26',operator:'equal',formula:'"조건부 채택"',dxf:1},
         {type:'expression',range:'B12:Q12',formula:'TRUE',dxf:2}
       );
       compare.conditional.push({range:'I7:I7',operator:'notEqual',formula:'0',dxf:2});
@@ -32862,10 +32916,10 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
       const definedNames={
         ReviewZone:"'견적갑지'!$C$4",
-        DbReviewZone:'IF(RIGHT(ReviewZone,2)="합동","'+initCombLabel+'",ReviewZone)',
+        DbReviewZone:'IF(RIGHT(ReviewZone,2)="합동",IFERROR(INDEX(\'전체구역총괄\'!$C$7:$C$11,MATCH("☑",\'전체구역총괄\'!$B$7:$B$11,0)),ReviewZone),ReviewZone)',
         ReviewMethod:"'견적갑지'!$E$4",
         MarketMarkupRate:"'견적갑지'!$F$30",
-        ZoneChoices:"'전체구역총괄'!$C$"+zoneListStart+":$C$"+zoneListEnd,
+        ZoneChoices:"'_DB_합동네스팅'!$N$2:$N$32",
         DirectCostTotal:"'견적갑지'!$G$16",
         IndirectCostTotal:"'견적갑지'!$G$20",
         EstimateTotal:"'견적갑지'!$E$12",
@@ -33102,7 +33156,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         }
       }
       const assets=[];
-      const batchSize=6;
+      const batchSize=8;
       for(let i=0;i<tasks.length;i+=batchSize){
         const slice=tasks.slice(i,i+batchSize);
         const done=await Promise.all(slice.map(async t=>{
@@ -43898,6 +43952,13 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const center = _sitePlanCenter;
       clampSitePlanShift();
       const [dx,dz] = sitePlanOffset;
+      // 평면 팬·핀치 줌 앵커 이동도 실제 아스팔트 지표면 안에서만 허용한다.
+      const offsetX=dx*size.x*.22,offsetZ=dz*size.z*.22;
+      _asphaltClampPoint.set(center.x+offsetX+planShift.x,0,center.z+offsetZ+planShift.z);
+      if(clampPointToAsphalt(_asphaltClampPoint)){
+        planShift.x+=_asphaltClampPoint.x-(center.x+offsetX+planShift.x);
+        planShift.z+=_asphaltClampPoint.z-(center.z+offsetZ+planShift.z);
+      }
       const shiftX = dx*size.x*.22+planShift.x, shiftZ = dz*size.z*.22+planShift.z;
       const c = Math.cos(sitePlanAngle), s = Math.sin(sitePlanAngle);
       const halfX = size.x*.54, halfZ = size.z*.54;
