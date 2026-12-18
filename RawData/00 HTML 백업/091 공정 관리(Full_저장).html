@@ -62731,7 +62731,19 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
             let data = (typeof window.getFilteredProjectData === 'function')
                 ? window.getFilteredProjectData()
                 : (window._viewFilterActive && window._viewFilteredData ? window._viewFilteredData : (window.projectData || []));
-            if (window.YearContext) data = window.YearContext.scope(data, yearBasis);
+            if (window.YearContext) {
+                const context = window.YearContext;
+                const scoped = context.scope(data, yearBasis);
+                const year = yearBasis === 'review' && context.getViewState().year;
+                if (typeof year === 'number' && scoped.length < data.length) {
+                    const included = new Set(scoped);
+                    for (const project of data) {
+                        if (!project.customFields?.[context.carryKey] || included.has(project)) continue;
+                        if (context.carryState(project)?.transfers?.some(e => e.action !== 'move' && e.to === year)) scoped.push(project);
+                    }
+                }
+                data = scoped;
+            }
 
             // [DEBUG] \ub370\uc774\ud130 \uc18c\uc2a4 \ud655\uc778
             if (window.__GANTT_FILTER_DEBUG__) {
@@ -64361,13 +64373,13 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
 
 
         const carryLabels = {
-            confirmed: '당년 확정', pending: '정산 대기', reserved: '이월 예정',
-            planned: '미래 계획', received: '전년 유입', incoming: '받을 예정', sent: '보낸 이력',
+            confirmed: '당년 확정', pending: '정산 대기', reserved: '이월 예정', sent: '이월 확정',
+            planned: '미래 계획', received: '전년 이월 확정 유입', incoming: '받을 예정',
             movedOut: '다른 연도로 이동', movedIn: '다른 연도에서 이동',
             unknown: '귀속 확인 필요'
         };
         const carryOrder = Object.keys(carryLabels);
-        let carryReviewExpanded = false;
+        const carryHistoryBuckets = new Set(['sent', 'received']);
         const carrySummaryCache = new WeakMap();
 
         function carryText(tag, className, value = '') {
@@ -64383,8 +64395,7 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
 
         function carrySummary(data, state) {
             const context = window.YearContext;
-            const review = carryReviewExpanded || (state.year === state.currentYear && context.isReviewSeason());
-            const key = [state.year, state.currentYear, state.includeOpen, state.generation, review].join('|');
+            const key = [state.year, state.currentYear, state.includeOpen, state.generation].join('|');
             const cached = carrySummaryCache.get(data);
             if (cached?.key === key) return cached;
             const groups = { customer: new Map(), center: new Map() };
@@ -64421,15 +64432,20 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                     const bucket = status.kind === 'settled' ? 'confirmed' : status.kind === 'planned' ? 'planned' :
                         history?.reservation ? 'reserved' : 'pending';
                     add({ ...row, bucket, financial: true, year: status.year });
-                    const inlet = history?.transfers?.at(-1);
-                    if (state.year !== 'all' && inlet?.action !== 'move' && inlet?.to === state.year) {
-                        add({ ...row, bucket: 'received', financial: false, year: inlet.from });
-                    }
                 } else if (status.kind === 'unknown') {
                     add({ ...row, bucket: 'unknown', financial: false, year: null });
                 }
-                for (const event of context.references(project, state.year)) {
-                    add({ ...row, ...event, financial: false, year: event.bucket === 'sent' || event.bucket === 'movedOut' ? event.to : event.from });
+                // Event IDs identify ledger entries, never projects. Use the same snapshot at both ends.
+                function addReference(event, bucket) {
+                    add({ ...row, bucket, financial: false, from: event.from, to: event.to,
+                        action: event.action, at: event.at, po: event.po,
+                        customer: event.customer || row.customer, center: event.center || row.center });
+                }
+                for (const event of context.references(project, state.year)) addReference(event, event.bucket);
+                for (const event of history?.transfers || []) {
+                    if (event.action === 'move') continue;
+                    if (state.year === 'all') addReference(event, 'sent');
+                    else if (event.to === state.year) addReference(event, 'received');
                 }
             }
             const summary = { key, groups, rows };
@@ -64441,14 +64457,17 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
             if (!container) return false;
             const context = window.YearContext;
             const view = context.getViewState();
-            const year = view.currentYear;
+            const year = view.year;
             const alerts = new Set();
             for (const project of data) {
                 if (!project.customFields?.[context.carryKey]) continue;
                 const history = context.carryState(project);
                 function mark(event) {
-                    if (event?.from === year && event.to === year + 1)
-                        alerts.add(event[axis] || context.projectGroup(project, axis));
+                    if (!event || event.action === 'move') return;
+                    if (year === 'all' || event.from === year || event.to === year) {
+                        const group = context.projectGroup(project, axis);
+                        alerts.add(event.action === 'reserve' ? group : event[axis] || group);
+                    }
                 }
                 mark(history?.reservation);
                 history?.transfers?.forEach(mark);
@@ -64547,16 +64566,17 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
             const year = state.year === 'all' ? '전체 기간' : state.year + '년';
             const groupTitle = name + ' · ' + year;
             const group = groups[axis].get(name);
-            const matching = rows.filter(row => row.financial && row[axis] === name);
+            const matching = rows.filter(row => row[axis] === name);
             const empty = {po: 0, count: 0};
             const confirmed = group?.buckets.confirmed || empty;
             const pending = group?.buckets.pending || empty;
             const reserved = group?.buckets.reserved || empty;
             const title = carryText('h3', '', groupTitle);
             const stats = carryText('div', 'carry-overview-stats');
-            const note = carryText('p', 'year-modal-note', state.includeOpen || state.year === 'all'
-                ? '이월 예정은 정산 대기 중 예약한 금액입니다. 총 PO에 다시 합산하지 않습니다.'
-                : '진행·정산 대기 제외 설정이 적용된 요약입니다.');
+            const note = carryText('p', 'year-modal-note', (state.includeOpen || state.year === 'all'
+                ? '이월 예정은 정산 대기에 포함됩니다. '
+                : '진행·정산 대기는 제외했습니다. ') +
+                '이월 확정은 인계 당시 PO 기준입니다. 확정 이력은 총 PO에 더하지 않습니다.');
             const scroll = panel.closest('.year-modal-scroll');
 
             function restoreSummary(focusTarget = panel) {
@@ -64570,14 +64590,24 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                 ['총 PO', group?.total || empty, null],
                 [year + ' 확정', confirmed, ['confirmed']],
                 ['정산 대기', {po: pending.po + reserved.po, count: pending.count + reserved.count}, ['pending', 'reserved']],
-                [state.year === 'all' ? '이월 예정' : (state.year + 1) + '년 이월 예정', reserved, ['reserved']]
+                ...(state.year === 2199 ? [] : [
+                    [state.year === 'all' ? '이월 예정' : (state.year + 1) + '년 이월 예정', reserved, ['reserved']],
+                    [state.year === 'all' ? '이월 확정 · 전체 이력' : (state.year + 1) + '년 이월 확정', group?.buckets.sent || empty, ['sent']]
+                ]),
+                ...(typeof state.year === 'number' && state.year > 2000 ? [
+                    [(state.year - 1) + '년에서 이월 확정 유입', group?.buckets.received || empty, ['received']],
+                    ...(!group?.buckets.incoming ? [] : [[(state.year - 1) + '년에서 받을 예정', group.buckets.incoming, ['incoming']]])
+                ] : [])
             ]) {
                 const amount = carryAmount(value.po, value.count);
                 const item = carryText('button', 'carry-overview-stat');
                 item.type = 'button';
+                const history = carryHistoryBuckets.has(buckets?.[0]);
+                if (history) item.classList.add('carry-history-stat');
                 item.append(carryText('span', '', label), carryText('strong', '', amount));
                 item.onclick = () => {
-                    const projects = matching.filter(row => !buckets || buckets.includes(row.bucket)).map(row => row.project);
+                    const projects = matching.filter(row => buckets ? buckets.includes(row.bucket) : row.financial)
+                        .map(row => history ? { ...row.project, poAmount: row.po, carryEntry: row } : row.project);
                     const detailsTitle = label + ' 상세 증빙';
                     const back = carryText('button', 'carry-evidence-back', '요약으로 돌아가기');
                     back.type = 'button';
@@ -64587,7 +64617,18 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                     panel.replaceChildren(back, carryText('h3', '', groupTitle), carryText('p', 'year-modal-note', amount));
                     if (!projects.length) panel.append(carryText('p', 'year-modal-note', '이 항목에 해당하는 프로젝트가 없습니다.'));
                     panel.append(tableHost);
-                    renderDataDetailProjectTable(tableHost, groupTitle + ' ' + detailsTitle, projects);
+                    renderDataDetailProjectTable(tableHost, groupTitle + ' ' + detailsTitle, projects, history ? {
+                        columns: [
+                            {key:'maintenanceCode', label:'유지관리번호', read:p => p.maintenanceCode || p.id},
+                            {key:'name', label:'프로젝트 명', read:p => p.name || p.maintenanceName || p.id},
+                            {key:'route', label:'이월 연도', read:p => p.carryEntry.from + ' → ' + p.carryEntry.to},
+                            {key:'poAmount', label:'확정 당시 PO', type:'currency', read:p => p.poAmount.toLocaleString('ko-KR') + '원'},
+                            {key:'at', label:'확정일 (한국)', read:p => new Date(p.carryEntry.at).toLocaleDateString('ko-KR', {timeZone:'Asia/Seoul'})},
+                            {key:'action', label:'확정 방식', read:p => p.carryEntry.action === 'settle' ? '정산 연계' : '예약 인계'},
+                            {key:'customer', label:'당시 고객사', read:p => p.carryEntry.customer},
+                            {key:'center', label:'당시 센터', read:p => p.carryEntry.center}
+                        ]
+                    } : null);
                     if (scroll) scroll.scrollTop = 0;
                     back.focus({preventScroll: true});
                 };
@@ -64709,6 +64750,12 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
 
             function draw() {
                 workspace.__carryOptions = {...options, query: search.value, group: group.value, status: status.value, action: action.value};
+                if (!detailsOnly) {
+                    const reading = carryHistoryBuckets.has(status.value);
+                    for (const element of [action.parentElement, destination.parentElement, tally, instructions, selectAll, clearSelection, preview]) {
+                        element.style.display = reading ? 'none' : '';
+                    }
+                }
                 summary.replaceChildren();
                 const summaryValues = new Map();
                 const tokens = search.value.toLocaleLowerCase('ko-KR').trim().split(' ').filter(Boolean);
@@ -64716,8 +64763,10 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                 const fragment = document.createDocumentFragment();
                 for (const row of rows) {
                     if ((group.value && group.value !== row[axis]) || (status.value && status.value !== row.bucket)) continue;
-                    const haystack = [row.project.name, row.project.maintenanceName, row.project.maintenanceCode, row.project.taskName, row.id].filter(Boolean).join(' ').toLocaleLowerCase('ko-KR').replaceAll(' ', '');
-                    if (!tokens.every(token => haystack.includes(token))) continue;
+                    if (tokens.length) {
+                        const haystack = [row.project.name, row.project.maintenanceName, row.project.maintenanceCode, row.project.taskName, row.id].filter(Boolean).join(' ').toLocaleLowerCase('ko-KR').replaceAll(' ', '');
+                        if (!tokens.every(token => haystack.includes(token))) continue;
+                    }
                     const value = summaryValues.get(row.bucket) || {po: 0, count: 0};
                     value.po += row.po; value.count++; summaryValues.set(row.bucket, value);
                     const entry = carryText('div', 'carry-review-row');
@@ -64727,7 +64776,7 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                     const eligible = row.financial && row.year === state.year && (action.value === 'move'
                         ? row.bucket === 'pending' || row.bucket === 'planned'
                         : row.bucket === (action.value === 'reserve' ? 'pending' : 'reserved'));
-                    if (!detailsOnly && row.bucket !== 'confirmed' && row.bucket !== 'received') {
+                    if (!detailsOnly && row.bucket !== 'confirmed' && !carryHistoryBuckets.has(row.bucket)) {
                         const input = carryText('input', '');
                         input.type = 'checkbox';
                         input.disabled = !row.id || !mayEdit || !eligible;
@@ -64749,7 +64798,7 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                     }
                     const name = row.project.name || row.project.maintenanceName || row.id || '이름 미지정';
                     choice.append(carryText('span', '', name + ' · ' + row[axis]),
-                        carryText('span', '', carryLabels[row.bucket] + (row.action === 'move' ? ' · ' + row.from + '년 → ' + row.to + '년' : '') + ' · ' + carryAmount(row.po, 1)));
+                        carryText('span', '', carryLabels[row.bucket] + (row.from && row.to ? ' · ' + row.from + '년 → ' + row.to + '년' : '') + ' · ' + carryAmount(row.po, 1)));
                     fragment.append(entry);
                 }
                 if (!fragment.childNodes.length) fragment.append(carryText('p', '', '이 조건에 해당하는 프로젝트가 없습니다.'));
@@ -64758,7 +64807,8 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                     if (value) summary.append(carryText('p', '', carryLabels[bucket] + ' ' + carryAmount(value.po, value.count)));
                 }
                 list.replaceChildren(fragment);
-                error.textContent = detailsOnly ? '조회용 내역입니다. 받을 예정·전년 유입·보낸 이력은 금융 소계에 중복 합산하지 않습니다.' : !mayEdit ? (state.year === 'all' ? '운영 연도 선택으로 돌아가 출발 연도를 적용하세요.' :
+                error.textContent = carryHistoryBuckets.has(status.value) ? '확정 당시 PO 기준의 조회용 이력입니다. 총 PO에 중복 합산하지 않습니다.' :
+                    detailsOnly ? '조회용 내역입니다. 이월·이동 이력은 총 PO에 중복 합산하지 않습니다.' : !mayEdit ? (state.year === 'all' ? '운영 연도 선택으로 돌아가 출발 연도를 적용하세요.' :
                         state.year < state.currentYear && state.readonly ? '이전 연도의 이월을 처리하려면 운영 연도 선택에서 이전 연도 수정을 켜세요.' :
                         '출발 연도와 전체 원본 확인 상태를 확인하세요.') :
                     !eligibleVisible.length && !selected.size ? '현재 작업에서 선택할 수 있는 행이 없습니다. 이력은 귀속 연도에서 관리하고, 귀속 미확정은 원본을 확인하세요.' :
@@ -64770,6 +64820,7 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
             grouping.onchange = () => openCarryReview(grouping.value, {details: detailsOnly, query: search.value, status: status.value, action: action.value});
             group.onchange = draw;
             status.onchange = () => {
+                if (carryHistoryBuckets.has(status.value)) selected.clear();
                 const next = status.value === 'reserved' && !['cancel','transfer'].includes(action.value) ? 'transfer' :
                     status.value === 'planned' || (status.value === 'pending' && !['move','reserve'].includes(action.value)) ? 'move' : action.value;
                 if (next === action.value) { draw(); return; }
@@ -64837,10 +64888,13 @@ window.__normalizedTokenCache = window.__normalizedTokenCache || new Map();
                 if (!change || apply.disabled) return;
                 apply.disabled = true;
                 try {
+                    // refresh() can synchronously rebuild the workspace during apply.
+                    if (change.operation === 'transfer') workspace.__carryOptions.status = 'sent';
                     applyCarryProjects(change.selection, change.operation, state.year, change.targetYear);
                     if (confirmation.isConnected) openCarryReview(axis, workspace.__carryOptions);
                     window.showToast?.('이월 변경을 적용했습니다. 기존 저장 기능으로 보존해 주세요.', 'success');
                 } catch (failure) {
+                    workspace.__carryOptions.status = status.value;
                     confirmationError.textContent = failure.message;
                 }
             };
@@ -104430,7 +104484,9 @@ function showPendingSettlementModal(periodType, projects) {
         #operation-year-toolbar .carry-overview h3 {margin:0 0 12px;font-weight:700;}
         #operation-year-toolbar .carry-overview-stats {margin:0;}
         #operation-year-toolbar button.carry-overview-stat {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;width:100%;min-height:44px;padding:8px 0;border:0;border-bottom:1px solid #e2e8f0;border-radius:0;background:transparent;color:inherit;text-align:start;touch-action:manipulation;}
-        #operation-year-toolbar .carry-overview-stat strong {font-variant-numeric:tabular-nums;}
+        #operation-year-toolbar .carry-overview-stat strong {font-variant-numeric:tabular-nums;white-space:nowrap;}
+        #operation-year-toolbar button.carry-history-stat {color:#075985;font-weight:600;}
+        #operation-year-toolbar .carry-review-row:is([data-carry-bucket="sent"],[data-carry-bucket="received"]) {color:#075985;background:#f0f9ff;}
         #operation-year-toolbar .carry-overview-stat:hover,#operation-year-toolbar .carry-overview-stat:focus-visible {background:#f1f5f9;}
         #operation-year-toolbar .carry-evidence-back {margin-bottom:12px;}
         #operation-year-toolbar .carry-evidence-table .table-export-btn {background:#4f46e5;color:white;}
