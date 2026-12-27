@@ -2,11 +2,11 @@
 window.MEETING_DATA_BOOTSTRAP=Object.freeze({
   "schemaVersion": 1,
   "generatedFrom": "RawData/월간 및 주간/*.xlsb",
-  "sourceSha256": "5c642fe8a201a5f64a9d13cd9731bf60d108d0167431779661a9bfa4caa3858a",
+  "sourceSha256": "69f05f04390f55f91dc2443429295e8a881e1b92efb94db39a41bf8aa364978d",
   "sourceFiles": {
     "status": {
-      "sha256": "684772919caba1b5060b7198b9226079bedbd03539631f7bbe2d11a83d702b06",
-      "byteLength": 125742
+      "sha256": "81e251350100c21f4a6f7339f387a49b468a03373b64bb693d9329ff210beb9a",
+      "byteLength": 125982
     },
     "memo": {
       "sha256": "2cc828190b87419e57df89aef087cb315cb38a878a08268e09bd171e33003c3f",
@@ -5431,6 +5431,21 @@ window.MEETING_DATA_BOOTSTRAP=Object.freeze({
         "note": "2026-12-21 기준 회의록 파일 없음"
       },
       {
+        "key": "2026-12-5",
+        "type": "주간",
+        "year": 2026,
+        "month": 12,
+        "week": 5,
+        "status": "미작성",
+        "counterIncluded": "Y",
+        "cardVisible": "Y",
+        "referenceDate": "2026-12-31",
+        "updatedAt": "2026-12-27T17:24:43.000Z",
+        "source": "GitHub 회의록 파일 자동 점검",
+        "exceptionCode": "",
+        "note": "2026-12-28 기준 회의록 파일 없음"
+      },
+      {
         "key": "2027-2",
         "type": "월간",
         "year": 2027,
@@ -10059,6 +10074,16 @@ window.MEETING_DATA_BOOTSTRAP=Object.freeze({
         "type": "주간",
         "beforeValue": "{\"type\":null,\"year\":null,\"month\":null,\"week\":null,\"status\":null,\"counterIncluded\":null,\"cardVisible\":null,\"referenceDate\":null,\"source\":null,\"exceptionCode\":null,\"note\":null}",
         "afterValue": "{\"type\":\"주간\",\"year\":2026,\"month\":12,\"week\":4,\"status\":\"미작성\",\"counterIncluded\":\"Y\",\"cardVisible\":\"Y\",\"referenceDate\":\"2026-12-24\",\"source\":\"GitHub 회의록 파일 자동 점검\",\"exceptionCode\":\"\",\"note\":\"2026-12-21 기준 회의록 파일 없음\"}",
+        "source": "GitHub 회의록 파일 자동 점검",
+        "syncStatus": "완료"
+      },
+      {
+        "eventId": "6deb78e4-6c74-472f-a165-2219d91c6505",
+        "changedAt": "2026-12-27T17:24:43.000Z",
+        "key": "2026-12-5",
+        "type": "주간",
+        "beforeValue": "{\"type\":null,\"year\":null,\"month\":null,\"week\":null,\"status\":null,\"counterIncluded\":null,\"cardVisible\":null,\"referenceDate\":null,\"source\":null,\"exceptionCode\":null,\"note\":null}",
+        "afterValue": "{\"type\":\"주간\",\"year\":2026,\"month\":12,\"week\":5,\"status\":\"미작성\",\"counterIncluded\":\"Y\",\"cardVisible\":\"Y\",\"referenceDate\":\"2026-12-31\",\"source\":\"GitHub 회의록 파일 자동 점검\",\"exceptionCode\":\"\",\"note\":\"2026-12-28 기준 회의록 파일 없음\"}",
         "source": "GitHub 회의록 파일 자동 점검",
         "syncStatus": "완료"
       }
