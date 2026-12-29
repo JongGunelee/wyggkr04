@@ -2,11 +2,11 @@
 window.MEETING_DATA_BOOTSTRAP=Object.freeze({
   "schemaVersion": 1,
   "generatedFrom": "RawData/월간 및 주간/*.xlsb",
-  "sourceSha256": "69f05f04390f55f91dc2443429295e8a881e1b92efb94db39a41bf8aa364978d",
+  "sourceSha256": "2e86d391681398cec1ab250b6a471c2a251350395940004bc48ef7fe04f87557",
   "sourceFiles": {
     "status": {
-      "sha256": "81e251350100c21f4a6f7339f387a49b468a03373b64bb693d9329ff210beb9a",
-      "byteLength": 125982
+      "sha256": "d4a52e2bcf2b1d24f613f796b31b8b56442b466bea7890f99595a644d24b0579",
+      "byteLength": 126110
     },
     "memo": {
       "sha256": "2cc828190b87419e57df89aef087cb315cb38a878a08268e09bd171e33003c3f",
@@ -5436,12 +5436,12 @@ window.MEETING_DATA_BOOTSTRAP=Object.freeze({
         "year": 2026,
         "month": 12,
         "week": 5,
-        "status": "미작성",
+        "status": "작성",
         "counterIncluded": "Y",
         "cardVisible": "Y",
         "referenceDate": "2026-12-31",
-        "updatedAt": "2026-12-27T17:24:43.000Z",
-        "source": "GitHub 회의록 파일 자동 점검",
+        "updatedAt": "2026-12-29T10:58:06.000Z",
+        "source": "주간 회의 내비게이션 수동 상태 관리",
         "exceptionCode": "",
         "note": "2026-12-28 기준 회의록 파일 없음"
       },
@@ -10085,6 +10085,16 @@ window.MEETING_DATA_BOOTSTRAP=Object.freeze({
         "beforeValue": "{\"type\":null,\"year\":null,\"month\":null,\"week\":null,\"status\":null,\"counterIncluded\":null,\"cardVisible\":null,\"referenceDate\":null,\"source\":null,\"exceptionCode\":null,\"note\":null}",
         "afterValue": "{\"type\":\"주간\",\"year\":2026,\"month\":12,\"week\":5,\"status\":\"미작성\",\"counterIncluded\":\"Y\",\"cardVisible\":\"Y\",\"referenceDate\":\"2026-12-31\",\"source\":\"GitHub 회의록 파일 자동 점검\",\"exceptionCode\":\"\",\"note\":\"2026-12-28 기준 회의록 파일 없음\"}",
         "source": "GitHub 회의록 파일 자동 점검",
+        "syncStatus": "완료"
+      },
+      {
+        "eventId": "6d67b15b-34f7-47fb-bf86-d9bea7a6b7dc",
+        "changedAt": "2026-12-29T10:58:06.000Z",
+        "key": "2026-12-5",
+        "type": "주간",
+        "beforeValue": "미작성",
+        "afterValue": "작성",
+        "source": "주간 회의 내비게이션 수동 상태 관리",
         "syncStatus": "완료"
       }
     ]
