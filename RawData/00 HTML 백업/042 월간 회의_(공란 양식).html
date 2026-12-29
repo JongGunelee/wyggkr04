@@ -5997,6 +5997,7 @@
             border-radius: var(--focused-editor-border-radius, 6px);
             padding: var(--focused-editor-padding, 18px);
             font: var(--focused-editor-font, inherit);
+            font-family: var(--focused-editor-family, inherit);
             line-height: var(--focused-editor-line-height, normal);
             color: var(--focused-editor-color, inherit);
             background: var(--focused-editor-background, #fff);
@@ -7360,6 +7361,207 @@
     }
 }
 </style>
+    <style id="meeting-local-fonts">
+        @font-face { font-family: "LG스마트체2.0"; font-weight: 300; src: local("LG스마트체2.0 Light"), local("LG Smart_H2.0 L"), local("LGSmHaTL"); }
+        @font-face { font-family: "LG스마트체2.0"; font-weight: 400; src: local("LG스마트체2.0 Regular"), local("LG Smart_H2.0 R"), local("LGSmHaTR"); }
+        @font-face { font-family: "LG스마트체2.0"; font-weight: 600; src: local("LG스마트체2.0 SemiBold"), local("LG Smart_H2.0 SB"), local("LGSmHaTSB"); }
+        @font-face { font-family: "LG스마트체2.0"; font-weight: 700; src: local("LG스마트체2.0 Bold"), local("LG Smart_H2.0 B"), local("LGSmHaTB"); }
+        @font-face { font-family: "LG스마트체"; font-weight: 300; src: local("LG스마트체 Light"), local("LG Smart_H Light"), local("LGSmHaL"); }
+        @font-face { font-family: "LG스마트체"; font-weight: 400; src: local("LG스마트체 Regular"), local("LG Smart_H Regular"), local("LGSmHaR"); }
+        @font-face { font-family: "LG스마트체"; font-weight: 600; src: local("LG스마트체 SemiBold"), local("LG Smart_H SemiBold"), local("LGSmHaSB"); }
+        @font-face { font-family: "LG스마트체"; font-weight: 700; src: local("LG스마트체 Bold"), local("LG Smart_H Bold"), local("LGSmHaB"); }
+        @font-face { font-family: "LG Smart_Korean"; font-weight: 300; src: local("LG Smart_Korean Light"), local("LGSmKrL"); }
+        @font-face { font-family: "LG Smart_Korean"; font-weight: 400; src: local("LG Smart_Korean Regular"), local("LGSmKrR"); }
+        @font-face { font-family: "LG Smart_Korean"; font-weight: 600; src: local("LG Smart_Korean SemiBold"), local("LGSmKrSB"); }
+        @font-face { font-family: "LG Smart_Korean"; font-weight: 700; src: local("LG Smart_Korean Bold"), local("LGSmKrB"); }
+        @font-face { font-family: "LG Smart_Global"; font-weight: 300; src: local("LG Smart_Global Light Light"), local("LGSmartLight-Light"); }
+        @font-face { font-family: "LG Smart_Global"; font-weight: 400; src: local("LG Smart_Global"), local("LGSmart"); }
+        @font-face { font-family: "LG Smart_Global"; font-weight: 600; src: local("LG Smart_Global Light SemiBold"), local("LGSmartLight-SemiBold"); }
+        @font-face { font-family: "LG Smart_Global"; font-weight: 700; src: local("LG Smart_Global Bold"), local("LGSmart-Bold"); }
+
+        @font-face { font-family: "LG Smart_Global"; font-weight: 400; font-style: italic; src: local("LG Smart_Global Italic"), local("LGSmart-Italic"); }
+        @font-face { font-family: "LG Smart_Global"; font-weight: 700; font-style: italic; src: local("LG Smart_Global Bold Italic"), local("LGSmart-BoldItalic"); }
+        #focusedEditorOverlay #focusedEditorSurface { background-color: var(--focused-editor-background, #fffef9); transition-property: border-color, box-shadow; }
+        #floatFontFamily, #feFontFamilySelect, #genFontFamilySelect, #standardFontFamilySelect, #ufsFontSelect { min-width: 0; text-overflow: ellipsis; }
+        #webSaveModal .web-save-dialog { box-sizing: border-box; max-width: min(500px, calc(100vw - 20px)); max-height: min(90dvh, calc(100dvh - 24px)); overflow-y: auto; }
+        #webSaveModal .web-save-meta-value, #webSaveModal .web-save-result-links { overflow-wrap: anywhere; min-width: 0; }
+        @media screen and (max-width: 768px) and (orientation: portrait) {
+            #focusedEditorOverlay #focusedEditorSurface { max-width: 100%; overflow-wrap: anywhere; }
+            #focusedEditorSurface :is(p, div, span, a, pre), #content .insert-area :is(p, div, span, a, pre) { overflow-wrap: anywhere; }
+            #focusedEditorSurface pre, .insert-area pre { white-space: pre-wrap; }
+            #smartPasteActionBar, #pasteQuickActionBar { box-sizing: border-box; max-width: calc(100vw - 16px); flex-wrap: wrap; gap: 4px; }
+            #smartPasteActionBar button, #pasteQuickActionBar button, #webSaveModal button { min-height: 36px; touch-action: manipulation; }
+            #webSaveModal .web-save-dialog-footer { flex-wrap: wrap; gap: 6px; }
+            #webSaveModal .web-save-dialog-body { min-height: 0; overflow-y: auto; }
+            #webSaveModal .web-save-dialog-header, #webSaveModal .web-save-dialog-footer { flex-shrink: 0; }
+            #webSaveModal #webSaveConfirmBtn { flex: 1 0 100%; min-height: 44px; }
+            #webSaveModal #webSavePatInput { font-size: 16px; }
+        }
+    </style>
+    <script id="meeting-edit-integrity">
+    // 일반·확대 편집 공통. 클립보드 복사본만 정리한다. 기존 칸과 강조색은 변경하지 않는다.
+    const MeetingEdit = (() => {
+        const pending = new Set();
+        function onPaste(event, container, handler) {
+            if (event.defaultPrevented || event.target.closest?.('input,textarea,select')) return;
+            const editor = event.target.closest?.('[contenteditable="true"]');
+            if (editor && container.contains(editor)) container = editor;
+            const job = handler(event, container);
+            pending.add(job);
+            return job.catch(error => {
+                console.warn('붙여넣기 처리 실패', error);
+                showMessage('붙여넣기를 완료하지 못했습니다. 원본을 확인해 주세요.', 'error');
+            }).finally(() => pending.delete(job));
+        }
+        async function flush() {
+            while (pending.size) await Promise.all([...pending]);
+        }
+        function dataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(reader.error);
+                reader.onabort = () => reject(new Error('이미지 읽기가 중단되었습니다.'));
+                reader.readAsDataURL(file);
+            });
+        }
+        async function prepareImages(body, files) {
+            const images = [...body.querySelectorAll('img')].filter(img => /^(?:$|file:|blob:|about:blank)/i.test(img.getAttribute('src') || ''));
+            await Promise.all(images.slice(0, files.length).map(async (img, i) => {
+                const src = await dataUrl(files[i]);
+                img.src = src;
+                img.dataset.imageSrc = src;
+                const parent = img.closest('.resizable-image-wrapper');
+                if (parent) parent.dataset.imageSrc = src;
+            }));
+        }
+        async function inlineImages(root) {
+            await Promise.all([...root.querySelectorAll('img[src^="blob:"]')].map(async img => {
+                const src = img.getAttribute('src');
+                try {
+                    const response = await fetch(src);
+                    if (!response.ok) throw new Error();
+                    const url = await dataUrl(await response.blob());
+                    if (img.getAttribute('src') === src) {
+                        img.src = url;
+                        img.dataset.imageSrc = url;
+                        const parent = img.closest('.resizable-image-wrapper');
+                        if (parent) parent.dataset.imageSrc = url;
+                    }
+                } catch {
+                    throw new Error('임시 이미지를 읽을 수 없습니다. 해당 이미지를 다시 넣고 웹저장을 눌러 주세요.');
+                }
+            }));
+        }
+        function background(target) {
+            for (let el = target; el; el = el.parentElement) {
+                // 색상 전환 애니메이션의 중간값을 편집 배경으로 고정하지 않는다.
+                const color = el.style.backgroundColor || getComputedStyle(el).backgroundColor;
+                if (color && color !== 'transparent' && color !== 'rgba(0, 0, 0, 0)') return color;
+            }
+            return '#fff';
+        }
+        function copyTypography(fragment, range) {
+            const node = range.commonAncestorContainer;
+            const source = node.nodeType === 1 ? node : node.parentElement;
+            if (!source?.closest('#content, #focusedEditorSurface') || !fragment.textContent.trim()) return false;
+            const cs = getComputedStyle(source);
+            // cloneContents()는 공통 부모의 글꼴과 강조 정보를 포함하지 않는다.
+            const wrapper = document.createElement(fragment.querySelector('div,p,ul,ol,table,li') ? 'div' : 'span');
+            wrapper.dataset.meetingCopy = '1';
+            for (const prop of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'color', 'textDecorationLine']) {
+                wrapper.style[prop] = cs[prop];
+            }
+            while (fragment.firstChild) wrapper.appendChild(fragment.firstChild);
+            fragment.appendChild(wrapper);
+            return true;
+        }
+        function cleanPaste(body) {
+            const internal = !!body.querySelector('[data-meeting-copy="1"]');
+            body.querySelectorAll('script,style,link,meta,title,base,template,noscript,iframe,object,embed,svg,math,form,input,textarea,button,select,canvas,audio,video,source,.item-controls,.resize-handle-img,.image-crop-overlay,.crop-dim-overlay').forEach(el => el.remove());
+            body.querySelectorAll('mark').forEach(mark => {
+                const span = body.ownerDocument.createElement('span');
+                span.style.cssText = mark.style.cssText;
+                while (mark.firstChild) span.appendChild(mark.firstChild);
+                mark.replaceWith(span);
+            });
+            body.querySelectorAll('*').forEach(el => {
+                const wrapper = el.classList.contains('resizable-image-wrapper') && el.querySelector('img');
+                const annotation = el.classList.contains('image-annotation-text') && el.closest('.resizable-image-wrapper');
+                const layoutClasses = [...el.classList].filter(name => /^(?:uf-line|uf-prefix|uf-line-body|uf-hanging-indent|ufs-prefix-token|bullet-char|bullet-text)$/.test(name));
+                for (const attr of [...el.attributes]) {
+                    const name = attr.name.toLowerCase();
+                    if (!['style','href','src','alt','title','width','height','rowspan','colspan','color','face','size','start','dir','lang'].includes(name)
+                        && !(wrapper && ['data-image-id','data-custom-width','data-image-src'].includes(name))) el.removeAttribute(attr.name);
+                }
+                if (internal && layoutClasses.length) el.classList.add(...layoutClasses);
+                if (annotation) el.classList.add('image-annotation-text');
+                if (wrapper) {
+                    el.className = 'resizable-image-wrapper';
+                    el.contentEditable = 'false';
+                }
+                if (el.hasAttribute('href')) {
+                    if (el.tagName !== 'A' || !/^(https?:|mailto:|tel:|#|\/|\.\.?\/)/i.test(el.getAttribute('href').trim())) el.removeAttribute('href');
+                    else { el.target = '_blank'; el.rel = 'noopener noreferrer'; }
+                }
+                if (el.hasAttribute('src') && (el.tagName !== 'IMG' || !/^(?:https?:|blob:|data:image\/|file:|\/|\.\.?\/)/i.test(el.getAttribute('src').trim()))) el.removeAttribute('src');
+                if (!el.hasAttribute('style')) return;
+                const css = el.style;
+                for (const property of Array.from(css)) {
+                    if (annotation && ['top','left','right','bottom','position','transform'].includes(property) && css.position !== 'fixed') continue;
+                    if (!/^(?:font-(?:family|weight|size|style|variant)|color|text-(?:decoration(?:-.+)?|align|indent)|vertical-align|line-height|letter-spacing|white-space|border(?:-.+)?|padding(?:-.+)?|list-style-type|width|height|max-width)$/i.test(property)
+                        || /url\s*\(|var\s*\(/i.test(css.getPropertyValue(property))) css.removeProperty(property);
+                }
+                if (!css.length) el.removeAttribute('style');
+            });
+            const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_COMMENT);
+            const comments = [];
+            while (walker.nextNode()) comments.push(walker.currentNode);
+            comments.forEach(c => c.remove());
+            return internal;
+        }
+        function applyStandardFont(root, range, family, size) {
+            const node = range.startContainer;
+            const parent = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+            if (!parent) return;
+            const useFamily = family && !parent.closest('[style*="font-family"], font[face]');
+            const useSize = size && !parent.closest('[style*="font-size"], font[size]');
+            if (!useFamily && !useSize) return;
+            const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            const text = [];
+            while (walker.nextNode()) {
+                const t = walker.currentNode;
+                if (t.data.trim() && !t.parentElement.closest('.resizable-image-wrapper, [contenteditable="false"]')) text.push(t);
+            }
+            text.forEach(t => {
+                const span = root.ownerDocument.createElement('span');
+                if (useFamily) span.style.fontFamily = family;
+                if (useSize) span.style.fontSize = size + 'px';
+                t.replaceWith(span);
+                span.appendChild(t);
+            });
+        }
+        function pasteRange(container) {
+            const selection = getSelection();
+            const current = selection?.rangeCount ? selection.getRangeAt(0) : null;
+            if (current && container.contains(current.commonAncestorContainer)) {
+                const result = current.cloneRange();
+                // 한 개의 서식 요소 전체를 선택한 경우 내부 글자만 대체한다.
+                while (result.startContainer === result.endContainer && result.endOffset === result.startOffset + 1) {
+                    const single = result.startContainer.childNodes[result.startOffset];
+                    if (!single?.matches?.('span,b,strong,i,em,u,font,s') || single.contentEditable === 'false' || single.querySelector('img,br,button')) break;
+                    result.selectNodeContents(single);
+                }
+                return result;
+            }
+            const range = document.createRange();
+            range.selectNodeContents(container);
+            range.collapse(false);
+            return range;
+        }
+        return { onPaste, applyStandardFont, flush, prepareImages, inlineImages, background, copyTypography, cleanPaste, pasteRange };
+    })();
+    </script>
 </head>
 
 <body class="">
@@ -7638,6 +7840,10 @@
                         <option value="'굴림', 'Gulim', sans-serif">굴림</option>
                         <option value="'바탕', 'Batang', Georgia, serif">바탕/명조</option>
                         <option value="'Consolas', 'D2Coding', 'Courier New', monospace">고정폭</option>
+                    <option value="'LG스마트체2.0', 'LG Smart_H2.0', 'LG Smart_H', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG스마트체2.0</option>
+                    <option value="'LG스마트체', 'LG Smart_H', 'LG Smart_H2.0', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG스마트체</option>
+                    <option value="'LG Smart_Korean', 'LG Smart_H2.0', 'LG Smart_H', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG Smart_Korean</option>
+                    <option value="'LG Smart_Global', 'LG Smart_H2.0', 'LG Smart_H', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG Smart_Global</option>
                     </select>
                     <select id="feFontSizeSelect" class="fe-fmt-select" title="글꼴 크기 부분 또는 일괄 변경" aria-label="글꼴 크기 선택">
                         <option value="10">10px</option>
@@ -7818,6 +8024,10 @@
                 <option value="'돋움', 'Dotum', sans-serif">돋움</option>
                 <option value="'바탕', 'Batang', Georgia, serif">바탕/명조</option>
                 <option value="'Consolas', 'D2Coding', 'Courier New', monospace">고정폭</option>
+                    <option value="'LG스마트체2.0', 'LG Smart_H2.0', 'LG Smart_H', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG스마트체2.0</option>
+                    <option value="'LG스마트체', 'LG Smart_H', 'LG Smart_H2.0', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG스마트체</option>
+                    <option value="'LG Smart_Korean', 'LG Smart_H2.0', 'LG Smart_H', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG Smart_Korean</option>
+                    <option value="'LG Smart_Global', 'LG Smart_H2.0', 'LG Smart_H', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG Smart_Global</option>
             </select>
             <button type="button" id="floatBtnUnifyFormat" class="toolbar-btn toolbar-btn-unify" title="선택한 텍스트를 문서 표준 서식으로 즉시 통일">🧹 통일</button>
 
@@ -7864,7 +8074,7 @@
         <div id="smartPasteActionBar" role="status" aria-live="polite" style="display: none;">
             <span class="sp-label" id="smartPasteStatusLabel">✨ 표준 서식 통일 붙여넣기</span>
             <button type="button" class="sp-btn active" data-paste-mode="unified" title="문서 표준 글꼴/크기로 깔끔하게 통일 (굵게·링크·이미지 보호)">표준 통일</button>
-            <button type="button" class="sp-btn" data-paste-mode="original" title="복사해 온 외부 웹의 원본 서식으로 복원">원본 서식</button>
+            <button type="button" class="sp-btn" data-paste-mode="original" title="글꼴·크기·강조 유지, 배경은 현재 칸에 맞춤">원본 서식</button>
             <button type="button" class="sp-btn" data-paste-mode="plain" title="모든 서식을 제거하고 순수 글자와 기호만 유지">순수 텍스트</button>
             <button type="button" class="sp-close" id="smartPasteCloseBtn" title="닫기" aria-label="닫기">✕</button>
         </div>
@@ -7884,6 +8094,10 @@
                 <option value="'굴림', 'Gulim', sans-serif">굴림</option>
                 <option value="'바탕', 'Batang', Georgia, serif">바탕/명조</option>
                 <option value="'Consolas', 'D2Coding', 'Courier New', monospace">고정폭</option>
+                    <option value="'LG스마트체2.0', 'LG Smart_H2.0', 'LG Smart_H', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG스마트체2.0</option>
+                    <option value="'LG스마트체', 'LG Smart_H', 'LG Smart_H2.0', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG스마트체</option>
+                    <option value="'LG Smart_Korean', 'LG Smart_H2.0', 'LG Smart_H', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG Smart_Korean</option>
+                    <option value="'LG Smart_Global', 'LG Smart_H2.0', 'LG Smart_H', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG Smart_Global</option>
             </select>
             <select id="genFontSizeSelect" class="fe-fmt-select" title="글꼴 크기 부분 또는 일괄 변경" aria-label="일반 화면 글꼴 크기 선택">
                 <option value="10">10px</option>
@@ -8192,6 +8406,10 @@
                             <option value="'돋움', 'Dotum', sans-serif">돋움</option>
                             <option value="'바탕', 'Batang', Georgia, serif">바탕/명조</option>
                             <option value="'Consolas', 'D2Coding', 'Courier New', monospace">고정폭</option>
+                    <option value="'LG스마트체2.0', 'LG Smart_H2.0', 'LG Smart_H', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG스마트체2.0</option>
+                    <option value="'LG스마트체', 'LG Smart_H', 'LG Smart_H2.0', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG스마트체</option>
+                    <option value="'LG Smart_Korean', 'LG Smart_H2.0', 'LG Smart_H', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG Smart_Korean</option>
+                    <option value="'LG Smart_Global', 'LG Smart_H2.0', 'LG Smart_H', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG Smart_Global</option>
                         </select>
                         <input type="number" id="panelStdFontSize" title="일괄 통일 기준 크기(px)" min="10" max="36" value="16" style="width:58px; height:32px; border:1px solid #cbd5e1; border-radius:6px; text-align:center; font-size:12px;">
                     </div>
@@ -11304,30 +11522,12 @@ function processPastedImages(scope) {
 
                 const doc = parsedDoc || (new DOMParser()).parseFromString(htmlData, 'text/html');
 
-                // 스크립트, 스타일, 불필요 컨트롤 요소 정제
-                doc.querySelectorAll('script, style, meta, link, title, noscript, .item-controls, .image-crop-overlay, .crop-dim-overlay').forEach(el => el.remove());
-                if (typeof window.sanitizeWhiteBackgroundSpans === 'function') {
-                    window.sanitizeWhiteBackgroundSpans(doc.body);
-                }
-
-                // 붙여넣을 모든 이미지 검사 및 래퍼/핸들/스타일 무결성 정규화
-                const docImgs = doc.querySelectorAll('img');
-                let fileIdx = 0;
+                const internalCopy = MeetingEdit.cleanPaste(doc.body);
+                const range = MeetingEdit.pasteRange(targetContainer);
+                if (imageFiles.length) await MeetingEdit.prepareImages(doc.body, imageFiles);
+                if (!targetContainer.isConnected || !targetContainer.contains(range.commonAncestorContainer)) return;
+                const docImgs = doc.body.querySelectorAll('img');
                 docImgs.forEach(img => {
-                    const src = img.getAttribute('src') || img.src || '';
-                    if ((!src || src.startsWith('file:') || src.startsWith('blob:') || src === 'about:blank') && fileIdx < imageFiles.length) {
-                        try {
-                            const reader = new FileReader();
-                            reader.onload = (ev) => {
-                                img.setAttribute('src', ev.target.result);
-                                img.setAttribute('data-image-src', ev.target.result);
-                                const wr = img.closest('.resizable-image-wrapper');
-                                if (wr) wr.setAttribute('data-image-src', ev.target.result);
-                            };
-                            reader.readAsDataURL(imageFiles[fileIdx++]);
-                        } catch (e) {}
-                    }
-
                     let wrapper = img.closest('.resizable-image-wrapper');
                     if (!wrapper) {
                         wrapper = doc.createElement('div');
@@ -11371,16 +11571,8 @@ function processPastedImages(scope) {
                     img.removeAttribute('height');
                 });
 
-                let selection = window.getSelection();
-                let range = null;
-                if (selection && selection.rangeCount > 0 && targetContainer.contains(selection.anchorNode)) {
-                    range = selection.getRangeAt(0);
-                } else {
-                    targetContainer.focus();
-                    range = document.createRange();
-                    range.selectNodeContents(targetContainer);
-                    range.collapse(false);
-                }
+                const selection = window.getSelection();
+                if (!doc.body.firstChild) return;
                 range.deleteContents();
 
                 // [스마트 붙여넣기 엔진 연동] 외부 웹 HTML의 원본/표준통일/순수텍스트 3종 스냅샷을 준비하고
@@ -11391,7 +11583,7 @@ function processPastedImages(scope) {
                         plainText: textData,
                         range,
                         selection,
-                        targetContainer
+                        targetContainer, internalCopy
                     });
                 } else {
                     const fragment = document.createDocumentFragment();
@@ -11474,6 +11666,7 @@ function processPastedImages(scope) {
             if (selection && !selection.isCollapsed && selection.rangeCount > 0) {
                 const range = selection.getRangeAt(0);
                 const clonedContents = range.cloneContents();
+                MeetingEdit.copyTypography(clonedContents, range);
                 const images = clonedContents.querySelectorAll('img');
                 const wrappers = clonedContents.querySelectorAll('.resizable-image-wrapper');
 
@@ -11548,6 +11741,7 @@ function processPastedImages(scope) {
                 return;
             }
             handleGlobalCopy(e);
+            if (!e.defaultPrevented) return;
 
             const selection = window.getSelection();
             if (selection && !selection.isCollapsed && selection.rangeCount > 0) {
@@ -16838,14 +17032,15 @@ function clampImagesToContainers(scope = contentArea) {
                 return { htmlOutput, fileName, titleText: currentTitleText };
             }
 
-            function saveHTML() {
+            async function saveHTML() {
+            try { await MeetingEdit.flush(); } catch (_) { return; }
                 const { htmlOutput, fileName } = buildCleanHtmlSnapshot();
                 const blob = new Blob([htmlOutput], { type: "text/html;charset=utf-8" });
                 const a = document.createElement("a");
                 a.href = URL.createObjectURL(blob);
                 a.download = fileName;
 
-                document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(a.href);
+                document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
                 showMessage("HTML 파일이 모든 기능과 함께 저장되었습니다.", "success");
             }
             window.saveHTML = saveHTML;
@@ -17070,36 +17265,6 @@ function clampImagesToContainers(scope = contentArea) {
                 }
 
                 // 브라우저 임시 캐시/붙여넣기 세션에서 남아 있는 blob: 이미지를 영구 data: URL로 인라인 변환
-                async function inlineEphemeralBlobImages(root = contentArea) {
-                    if (!root) return 0;
-                    const blobImgs = Array.from(root.querySelectorAll('img')).filter(img => {
-                        const src = img.getAttribute('src') || img.src || '';
-                        return src.startsWith('blob:');
-                    });
-                    if (!blobImgs.length) return 0;
-                    let converted = 0;
-                    await Promise.all(blobImgs.map(async (img) => {
-                        try {
-                            const src = img.getAttribute('src') || img.src || '';
-                            const resp = await fetch(src);
-                            if (!resp.ok) return;
-                            const blob = await resp.blob();
-                            const dataUrl = await new Promise((resolve, reject) => {
-                                const reader = new FileReader();
-                                reader.onload = () => resolve(String(reader.result || ''));
-                                reader.onerror = reject;
-                                reader.readAsDataURL(blob);
-                            });
-                            if (dataUrl && dataUrl.startsWith('data:')) {
-                                img.setAttribute('src', dataUrl);
-                                converted += 1;
-                            }
-                        } catch (e) {
-                            console.warn('[WebSave] 임시 blob 이미지 인라인 변환 건너뜀:', e);
-                        }
-                    }));
-                    return converted;
-                }
 
                 function formatCompactTimestamp(date = new Date()) {
                     const pad = n => String(n).padStart(2, '0');
@@ -17711,8 +17876,8 @@ function clampImagesToContainers(scope = contentArea) {
                     if (token) headers['Authorization'] = `Bearer ${token}`;
                     if (body !== null) headers['Content-Type'] = 'application/json';
                     const payloadStr = body !== null ? JSON.stringify(body) : undefined;
-                    const effectiveTimeout = timeoutMs || (endpoint.includes('/git/blobs') ? 45000 : 15000);
-                    const maxRetries = fetchImpl ? 1 : 3;
+                    const effectiveTimeout = timeoutMs || (endpoint.includes('/git/blobs') ? 90000 : 30000);
+                    const maxRetries = (method === 'GET' || endpoint.endsWith('/git/blobs')) ? 2 : 1;
                     let lastError = null;
 
                     for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -17777,7 +17942,7 @@ function clampImagesToContainers(scope = contentArea) {
                     const baseTreeSha = commitRes.data?.tree?.sha;
                     if (!baseTreeSha) throw new Error('기준 Git 트리(base_tree)를 조회하지 못했습니다.');
 
-                    const yearDirRes = await githubRequest(`${repoBase}/contents/${encodeRepoPath(info.year)}?ref=${encodeURIComponent(config.branch)}`, {
+                    const yearDirRes = await githubRequest(`${repoBase}/contents/${encodeRepoPath(info.year)}?ref=${encodeURIComponent(headCommitSha)}`, {
                         token,
                         allow404: true,
                         fetchImpl
@@ -17787,9 +17952,13 @@ function clampImagesToContainers(scope = contentArea) {
                     let existingFileSha = null;
                     let existingFileSize = 0;
 
+                if (yearDirRes.status !== 404 && (!Array.isArray(yearDirRes.data) || yearDirRes.data.length >= 1000)) {
+                    throw new Error('기존 회의록 목록을 모두 확인하지 못해 덮어쓰기를 중지했습니다.');
+                }
                     if (yearDirRes.status === 200 && Array.isArray(yearDirRes.data)) {
                         yearFolderExists = true;
                         const fileEntry = yearDirRes.data.find(item => item.type === 'file' && item.name === info.fileName);
+                    if (fileEntry && !fileEntry.sha) throw new Error('기존 파일의 백업 정보를 확인할 수 없습니다.');
                         if (fileEntry) {
                             existingFileSha = fileEntry.sha;
                             existingFileSize = Number(fileEntry.size) || 0;
@@ -17810,9 +17979,6 @@ function clampImagesToContainers(scope = contentArea) {
                     if (isDeploying) {
                         throw new Error('이미 웹저장이 진행 중입니다. 완료될 때까지 기다려 주세요.');
                     }
-                    if (!options.fetchImpl && typeof navigator !== 'undefined' && navigator.onLine === false) {
-                        throw new Error('현재 오프라인 상태입니다. 인터넷 연결 후 다시 시도하거나 "💾 HTML로 저장"을 이용해 주세요.');
-                    }
 
                     isDeploying = true;
                     const fetchImpl = options.fetchImpl || null;
@@ -17824,16 +17990,23 @@ function clampImagesToContainers(scope = contentArea) {
                     if (resultLinks) { resultLinks.classList.remove('visible'); resultLinks.replaceChildren(); }
                     resetModalSteps();
 
-                    // 브라우저 임시 세션의 blob: 이미지를 먼저 영구 data: URL로 인라인화한 뒤 깨끗한 문서 스냅샷 생성 (오프라인 saveHTML()과 100% 동일 바이트)
-                    let inlinedBlobCount = 0;
+                let target;
+                try {
+                    setStepState('auth', 'active', '1. 편집 내용과 이미지 확인 중…');
+                        if (!options.fetchImpl && typeof navigator !== 'undefined' && navigator.onLine === false) {
+                            throw new Error('현재 오프라인 상태입니다. 인터넷 연결 후 다시 시도하거나 "💾 HTML로 저장"을 이용해 주세요.');
+                        }
                     if (!options.snapshot) {
-                        inlinedBlobCount = await inlineEphemeralBlobImages(contentArea);
+                        await MeetingEdit.flush();
+                        if (document.getElementById('focusedEditorOverlay')?.classList.contains('active')) saveAndCloseFocusedEditor();
+                        await MeetingEdit.inlineImages(contentArea);
                     }
-                    const snapshot = options.snapshot || (inlinedBlobCount > 0 ? buildCleanHtmlSnapshot() : (cachedSnapshot || buildCleanHtmlSnapshot()));
-                    const target = resolveTarget(snapshot.titleText);
+                    const snapshot = options.snapshot || buildCleanHtmlSnapshot();
+                    target = resolveTarget(snapshot.titleText);
+                    if (cachedSnapshot && resolveTarget(cachedSnapshot.titleText).repoPath !== target.repoPath) {
+                        throw new Error('회의 날짜가 바뀌었습니다. 창을 닫고 새 저장 경로를 확인해 주세요.');
+                    }
                     setPanelStatus('working', 'GitHub 인증 및 배포 준비 중…', target);
-
-                    try {
                         // STEP 1: 인증 토큰 확보
                         setStepState('auth', 'active', '1. GitHub 인증(PAT) 확인 중…');
                         let token = await acquireGithubToken({ token: options.token, allowPrompt: options.allowPrompt !== false, vaultFetchImpl: options.vaultFetchImpl || null });
@@ -17956,7 +18129,7 @@ function clampImagesToContainers(scope = contentArea) {
                                         fetchImpl
                                     });
                                 } catch (refErr) {
-                                    if (refErr.status === 422 && attempt < maxAttempts) {
+                                    if ((refErr.status === 422 || refErr.status === 409) && attempt < maxAttempts) {
                                         continue;
                                     }
                                     throw refErr;
@@ -17986,13 +18159,11 @@ function clampImagesToContainers(scope = contentArea) {
                             } catch (stepErr) {
                                 // 브라우저 캐시(localStorage)에 남아 있던 구형 PAT가 401/403을 반환한 경우,
                                 // 자동으로 구형 캐시를 정리하고 GitHub 최신 encrypted-pat.json을 복호화해 즉시 1회 재시도
-                                const isAuthFail = stepErr && (stepErr.status === 401 || stepErr.status === 403);
+                                const isAuthFail = stepErr && (stepErr.status === 401 || (stepErr.status === 403 && !/rate limit/i.test(stepErr.message)) || stepErr.status === 404);
                                 const isCachedLocalSource = (lastTokenSource === 'repo-vault' || lastTokenSource === 'local-vault' || lastTokenSource === 'session');
-                                if (isAuthFail && isCachedLocalSource && !recoveredFromStaleCache && attempt < maxAttempts) {
+                                if (isAuthFail && isCachedLocalSource && options.allowPrompt !== false && !recoveredFromStaleCache && attempt < maxAttempts) {
                                     recoveredFromStaleCache = true;
-                                    try { localStorage.removeItem(config.repoPatVaultKey); } catch (_) {}
-                                    try { localStorage.removeItem(config.patVaultKey); } catch (_) {}
-                                    try { localStorage.removeItem(config.patKey); } catch (_) {}
+                            try { window.MeetingGithubCredential?.clearSessionToken?.(); } catch (_) {}
                                     customSessionToken = '';
                                     newBlobSha = '';
                                     setStepState('auth', 'active', '1. 브라우저 구형 캐시 토큰 감지 → 최신 원격 PAT 보관함으로 자동 복구 중…');
@@ -18059,6 +18230,7 @@ function clampImagesToContainers(scope = contentArea) {
                             ? `☁️ 웹저장 완료! 기존본은 '${target.backupDirPath}'에 자동 백업되었습니다.`
                             : `☁️ GitHub 신규 웹저장이 완료되었습니다 (${finalResult.repoPath}).`, 'success', 4500);
 
+                    try {
                         // 비차단(Non-blocking) 보너스: XLSB 작성 현황이 '미작성'이면 자동으로 '작성' 동기화 시도
                         if (!options.skipStatusSync && monthlyGithubStatusClient && typeof monthlyGithubStatusClient.setStatus === 'function') {
                             const statusKey = `${target.year}-${target.monthNumber}`;
@@ -18067,12 +18239,15 @@ function clampImagesToContainers(scope = contentArea) {
                                 void monthlyGithubStatusClient.setStatus(statusKey, '작성').catch(() => {});
                             }
                         }
+                    } catch (syncError) { console.warn('웹저장 완료 후 작성 현황 동기화 지연', syncError); }
 
                         return finalResult;
                     } catch (error) {
                         const status = error?.status || 0;
                         let userMsg = error?.message || 'GitHub 웹저장 중 오류가 발생했습니다.';
-                        if (status === 401) {
+                        if (status === 429 || (status === 403 && /rate limit/i.test(userMsg))) {
+                        userMsg = 'GitHub 요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.';
+                    } else if (status === 401) {
                             clearStoredGithubToken('http-401');
                             userMsg = 'GitHub 인증(PAT)이 만료되었거나 유효하지 않습니다. 간편키로 보관함을 다시 열거나 PAT를 입력해 주세요.';
                             document.getElementById('webSavePatBox')?.classList.add('visible');
@@ -18096,7 +18271,7 @@ function clampImagesToContainers(scope = contentArea) {
                                 link.style.fontWeight = '800';
                                 link.style.textDecoration = 'underline';
                                 link.textContent = 'GitHub Fine-grained PAT 설정 열기';
-                                line2.append(link, ` → 기존 토큰의 Repository access에 '${config.repo}' 추가 후 Save하면 2026xlsb 그대로 즉시 성공합니다.`);
+                                line2.append(link, ` → 기존 토큰의 Repository access에 '${config.repo}' 추가하고 쓰기 권한을 확인해 주세요.`);
                                 const line3 = document.createElement('div');
                                 line3.style.marginTop = '3px';
                                 line3.textContent = `해결 ②: '${config.repo}' 쓰기 권한이 있는 PAT를 아래 입력란에 붙여넣고 웹저장을 다시 누르세요.`;
@@ -18104,6 +18279,11 @@ function clampImagesToContainers(scope = contentArea) {
                                 guideEl.style.display = 'block';
                             }
                         }
+                    const retryInput = document.getElementById('webSavePatInput');
+                    if (retryInput && document.getElementById('webSavePatBox')?.classList.contains('visible')) {
+                        retryInput.readOnly = false;
+                        retryInput.focus({preventScroll: true});
+                    }
                         const activeLi = document.querySelector('#webSaveStepsList li[data-step-state="active"]');
                         if (activeLi) {
                             activeLi.dataset.stepState = 'error';
@@ -18121,7 +18301,9 @@ function clampImagesToContainers(scope = contentArea) {
                     }
                 }
 
-                function openModal() {
+                async function openModal() {
+                if (isDeploying) return;
+                try { await MeetingEdit.flush(); } catch (_) { return; }
                     const modal = document.getElementById('webSaveModal');
                     if (!modal) return;
                     try {
@@ -20394,9 +20576,10 @@ function clampImagesToContainers(scope = contentArea) {
                     surface.style.setProperty('--focused-editor-border-radius', computed.borderRadius);
                     surface.style.setProperty('--focused-editor-padding', `${computed.paddingTop} ${computed.paddingRight} ${computed.paddingBottom} ${computed.paddingLeft}`);
                     surface.style.setProperty('--focused-editor-font', computed.font);
+            surface.style.setProperty('--focused-editor-family', computed.fontFamily);
                     surface.style.setProperty('--focused-editor-line-height', computed.lineHeight);
                     surface.style.setProperty('--focused-editor-color', computed.color);
-                    surface.style.setProperty('--focused-editor-background', computed.backgroundColor);
+                    surface.style.setProperty('--focused-editor-background', MeetingEdit.background(target));
                     surface.style.setProperty('--focused-editor-text-align', computed.textAlign);
                     surface.style.setProperty('--focused-editor-white-space', computed.whiteSpace === 'pre-wrap' ? 'normal' : computed.whiteSpace);
                     surface.style.setProperty('--focused-editor-overflow-wrap', computed.overflowWrap || 'normal');
@@ -21397,6 +21580,7 @@ function clampImagesToContainers(scope = contentArea) {
                             }
                         });
                     }
+            if (surface.style.backgroundColor) focusedEditorTarget.style.backgroundColor = surface.style.backgroundColor;
                     focusedEditorTarget.querySelectorAll('script').forEach(el => el.remove());
                     processPastedImages(focusedEditorTarget);
                     focusedEditorTarget.querySelectorAll('.resizable-image-wrapper').forEach(wrapper => {
@@ -21717,7 +21901,7 @@ function finishFocusedEditorSession(overlay, surface) {
                     contentArea.addEventListener('beforeinput', protectFlowChipBeforeInput, true);
 
                     surface?.addEventListener('paste', async (e) => {
-                        await handleUnifiedPaste(e, surface);
+                        await MeetingEdit.onPaste(e, surface, handleUnifiedPaste);
                     });
 
                     let modalSavedRange = null;
@@ -22163,7 +22347,7 @@ document.addEventListener('focusin', e => {
         
 
                 contentArea.addEventListener('paste', async (e) => {
-                await handleUnifiedPaste(e, contentArea);
+                await MeetingEdit.onPaste(e, contentArea, handleUnifiedPaste);
             });
 
             
@@ -23344,17 +23528,17 @@ document.addEventListener('focusin', e => {
         }
 
         @media (max-width: 768px) and (orientation: portrait) {
-            [data-editable-type="item-span"],
-            [data-editable-type="flow-span"],
-            [data-editable-type="button-text-label"],
-            .insert-area[contenteditable="true"],
-            .action-item-text[contenteditable="true"],
-            .action-item-assignee[contenteditable="true"],
-            .action-item-duedate[contenteditable="true"] {
+            [data-editable-type="item-span"]:not([style*="font-size"]),
+            [data-editable-type="flow-span"]:not([style*="font-size"]),
+            [data-editable-type="button-text-label"]:not([style*="font-size"]),
+            .insert-area[contenteditable="true"]:not([style*="font-size"]),
+            .action-item-text[contenteditable="true"]:not([style*="font-size"]),
+            .action-item-assignee[contenteditable="true"]:not([style*="font-size"]),
+            .action-item-duedate[contenteditable="true"]:not([style*="font-size"]) {
                 font-size: 16px !important;
             }
 
-            html body #appContainer .flow > [data-editable-type="flow-span"] {
+            html body #appContainer .flow > [data-editable-type="flow-span"]:not([style*="font-size"]) {
                 font-size: 16px !important;
             }
 
@@ -23721,6 +23905,10 @@ document.addEventListener('focusin', e => {
             };
 
             const FONT_LABELS = [
+            { match: /^(?:lg스마트체2\.0|lg smart_h2\.0|lgsmhatr)(?: (?:Regular|Light|SemiBold|Bold|R|L|SB|B))?$/i, label: "LG스마트체2.0", value: "'LG스마트체2.0', 'LG Smart_H2.0', 'LG Smart_H', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" },
+            { match: /^(?:lg스마트체|lg smart_h|lgsmhar)(?: (?:Regular|Light|SemiBold|Bold|R|L|SB|B))?$/i, label: "LG스마트체", value: "'LG스마트체', 'LG Smart_H', 'LG Smart_H2.0', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" },
+            { match: /^(?:lg smart_korean|lgsmkrr)(?: (?:Regular|Light|SemiBold|Bold|R|L|SB|B))?$/i, label: "LG Smart_Korean", value: "'LG Smart_Korean', 'LG Smart_H2.0', 'LG Smart_H', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" },
+            { match: /^(?:lg smart_global|lgsmartr|lg smart|lgsmart)(?: (?:Regular|Light|SemiBold|Bold|R|L|SB|B))?$/i, label: "LG Smart_Global", value: "'LG Smart_Global', 'LG Smart_H2.0', 'LG Smart_H', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" },
                 { match: /맑은\s*고딕|malgun\s*gothic/i, label: '맑은 고딕', value: "'맑은 고딕', 'Malgun Gothic', sans-serif" },
                 { match: /나눔고딕|nanumgothic/i, label: '나눔고딕', value: "'나눔고딕', 'NanumGothic', '맑은 고딕', sans-serif" },
                 { match: /apple\s*sd\s*gothic|noto\s*sans|pretendard|spoqa|roboto|segoe\s*ui/i, label: '시스템 고딕', value: "-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', '맑은 고딕', sans-serif" },
@@ -23910,7 +24098,7 @@ document.addEventListener('focusin', e => {
                 const allElements = Array.from(root.querySelectorAll('*')).reverse();
 
                 allElements.forEach(el => {
-                    if (!el.isConnected || isProtectedElement(el)) return;
+                    if (!root.contains(el) || isProtectedElement(el)) return;
                     const tag = el.tagName;
 
                     if (tag === 'BR' || tag === 'HR') {
@@ -25558,7 +25746,7 @@ document.addEventListener('focusin', e => {
                 refreshInspector();
             }
 
-            function insertSmartPastedHtml({ docBody, plainText, range, selection, targetContainer }) {
+            function insertSmartPastedHtml({ docBody, plainText, range, selection, targetContainer, internalCopy }) {
                 if (lastPasteBatch) {
                     cleanupPasteBatchMarkers(lastPasteBatch);
                     lastPasteBatch = null;
@@ -25570,10 +25758,11 @@ document.addEventListener('focusin', e => {
 
                 const unifiedClone = docBody.cloneNode(true);
                 normalizeSubtreeFormatting(unifiedClone, { preserveBold: config.preserveBoldOnUnify });
+            MeetingEdit.applyStandardFont(unifiedClone, range, config.fontFamily !== DEFAULT_CONFIG.fontFamily ? config.fontFamily : '', config.fontSize !== DEFAULT_CONFIG.fontSize ? config.fontSize : 0);
                 const unifiedHtml = unifiedClone.innerHTML;
 
                 const fallbackPlain = (plainText && plainText.trim()) ? plainText : (docBody.innerText || docBody.textContent || '');
-                const initialMode = config.autoUnifyOnPaste ? 'unified' : 'original';
+                const initialMode = config.autoUnifyOnPaste && !internalCopy ? 'unified' : 'original';
                 const batchId = 'b_' + Date.now();
                 const startMarker = document.createComment('sp-start:' + batchId);
                 const endMarker = document.createComment('sp-end:' + batchId);

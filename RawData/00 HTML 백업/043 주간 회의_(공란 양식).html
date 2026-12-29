@@ -4139,6 +4139,7 @@
             border-radius: 6px;
             padding: 18px;
             font-size: 18px;
+            font-family: var(--focused-editor-family, inherit);
             line-height: 1.85;
             color: #20242a;
             background: #fffef9;
@@ -8126,6 +8127,207 @@ body.focused-editor-active #pasteQuickActionBar {
 /* END: 주차 표시 네비게이션 바 완전 접기/펼치기 및 본문 상단 확장 */
 
 </style>
+    <style id="meeting-local-fonts">
+        @font-face { font-family: "LG스마트체2.0"; font-weight: 300; src: local("LG스마트체2.0 Light"), local("LG Smart_H2.0 L"), local("LGSmHaTL"); }
+        @font-face { font-family: "LG스마트체2.0"; font-weight: 400; src: local("LG스마트체2.0 Regular"), local("LG Smart_H2.0 R"), local("LGSmHaTR"); }
+        @font-face { font-family: "LG스마트체2.0"; font-weight: 600; src: local("LG스마트체2.0 SemiBold"), local("LG Smart_H2.0 SB"), local("LGSmHaTSB"); }
+        @font-face { font-family: "LG스마트체2.0"; font-weight: 700; src: local("LG스마트체2.0 Bold"), local("LG Smart_H2.0 B"), local("LGSmHaTB"); }
+        @font-face { font-family: "LG스마트체"; font-weight: 300; src: local("LG스마트체 Light"), local("LG Smart_H Light"), local("LGSmHaL"); }
+        @font-face { font-family: "LG스마트체"; font-weight: 400; src: local("LG스마트체 Regular"), local("LG Smart_H Regular"), local("LGSmHaR"); }
+        @font-face { font-family: "LG스마트체"; font-weight: 600; src: local("LG스마트체 SemiBold"), local("LG Smart_H SemiBold"), local("LGSmHaSB"); }
+        @font-face { font-family: "LG스마트체"; font-weight: 700; src: local("LG스마트체 Bold"), local("LG Smart_H Bold"), local("LGSmHaB"); }
+        @font-face { font-family: "LG Smart_Korean"; font-weight: 300; src: local("LG Smart_Korean Light"), local("LGSmKrL"); }
+        @font-face { font-family: "LG Smart_Korean"; font-weight: 400; src: local("LG Smart_Korean Regular"), local("LGSmKrR"); }
+        @font-face { font-family: "LG Smart_Korean"; font-weight: 600; src: local("LG Smart_Korean SemiBold"), local("LGSmKrSB"); }
+        @font-face { font-family: "LG Smart_Korean"; font-weight: 700; src: local("LG Smart_Korean Bold"), local("LGSmKrB"); }
+        @font-face { font-family: "LG Smart_Global"; font-weight: 300; src: local("LG Smart_Global Light Light"), local("LGSmartLight-Light"); }
+        @font-face { font-family: "LG Smart_Global"; font-weight: 400; src: local("LG Smart_Global"), local("LGSmart"); }
+        @font-face { font-family: "LG Smart_Global"; font-weight: 600; src: local("LG Smart_Global Light SemiBold"), local("LGSmartLight-SemiBold"); }
+        @font-face { font-family: "LG Smart_Global"; font-weight: 700; src: local("LG Smart_Global Bold"), local("LGSmart-Bold"); }
+
+        @font-face { font-family: "LG Smart_Global"; font-weight: 400; font-style: italic; src: local("LG Smart_Global Italic"), local("LGSmart-Italic"); }
+        @font-face { font-family: "LG Smart_Global"; font-weight: 700; font-style: italic; src: local("LG Smart_Global Bold Italic"), local("LGSmart-BoldItalic"); }
+        #focusedEditorOverlay #focusedEditorSurface { background-color: var(--focused-editor-background, #fffef9); transition-property: border-color, box-shadow; }
+        #floatFontFamily, #feFontFamilySelect, #genFontFamilySelect, #standardFontFamilySelect, #ufsFontSelect { min-width: 0; text-overflow: ellipsis; }
+        #webSaveModal .web-save-dialog { box-sizing: border-box; max-width: min(500px, calc(100vw - 20px)); max-height: min(90dvh, calc(100dvh - 24px)); overflow-y: auto; }
+        #webSaveModal .web-save-meta-value, #webSaveModal .web-save-result-links { overflow-wrap: anywhere; min-width: 0; }
+        @media screen and (max-width: 768px) and (orientation: portrait) {
+            #focusedEditorOverlay #focusedEditorSurface { max-width: 100%; overflow-wrap: anywhere; }
+            #focusedEditorSurface :is(p, div, span, a, pre), #content .insert-area :is(p, div, span, a, pre) { overflow-wrap: anywhere; }
+            #focusedEditorSurface pre, .insert-area pre { white-space: pre-wrap; }
+            #smartPasteActionBar, #pasteQuickActionBar { box-sizing: border-box; max-width: calc(100vw - 16px); flex-wrap: wrap; gap: 4px; }
+            #smartPasteActionBar button, #pasteQuickActionBar button, #webSaveModal button { min-height: 36px; touch-action: manipulation; }
+            #webSaveModal .web-save-dialog-footer { flex-wrap: wrap; gap: 6px; }
+            #webSaveModal .web-save-dialog-body { min-height: 0; overflow-y: auto; }
+            #webSaveModal .web-save-dialog-header, #webSaveModal .web-save-dialog-footer { flex-shrink: 0; }
+            #webSaveModal #webSaveConfirmBtn { flex: 1 0 100%; min-height: 44px; }
+            #webSaveModal #webSavePatInput { font-size: 16px; }
+        }
+    </style>
+    <script id="meeting-edit-integrity">
+    // 일반·확대 편집 공통. 클립보드 복사본만 정리한다. 기존 칸과 강조색은 변경하지 않는다.
+    const MeetingEdit = (() => {
+        const pending = new Set();
+        function onPaste(event, container, handler) {
+            if (event.defaultPrevented || event.target.closest?.('input,textarea,select')) return;
+            const editor = event.target.closest?.('[contenteditable="true"]');
+            if (editor && container.contains(editor)) container = editor;
+            const job = handler(event, container);
+            pending.add(job);
+            return job.catch(error => {
+                console.warn('붙여넣기 처리 실패', error);
+                showMessage('붙여넣기를 완료하지 못했습니다. 원본을 확인해 주세요.', 'error');
+            }).finally(() => pending.delete(job));
+        }
+        async function flush() {
+            while (pending.size) await Promise.all([...pending]);
+        }
+        function dataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(reader.error);
+                reader.onabort = () => reject(new Error('이미지 읽기가 중단되었습니다.'));
+                reader.readAsDataURL(file);
+            });
+        }
+        async function prepareImages(body, files) {
+            const images = [...body.querySelectorAll('img')].filter(img => /^(?:$|file:|blob:|about:blank)/i.test(img.getAttribute('src') || ''));
+            await Promise.all(images.slice(0, files.length).map(async (img, i) => {
+                const src = await dataUrl(files[i]);
+                img.src = src;
+                img.dataset.imageSrc = src;
+                const parent = img.closest('.resizable-image-wrapper');
+                if (parent) parent.dataset.imageSrc = src;
+            }));
+        }
+        async function inlineImages(root) {
+            await Promise.all([...root.querySelectorAll('img[src^="blob:"]')].map(async img => {
+                const src = img.getAttribute('src');
+                try {
+                    const response = await fetch(src);
+                    if (!response.ok) throw new Error();
+                    const url = await dataUrl(await response.blob());
+                    if (img.getAttribute('src') === src) {
+                        img.src = url;
+                        img.dataset.imageSrc = url;
+                        const parent = img.closest('.resizable-image-wrapper');
+                        if (parent) parent.dataset.imageSrc = url;
+                    }
+                } catch {
+                    throw new Error('임시 이미지를 읽을 수 없습니다. 해당 이미지를 다시 넣고 웹저장을 눌러 주세요.');
+                }
+            }));
+        }
+        function background(target) {
+            for (let el = target; el; el = el.parentElement) {
+                // 색상 전환 애니메이션의 중간값을 편집 배경으로 고정하지 않는다.
+                const color = el.style.backgroundColor || getComputedStyle(el).backgroundColor;
+                if (color && color !== 'transparent' && color !== 'rgba(0, 0, 0, 0)') return color;
+            }
+            return '#fff';
+        }
+        function copyTypography(fragment, range) {
+            const node = range.commonAncestorContainer;
+            const source = node.nodeType === 1 ? node : node.parentElement;
+            if (!source?.closest('#content, #focusedEditorSurface') || !fragment.textContent.trim()) return false;
+            const cs = getComputedStyle(source);
+            // cloneContents()는 공통 부모의 글꼴과 강조 정보를 포함하지 않는다.
+            const wrapper = document.createElement(fragment.querySelector('div,p,ul,ol,table,li') ? 'div' : 'span');
+            wrapper.dataset.meetingCopy = '1';
+            for (const prop of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'color', 'textDecorationLine']) {
+                wrapper.style[prop] = cs[prop];
+            }
+            while (fragment.firstChild) wrapper.appendChild(fragment.firstChild);
+            fragment.appendChild(wrapper);
+            return true;
+        }
+        function cleanPaste(body) {
+            const internal = !!body.querySelector('[data-meeting-copy="1"]');
+            body.querySelectorAll('script,style,link,meta,title,base,template,noscript,iframe,object,embed,svg,math,form,input,textarea,button,select,canvas,audio,video,source,.item-controls,.resize-handle-img,.image-crop-overlay,.crop-dim-overlay').forEach(el => el.remove());
+            body.querySelectorAll('mark').forEach(mark => {
+                const span = body.ownerDocument.createElement('span');
+                span.style.cssText = mark.style.cssText;
+                while (mark.firstChild) span.appendChild(mark.firstChild);
+                mark.replaceWith(span);
+            });
+            body.querySelectorAll('*').forEach(el => {
+                const wrapper = el.classList.contains('resizable-image-wrapper') && el.querySelector('img');
+                const annotation = el.classList.contains('image-annotation-text') && el.closest('.resizable-image-wrapper');
+                const layoutClasses = [...el.classList].filter(name => /^(?:uf-line|uf-prefix|uf-line-body|uf-hanging-indent|ufs-prefix-token|bullet-char|bullet-text)$/.test(name));
+                for (const attr of [...el.attributes]) {
+                    const name = attr.name.toLowerCase();
+                    if (!['style','href','src','alt','title','width','height','rowspan','colspan','color','face','size','start','dir','lang'].includes(name)
+                        && !(wrapper && ['data-image-id','data-custom-width','data-image-src'].includes(name))) el.removeAttribute(attr.name);
+                }
+                if (internal && layoutClasses.length) el.classList.add(...layoutClasses);
+                if (annotation) el.classList.add('image-annotation-text');
+                if (wrapper) {
+                    el.className = 'resizable-image-wrapper';
+                    el.contentEditable = 'false';
+                }
+                if (el.hasAttribute('href')) {
+                    if (el.tagName !== 'A' || !/^(https?:|mailto:|tel:|#|\/|\.\.?\/)/i.test(el.getAttribute('href').trim())) el.removeAttribute('href');
+                    else { el.target = '_blank'; el.rel = 'noopener noreferrer'; }
+                }
+                if (el.hasAttribute('src') && (el.tagName !== 'IMG' || !/^(?:https?:|blob:|data:image\/|file:|\/|\.\.?\/)/i.test(el.getAttribute('src').trim()))) el.removeAttribute('src');
+                if (!el.hasAttribute('style')) return;
+                const css = el.style;
+                for (const property of Array.from(css)) {
+                    if (annotation && ['top','left','right','bottom','position','transform'].includes(property) && css.position !== 'fixed') continue;
+                    if (!/^(?:font-(?:family|weight|size|style|variant)|color|text-(?:decoration(?:-.+)?|align|indent)|vertical-align|line-height|letter-spacing|white-space|border(?:-.+)?|padding(?:-.+)?|list-style-type|width|height|max-width)$/i.test(property)
+                        || /url\s*\(|var\s*\(/i.test(css.getPropertyValue(property))) css.removeProperty(property);
+                }
+                if (!css.length) el.removeAttribute('style');
+            });
+            const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_COMMENT);
+            const comments = [];
+            while (walker.nextNode()) comments.push(walker.currentNode);
+            comments.forEach(c => c.remove());
+            return internal;
+        }
+        function applyStandardFont(root, range, family, size) {
+            const node = range.startContainer;
+            const parent = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+            if (!parent) return;
+            const useFamily = family && !parent.closest('[style*="font-family"], font[face]');
+            const useSize = size && !parent.closest('[style*="font-size"], font[size]');
+            if (!useFamily && !useSize) return;
+            const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+            const text = [];
+            while (walker.nextNode()) {
+                const t = walker.currentNode;
+                if (t.data.trim() && !t.parentElement.closest('.resizable-image-wrapper, [contenteditable="false"]')) text.push(t);
+            }
+            text.forEach(t => {
+                const span = root.ownerDocument.createElement('span');
+                if (useFamily) span.style.fontFamily = family;
+                if (useSize) span.style.fontSize = size + 'px';
+                t.replaceWith(span);
+                span.appendChild(t);
+            });
+        }
+        function pasteRange(container) {
+            const selection = getSelection();
+            const current = selection?.rangeCount ? selection.getRangeAt(0) : null;
+            if (current && container.contains(current.commonAncestorContainer)) {
+                const result = current.cloneRange();
+                // 한 개의 서식 요소 전체를 선택한 경우 내부 글자만 대체한다.
+                while (result.startContainer === result.endContainer && result.endOffset === result.startOffset + 1) {
+                    const single = result.startContainer.childNodes[result.startOffset];
+                    if (!single?.matches?.('span,b,strong,i,em,u,font,s') || single.contentEditable === 'false' || single.querySelector('img,br,button')) break;
+                    result.selectNodeContents(single);
+                }
+                return result;
+            }
+            const range = document.createRange();
+            range.selectNodeContents(container);
+            range.collapse(false);
+            return range;
+        }
+        return { onPaste, applyStandardFont, flush, prepareImages, inlineImages, background, copyTypography, cleanPaste, pasteRange };
+    })();
+    </script>
 </head>
 
 <body class="">
@@ -8558,6 +8760,10 @@ body.focused-editor-active #pasteQuickActionBar {
                                     <option value="pretendard">Pretendard / 고딕</option>
                                     <option value="headline">굵은 제목체</option>
                                     <option value="mono">고정폭 (코드)</option>
+                    <option value="lg2" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG스마트체2.0</option>
+                    <option value="lg" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG스마트체</option>
+                    <option value="lgkr" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG Smart_Korean</option>
+                    <option value="lgglobal" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG Smart_Global</option>
                                 </select>
                                 <input type="number" id="standardFontSizeInput" min="10" max="40" value="16" title="표준 글자 크기(px)">
                             </div>
@@ -9132,6 +9338,10 @@ body.focused-editor-active #pasteQuickActionBar {
                     <option value="pretendard">Pretendard / 고딕</option>
                     <option value="headline">굵은 제목체</option>
                     <option value="mono">고정폭 (코드)</option>
+                    <option value="lg2" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG스마트체2.0</option>
+                    <option value="lg" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG스마트체</option>
+                    <option value="lgkr" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG Smart_Korean</option>
+                    <option value="lgglobal" title="이 기기의 설치 글꼴 사용 · 미설치 시 한글 대체 글꼴 적용">LG Smart_Global</option>
                 </select>
                 <input type="number" id="ufsSizeInput" class="ufs-num-input" min="10" max="60" placeholder="크기(유지)" title="변경할 글자 크기(px), 비우면 기존 크기 유지">
             </div>
@@ -14249,7 +14459,6 @@ function hideTextFormatToolbar() {
             };
 
             const clonedDoc = document.cloneNode(true);
-            sanitizeWhiteBackgroundSpans(clonedDoc.getElementById('content') || clonedDoc.body);
             AppLayers.persistence.resetRuntimeArtifacts(clonedDoc);
 
             // ── N차 저장 무결성: 실시간 시계/날짜 표시 정규화 및 작성 시점 날짜/시간 보존
@@ -14279,11 +14488,11 @@ function hideTextFormatToolbar() {
 
             const stateScript = clonedDoc.getElementById('mainAppScript');
             if (stateScript) {
-                stateScript.textContent = `window.__SAVED_APP_STATE__ = ${JSON.stringify(appSaveState)};`;
+                stateScript.textContent = `window.__SAVED_APP_STATE__ = ${JSON.stringify(appSaveState).replace(/</g, '\\u003c')};`;
             } else {
                 const newStateScript = clonedDoc.createElement('script');
                 newStateScript.id = 'mainAppScript';
-                newStateScript.textContent = `window.__SAVED_APP_STATE__ = ${JSON.stringify(appSaveState)};`;
+                newStateScript.textContent = `window.__SAVED_APP_STATE__ = ${JSON.stringify(appSaveState).replace(/</g, '\\u003c')};`;
                 const mainLogicScript = clonedDoc.querySelector('script:not([src]):not([id="mainAppScript"])');
                 if (mainLogicScript) {
                     mainLogicScript.parentNode.insertBefore(newStateScript, mainLogicScript);
@@ -14308,7 +14517,8 @@ function hideTextFormatToolbar() {
             return { htmlOutput, fileName, titleText: currentTitleText };
         }
 
-        function saveHTML() {
+        async function saveHTML() {
+            try { await MeetingEdit.flush(); } catch (_) { return; }
             const { htmlOutput, fileName } = buildCleanHtmlSnapshot();
             const blob = new Blob([htmlOutput], { type: "text/html;charset=utf-8" });
             const a = document.createElement("a");
@@ -14317,7 +14527,7 @@ function hideTextFormatToolbar() {
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            URL.revokeObjectURL(a.href);
+            setTimeout(() => URL.revokeObjectURL(a.href), 60000);
             showMessage("HTML 파일이 현재 상태 그대로 저장되었습니다.", "success");
         }
         window.saveHTML = saveHTML;
@@ -15333,6 +15543,10 @@ function hideTextFormatToolbar() {
                             const err = new Error(data?.message || `GitHub API 오류 (HTTP ${res.status})`);
                             err.status = res.status;
                             err.data = data;
+                        if (t + 1 < maxTries && (res.status === 408 || res.status >= 500)) {
+                            await new Promise(resolve => setTimeout(resolve, 700));
+                            continue;
+                        }
                             throw err;
                         }
                         return { status: res.status, ok: true, data };
@@ -15363,7 +15577,7 @@ function hideTextFormatToolbar() {
                 const baseTreeSha = commitRes.data?.tree?.sha;
                 if (!baseTreeSha) throw new Error('기준 Git 트리(base_tree)를 조회하지 못했습니다.');
 
-                const yearDirRes = await githubRequest(`${repoBase}/contents/${encodeRepoPath(info.year)}?ref=${encodeURIComponent(config.branch)}`, {
+                const yearDirRes = await githubRequest(`${repoBase}/contents/${encodeRepoPath(info.year)}?ref=${encodeURIComponent(headCommitSha)}`, {
                     token,
                     allow404: true,
                     fetchImpl
@@ -15373,9 +15587,13 @@ function hideTextFormatToolbar() {
                 let existingFileSha = null;
                 let existingFileSize = 0;
 
+                if (yearDirRes.status !== 404 && (!Array.isArray(yearDirRes.data) || yearDirRes.data.length >= 1000)) {
+                    throw new Error('기존 회의록 목록을 모두 확인하지 못해 덮어쓰기를 중지했습니다.');
+                }
                 if (yearDirRes.status === 200 && Array.isArray(yearDirRes.data)) {
                     yearFolderExists = true;
                     const fileEntry = yearDirRes.data.find(item => item.type === 'file' && item.name === info.fileName);
+                    if (fileEntry && !fileEntry.sha) throw new Error('기존 파일의 백업 정보를 확인할 수 없습니다.');
                     if (fileEntry) {
                         existingFileSha = fileEntry.sha;
                         existingFileSize = Number(fileEntry.size) || 0;
@@ -15396,9 +15614,6 @@ function hideTextFormatToolbar() {
                 if (isDeploying) {
                     throw new Error('이미 웹저장이 진행 중입니다. 완료될 때까지 기다려 주세요.');
                 }
-                if (!options.fetchImpl && typeof navigator !== 'undefined' && navigator.onLine === false) {
-                    throw new Error('현재 오프라인 상태입니다. 인터넷 연결 후 다시 시도하거나 "💾 HTML로 저장"을 이용해 주세요.');
-                }
 
                 isDeploying = true;
                 const fetchImpl = options.fetchImpl || null;
@@ -15410,12 +15625,23 @@ function hideTextFormatToolbar() {
                 if (resultLinks) { resultLinks.classList.remove('visible'); resultLinks.replaceChildren(); }
                 resetModalSteps();
 
-                // 오프라인 saveHTML()과 100% 동일 바이트의 정화된 문서 스냅샷 1회 생성
-                const snapshot = options.snapshot || cachedSnapshot || buildCleanHtmlSnapshot();
-                const target = resolveTarget(snapshot.titleText);
-                setPanelStatus('working', 'GitHub 인증 및 배포 준비 중…', target);
-
+                let target;
                 try {
+                    setStepState('auth', 'active', '1. 편집 내용과 이미지 확인 중…');
+                    if (!options.fetchImpl && typeof navigator !== 'undefined' && navigator.onLine === false) {
+                        throw new Error('현재 오프라인 상태입니다. 인터넷 연결 후 다시 시도하거나 "💾 HTML로 저장"을 이용해 주세요.');
+                    }
+                    if (!options.snapshot) {
+                        await MeetingEdit.flush();
+                        if (document.getElementById('focusedEditorOverlay')?.classList.contains('active')) saveAndCloseFocusedEditor();
+                        await MeetingEdit.inlineImages(contentArea);
+                    }
+                    const snapshot = options.snapshot || buildCleanHtmlSnapshot();
+                    target = resolveTarget(snapshot.titleText);
+                    if (cachedSnapshot && resolveTarget(cachedSnapshot.titleText).repoPath !== target.repoPath) {
+                        throw new Error('회의 날짜가 바뀌었습니다. 창을 닫고 새 저장 경로를 확인해 주세요.');
+                    }
+                    setPanelStatus('working', 'GitHub 인증 및 배포 준비 중…', target);
                     // STEP 1: 인증 토큰 확보 (암호화 PAT 볼트 + 간편키 '2026xlsb' 복원)
                     setStepState('auth', 'active', '1. GitHub 암호화 PAT 보관함 인증 확인 중…');
                     let token = await acquireGithubToken({
@@ -15543,7 +15769,7 @@ function hideTextFormatToolbar() {
                                     fetchImpl
                                 });
                             } catch (refErr) {
-                                if (refErr.status === 422 && attempt < maxAttempts) {
+                                if ((refErr.status === 422 || refErr.status === 409) && attempt < maxAttempts) {
                                     continue;
                                 }
                                 throw refErr;
@@ -15573,12 +15799,12 @@ function hideTextFormatToolbar() {
                             // 동일 오리진(https://jonggunelee.github.io) 내 구형/타 저장소용 로컬 캐시 토큰으로 401/403 발생 시
                             // 즉시 폐기 후 원격 encrypted-pat.json 보관함으로 자동 복구 전환
                             const isRecoverableCachedAuth = !authRecoveryAttempted
-                                && (attemptErr?.status === 401 || attemptErr?.status === 403)
-                                && ['storage', 'local-vault', 'bridge'].includes(lastTokenSource)
+                                && (attemptErr?.status === 401 || (attemptErr?.status === 403 && !/rate limit/i.test(attemptErr.message)) || attemptErr?.status === 404)
+                                && ['storage', 'local-vault', 'bridge', 'session'].includes(lastTokenSource)
                                 && options.allowPrompt !== false;
                             if (isRecoverableCachedAuth && attempt < maxAttempts) {
                                 authRecoveryAttempted = true;
-                                clearStoredGithubToken('auto-recover-' + attemptErr.status);
+                            sessionToken = customSessionToken = lastTokenSource = '';
                                 try { window.MeetingGithubCredential?.clearSessionToken?.(); } catch (_) {}
                                 newBlobSha = '';
                                 setStepState('auth', 'active', '1. 기존 브라우저 캐시 인증 만료/권한 불일치 → 원격 암호화 보관함(encrypted-pat.json) 재인증 중…');
@@ -15646,6 +15872,7 @@ function hideTextFormatToolbar() {
                         ? `☁️ 웹저장 완료! 기존본은 '${target.backupDirPath}'에 자동 백업되었습니다.`
                         : `☁️ GitHub 신규 웹저장이 완료되었습니다 (${finalResult.repoPath}).`, 'success', 4500);
 
+                    try {
                     // 비차단(Non-blocking) 보너스: 주간 XLSB 작성 현황이 '미작성'이면 자동으로 '작성' 동기화 시도
                     if (writtenDates && typeof writtenDates.add === 'function') {
                         writtenDates.add(target.writtenKey);
@@ -15656,20 +15883,28 @@ function hideTextFormatToolbar() {
                             void weeklyGithubStatusClient.setStatus(target.statusKey, '작성').catch(() => {});
                         }
                     }
+                    } catch (syncError) { console.warn('웹저장 완료 후 작성 현황 동기화 지연', syncError); }
 
                     return finalResult;
                 } catch (error) {
                     const status = error?.status || 0;
                     let userMsg = error?.message || 'GitHub 웹저장 중 오류가 발생했습니다.';
-                    if (status === 401) {
+                    if (status === 429 || (status === 403 && /rate limit/i.test(userMsg))) {
+                        userMsg = 'GitHub 요청 한도에 도달했습니다. 잠시 후 다시 시도해 주세요.';
+                    } else if (status === 401) {
                         clearStoredGithubToken('deploy-401');
                         try { window.MeetingGithubCredential?.clearSessionToken?.(); } catch (_) {}
                         userMsg = 'GitHub 인증(PAT)이 만료되었거나 유효하지 않습니다. 간편키로 다시 열거나 PAT를 입력해 주세요.';
                         document.getElementById('webSavePatBox')?.classList.add('visible');
                     } else if (status === 403 || status === 404) {
-                        clearStoredGithubToken('deploy-' + status);
+                        sessionToken = customSessionToken = lastTokenSource = '';
                         userMsg = `저장소(${config.owner}/${config.repo}) 쓰기 권한이 부족합니다. '${config.repo}' Contents(Read & Write) 권한이 있는 PAT를 입력해 주세요.`;
                         document.getElementById('webSavePatBox')?.classList.add('visible');
+                    }
+                    const retryInput = document.getElementById('webSavePatInput');
+                    if (retryInput && document.getElementById('webSavePatBox')?.classList.contains('visible')) {
+                        retryInput.readOnly = false;
+                        retryInput.focus({preventScroll: true});
                     }
                     const activeLi = document.querySelector('#webSaveStepsList li[data-step-state="active"]');
                     if (activeLi) {
@@ -15688,9 +15923,15 @@ function hideTextFormatToolbar() {
                 }
             }
 
-            function openModal() {
+            async function openModal() {
+                if (isDeploying) return;
+                try { await MeetingEdit.flush(); } catch (_) { return; }
                 // 모달을 열기 전에 먼저 편집 중인 상태·오버레이·메뉴를 정리하고 깨끗한 스냅샷을 생성
-                cachedSnapshot = buildCleanHtmlSnapshot();
+                try { cachedSnapshot = buildCleanHtmlSnapshot(); }
+                catch (err) {
+                    showMessage('문서 준비 오류: ' + err.message, 'error', 5000);
+                    return;
+                }
                 const target = resolveTarget(cachedSnapshot.titleText);
                 const modal = document.getElementById('webSaveModal');
                 if (!modal) return;
@@ -16014,7 +16255,6 @@ function hideTextFormatToolbar() {
 
             // ── N차 저장 무결성 보증: 단일 통합 정화 파이프라인 사용 ──
             const clonedDocTpl = document.cloneNode(true);
-            sanitizeWhiteBackgroundSpans(clonedDocTpl.getElementById('content') || clonedDocTpl.body);
             AppLayers.persistence.resetRuntimeArtifacts(clonedDocTpl);
 
             const clonedLiveBarOptTpl = clonedDocTpl.getElementById('toggleLiveFormatBarOption');
@@ -18707,7 +18947,7 @@ function hideTextFormatToolbar() {
 
             // [무결성 보증] 단독 사본/일반 화면/확대 편집 모드 공통 통합 붙여넣기
             contentArea.addEventListener('paste', async (e) => {
-                await handleUniversalPaste(e, contentArea);
+                await MeetingEdit.onPaste(e, contentArea, handleUniversalPaste);
             });
 
             // [무결성 보증] 초기 로드 시 단독 사본/일반 화면의 모든 이미지 핸들 동적 생성 및 드래그 엔진 활성화
@@ -19099,6 +19339,7 @@ function hideTextFormatToolbar() {
             if (hasSelection) {
                 range = selection.getRangeAt(0);
                 container.appendChild(range.cloneContents());
+                MeetingEdit.copyTypography(container, range);
 
                 // 범위 선택 외부에 별도로 Shift/Ctrl 클릭으로 다중 선택된 이미지가 있다면 DOM 순서에 맞게 병합
                 activeWrappers.forEach(w => {
@@ -19177,7 +19418,7 @@ function hideTextFormatToolbar() {
             });
 
             const html = container.innerHTML;
-            const text = container.innerText || container.textContent || (activeWrappers.length > 0 ? '[이미지]' : '');
+            const text = selection?.toString() || container.innerText || container.textContent || (activeWrappers.length > 0 ? '[이미지]' : '');
 
             if (e.clipboardData) {
                 e.clipboardData.setData('text/html', html);
@@ -19426,34 +19667,12 @@ function hideTextFormatToolbar() {
 
                 const doc = parsedDoc || (new DOMParser()).parseFromString(htmlData, 'text/html');
 
-                // 스크립트, 스타일, 불필요 컨트롤 요소 정제
-                doc.querySelectorAll('script, style, meta, link, title, .item-controls, .image-crop-overlay, .crop-dim-overlay').forEach(el => el.remove());
-
-                // [보안/무결성 보증] 위험 이벤트 속성 및 javascript: URI 선제 정화
-                doc.body.querySelectorAll('*').forEach(el => {
-                    Array.from(el.attributes).forEach(attr => {
-                        const aname = attr.name.toLowerCase();
-                        const aval = (attr.value || '').trim().toLowerCase();
-                        if (aname.startsWith('on') || ((aname === 'href' || aname === 'src') && aval.startsWith('javascript:'))) {
-                            el.removeAttribute(attr.name);
-                        }
-                    });
-                });
-
-                // [무결성 보증] 붙여넣은 텍스트의 불필요한 흰색/투명 인라인 배경색 제거하여 원본/확대 화면 테마 색상 유지
-                sanitizeWhiteBackgroundSpans(doc.body);
-
-                const docImgs = doc.querySelectorAll('img');
-                let fileIdx = 0;
+                const internalCopy = MeetingEdit.cleanPaste(doc.body);
+                const range = MeetingEdit.pasteRange(targetContainer);
+                if (imageFiles.length) await MeetingEdit.prepareImages(doc.body, imageFiles);
+                if (!targetContainer.isConnected || !targetContainer.contains(range.commonAncestorContainer)) return;
+                const docImgs = doc.body.querySelectorAll('img');
                 docImgs.forEach(img => {
-                    const src = img.getAttribute('src') || '';
-                    if ((!src || src.startsWith('file:') || src.startsWith('blob:')) && fileIdx < imageFiles.length) {
-                        try {
-                            const reader = new FileReader();
-                            reader.readAsDataURL(imageFiles[fileIdx++]);
-                        } catch (e) {}
-                    }
-
                     let wrapper = img.closest('.resizable-image-wrapper');
                     if (!wrapper) {
                         wrapper = doc.createElement('div');
@@ -19494,7 +19713,8 @@ function hideTextFormatToolbar() {
 
                 const rawSanitizedHtml = doc.body.innerHTML;
                 const typoEngine = window.TypographyUnifyEngine;
-                const activePasteMode = typoEngine ? typoEngine.getSettings().pasteMode : 'smart';
+                const userMode = typoEngine?.getSettings().pasteMode || 'smart';
+                const activePasteMode = internalCopy && userMode === 'smart' ? 'original' : userMode;
                 let smartUnifiedHtml = rawSanitizedHtml;
                 if (typoEngine && typeof typoEngine.normalizeHtmlString === 'function') {
                     smartUnifiedHtml = typoEngine.normalizeHtmlString(rawSanitizedHtml, {
@@ -19502,16 +19722,18 @@ function hideTextFormatToolbar() {
                         isExternalPaste: true
                     });
                 }
-
-                let selection = window.getSelection();
-                let range = null;
-                if (selection && selection.rangeCount > 0 && targetContainer.contains(selection.anchorNode)) {
-                    range = selection.getRangeAt(0);
-                } else {
-                    range = document.createRange();
-                    range.selectNodeContents(targetContainer);
-                    range.collapse(false);
+                if (typoEngine) {
+                    const standard = typoEngine.getSettings();
+                    if (standard.fontFamilyKey !== 'default' || standard.fontSize !== 16) {
+                        const host = doc.createElement('div');
+                        host.innerHTML = smartUnifiedHtml;
+                        MeetingEdit.applyStandardFont(host, range, standard.fontFamilyKey !== 'default' ? standard.fontFamilyCss : '', standard.fontSize !== 16 ? standard.fontSize : 0);
+                        smartUnifiedHtml = host.innerHTML;
+                    }
                 }
+
+                const selection = window.getSelection();
+                if (!doc.body.firstChild) return;
                 range.deleteContents();
 
                 const batchId = 'pb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
@@ -19546,10 +19768,9 @@ function hideTextFormatToolbar() {
                 }
 
                 processPastedImages(targetContainer);
-                sanitizeWhiteBackgroundSpans(targetContainer);
+                targetContainer.dispatchEvent(new Event('input', { bubbles: true }));
                 requestAnimationFrame(() => {
                     processPastedImages(targetContainer);
-                    sanitizeWhiteBackgroundSpans(targetContainer);
                 });
 
                 if (typoEngine && typeof typoEngine.registerPasteSession === 'function') {
@@ -20583,12 +20804,13 @@ function ensureImageWrapperStructure(wrapper) {
             FOCUSED_TYPO_SYNC_KEYS.forEach(k => {
                 surface.style[k] = target.style[k] || '';
             });
+            surface.style.setProperty('--focused-editor-background', MeetingEdit.background(target));
+            surface.style.setProperty('--focused-editor-family', getComputedStyle(target).fontFamily);
             if (target.dataset.customFontSize === 'true') surface.dataset.customFontSize = 'true';
             else delete surface.dataset.customFontSize;
 
             surface.innerHTML = target.innerHTML;
             cleanEditableCloneForFocusedEditor(surface);
-            sanitizeWhiteBackgroundSpans(surface);
             
             // 확대 편집 창(surface) 내부에 복사된 이미지들에 대해 조작 아이콘(item-controls)을 생성하여 연동 및 드래그, 리사이즈 이벤트 복구
             surface.querySelectorAll('.resizable-image-wrapper').forEach(wrapper => {
@@ -20651,7 +20873,6 @@ function ensureImageWrapperStructure(wrapper) {
                 const cleanSnapshot = surface.cloneNode(true);
                 cleanEditableCloneForFocusedEditor(cleanSnapshot);
                 cleanSnapshot.querySelectorAll('script').forEach(el => el.remove());
-                sanitizeWhiteBackgroundSpans(cleanSnapshot);
 
                 target.innerHTML = cleanSnapshot.innerHTML;
                 const FOCUSED_TYPO_SYNC_KEYS = ['fontFamily', 'fontSize', 'lineHeight', 'color', 'fontWeight', 'fontStyle', 'textDecoration', 'textAlign', 'paddingLeft', 'textIndent'];
@@ -20702,6 +20923,8 @@ function ensureImageWrapperStructure(wrapper) {
                 menuPanel.style.zIndex = '';
             }
             surface.innerHTML = '';
+            surface.style.removeProperty('--focused-editor-background');
+            surface.style.removeProperty('--focused-editor-family');
             ['fontFamily', 'fontSize', 'lineHeight', 'color', 'fontWeight', 'fontStyle', 'textDecoration', 'textAlign', 'paddingLeft', 'textIndent'].forEach(k => {
                 surface.style[k] = '';
             });
@@ -20871,7 +21094,7 @@ function ensureImageWrapperStructure(wrapper) {
             const targetSurface = document.getElementById('focusedEditorSurface');
             if (targetSurface) {
                 targetSurface.addEventListener('paste', async (e) => {
-                    await handleUniversalPaste(e, targetSurface);
+                    await MeetingEdit.onPaste(e, targetSurface, handleUniversalPaste);
                 });
             }
             // --- END: 확대 편집 창 무결성 보증 통합 붙여넣기 로직 ---
@@ -23558,6 +23781,10 @@ function ensureImageWrapperStructure(wrapper) {
 
             const FONT_PRESETS = [
                 { key: 'default', label: '맑은 고딕 (기본)', shortLabel: '맑은 고딕', css: "'맑은 고딕', 'Malgun Gothic', sans-serif", aliases: ['맑은 고딕', 'malgun gothic', 'malgungothic', 'sans-serif'] },
+            {"key":"lg2","label":"LG스마트체2.0","shortLabel":"LG스마트체2.0","aliases":["lg스마트체2.0","lg smart_h2.0","lgsmhatr"],"css":"'LG스마트체2.0', 'LG Smart_H2.0', 'LG Smart_H', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"},
+            {"key":"lg","label":"LG스마트체","shortLabel":"LG스마트체","aliases":["lg스마트체","lg smart_h","lgsmhar"],"css":"'LG스마트체', 'LG Smart_H', 'LG Smart_H2.0', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"},
+            {"key":"lgkr","label":"LG Smart_Korean","shortLabel":"LG Smart_Korean","aliases":["lg smart_korean","lgsmkrr"],"css":"'LG Smart_Korean', 'LG Smart_H2.0', 'LG Smart_H', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"},
+            {"key":"lgglobal","label":"LG Smart_Global","shortLabel":"LG Smart_Global","aliases":["lg smart_global","lgsmartr","lg smart","lgsmart"],"css":"'LG Smart_Global', 'LG Smart_H2.0', 'LG Smart_H', 'LG Smart_Korean', '맑은 고딕', 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"},
                 { key: 'batang', label: '바탕 (명조)', shortLabel: '바탕', css: "'Batang', '바탕', 'Georgia', serif", aliases: ['batang', '바탕', 'batangche', 'georgia', 'serif'] },
                 { key: 'gungsuh', label: '궁서', shortLabel: '궁서', css: "'Gungsuh', '궁서', 'Batang', serif", aliases: ['gungsuh', '궁서', 'gungsuhche'] },
                 { key: 'dotum', label: '돋움', shortLabel: '돋움', css: "'Dotum', '돋움', sans-serif", aliases: ['dotum', '돋움', 'dotumche'] },
@@ -24086,7 +24313,7 @@ function ensureImageWrapperStructure(wrapper) {
                             const col = (el.style.color || '').trim();
                             if (col && !isNeutralDarkTextColor(col)) kept.color = col;
                             const bg = (el.style.backgroundColor || '').trim();
-                            if (bg && !isNeutralOrWhiteBgColor(bg)) kept.backgroundColor = bg;
+                            if (!isExternalPaste && bg && !isNeutralOrWhiteBgColor(bg)) kept.backgroundColor = bg;
                         }
 
                         if (/^(TABLE|TD|TH)$/.test(el.tagName)) {
@@ -24859,7 +25086,6 @@ function ensureImageWrapperStructure(wrapper) {
                     }
 
                     if (typeof processPastedImages === 'function') processPastedImages(activeSurface);
-                    if (typeof sanitizeWhiteBackgroundSpans === 'function') sanitizeWhiteBackgroundSpans(activeSurface);
                     syncUndoButtonState();
                     refreshAllInspectorViews();
                     showUndoActionBar('✅ 선택 영역 서식 부분 수정이 적용되었습니다.');
@@ -24880,7 +25106,6 @@ function ensureImageWrapperStructure(wrapper) {
 
                     applyDirectModificationsToSubtree(container, mods, true);
                     if (typeof processPastedImages === 'function') processPastedImages(container);
-                    if (typeof sanitizeWhiteBackgroundSpans === 'function') sanitizeWhiteBackgroundSpans(container);
                     syncUndoButtonState();
                     refreshAllInspectorViews();
                     const targetLabel = container.id === 'focusedEditorSurface' ? '확대 편집창 전체' : '현재 입력창 전체';
@@ -24899,7 +25124,6 @@ function ensureImageWrapperStructure(wrapper) {
                     boxes.forEach(box => {
                         applyDirectModificationsToSubtree(box, mods, true);
                         if (typeof processPastedImages === 'function') processPastedImages(box);
-                        if (typeof sanitizeWhiteBackgroundSpans === 'function') sanitizeWhiteBackgroundSpans(box);
                     });
                     syncUndoButtonState();
                     refreshAllInspectorViews();
@@ -24976,7 +25200,6 @@ function ensureImageWrapperStructure(wrapper) {
                 }
 
                 if (typeof processPastedImages === 'function') processPastedImages(activeSurface);
-                if (typeof sanitizeWhiteBackgroundSpans === 'function') sanitizeWhiteBackgroundSpans(activeSurface);
                 refreshAllInspectorViews();
                 showUndoActionBar(`✨ 선택 영역을 ${stdPreset.shortLabel} ${settings.fontSize}px 표준 서식으로 통일했습니다.`);
                 return true;
@@ -25014,7 +25237,6 @@ function ensureImageWrapperStructure(wrapper) {
                 else delete container.dataset.customFontSize;
 
                 if (typeof processPastedImages === 'function') processPastedImages(container);
-                if (typeof sanitizeWhiteBackgroundSpans === 'function') sanitizeWhiteBackgroundSpans(container);
                 syncUndoButtonState();
                 refreshAllInspectorViews();
 
@@ -25052,7 +25274,6 @@ function ensureImageWrapperStructure(wrapper) {
                     box.style.textDecoration = '';
                     box.style.lineHeight = '';
                     if (typeof processPastedImages === 'function') processPastedImages(box);
-                    if (typeof sanitizeWhiteBackgroundSpans === 'function') sanitizeWhiteBackgroundSpans(box);
                 });
 
                 syncUndoButtonState();
@@ -25144,7 +25365,7 @@ function ensureImageWrapperStructure(wrapper) {
 
                 activePasteSession.currentMode = newMode;
                 if (typeof processPastedImages === 'function') processPastedImages(targetContainer);
-                if (typeof sanitizeWhiteBackgroundSpans === 'function') sanitizeWhiteBackgroundSpans(targetContainer);
+                targetContainer.dispatchEvent(new Event('input', { bubbles: true }));
 
                 renderPasteQuickBarForSession();
                 refreshAllInspectorViews();
@@ -26259,7 +26480,6 @@ function ensureImageWrapperStructure(wrapper) {
                 });
             }
             fixColorContrastForAll();
-            if (typeof sanitizeWhiteBackgroundSpans === 'function') sanitizeWhiteBackgroundSpans(document.getElementById('content') || document.body);
 
             updatePageTitleSuffix();
 
