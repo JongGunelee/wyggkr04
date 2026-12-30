@@ -153396,7 +153396,7 @@ window.openAddNewProjectModal = function(editProject) {
       unit: 'kor',              // 'kor' | 'million' | 'thousand' | 'won'
       yearOverride: null,       // null -> follow YearContext; else number or 'all'
       compYears: new Set(),     // comparison ghost years
-      hiddenSeries: { execB: false, targetA: true, prevC: false, execBAvg: true, targetAAvg: true, prevCAvg: true },
+      hiddenSeries: { execB: false, targetA: false, prevC: false, execBAvg: true, targetAAvg: true, prevCAvg: true },
       hiddenFacetSeries: new Set(),
       visibleFacetAvgSeries: new Set(),
       calcMode: 'sum',          // 'sum' | 'diff'
@@ -154743,7 +154743,7 @@ window.openAddNewProjectModal = function(editProject) {
       return Array.from(set).filter(Number.isFinite).sort((a, b) => b - a);
     }
 
-    function aggregateLiveYear(allProjects, year, scope, evidenceRows) {
+    function aggregateLiveYear(allProjects, year, scope, evidenceRows, applyFacets = true) {
       let scoped = allProjects;
       if (year !== 'all' && window.YearContext && typeof window.YearContext.scope === 'function') {
         try {
@@ -154761,7 +154761,7 @@ window.openAddNewProjectModal = function(editProject) {
       let pendingCount = 0;
       let totalScopedPo = 0;
       let totalCount = 0;
-      const useFacets = hasActiveFacetFilters();
+      const useFacets = applyFacets && hasActiveFacetFilters();
       const parseFn = typeof window.parseSettlementMonth === 'function' ? window.parseSettlementMonth : null;
       const resolveCustFn = typeof window.resolveCustomerText === 'function' ? window.resolveCustomerText : null;
 
@@ -155458,41 +155458,52 @@ window.openAddNewProjectModal = function(editProject) {
       return Number.isFinite(amount) ? { year, month, amount, method: 'legacy', referenceYears: [] } : null;
     }
 
+    // Resolve a year in memory. Drafts, explicit zeroes, deletions and imported data win.
+    function getTargetYearRecords(year, history, batch) {
+      const records = MONTHS.map((_, i) => getTargetRecord(year, i + 1, history));
+      if (!isTargetYear(year) || year <= LIVE_SETTLEMENT_START_YEAR || state.uploadedYears[year] ||
+          records.every(Boolean) || !isBootSettled(getBootState())) return records;
+      const context = batch || targetReferenceContext();
+      if (!context.years.includes(year - 1) || !targetReferenceLive(year - 1, context).activeMonthCount) return records;
+      return records.map((record, i) => {
+        if (record) return record;
+        const recommended = recommendTarget(year, i + 1, null, context);
+        return recommended ? { ...recommended, automatic: true } : null;
+      });
+    }
+
     function getTargetReferenceYears() {
       const kstNow = getKstParts();
       const years = new Set([
         ...Object.keys(REF_HISTORY).map(Number),
         ...Object.keys(state.githubCsvYears).map(Number).filter(y => y <= LEGACY_CUMULATIVE_MAX_YEAR)
       ]);
-      const rawProjects = getRawProjects();
-      if (rawProjects.length) {
-        const liveCandidateYears = new Set();
-        for (let i = 0; i < rawProjects.length; i++) {
-          const p = rawProjects[i];
-          if (!p) continue;
-          const rawSettle = p.manualSettlementDate || p._savedSettlementDate || (p.customFields && p.customFields['정산 월']) || '';
-          const ym = parseStrictSettlementYearMonth(rawSettle);
-          if (ym && ym.year >= LIVE_SETTLEMENT_START_YEAR && ym.year <= kstNow.year) {
-            liveCandidateYears.add(ym.year);
-          }
-        }
-        // Also allow current/past live-era year when at least one completed month exists
-        if (kstNow.year >= LIVE_SETTLEMENT_START_YEAR && kstNow.monthIdx > 0) {
-          liveCandidateYears.add(kstNow.year);
-        }
-        for (const y of liveCandidateYears) {
-          if (y >= LIVE_SETTLEMENT_START_YEAR && y <= kstNow.year) years.add(y);
-        }
+      const parse = typeof window.parseSettlementMonth === 'function' ? window.parseSettlementMonth : null;
+      for (const p of getRawProjects()) {
+        if (!p) continue;
+        const ym = confirmedSettlementMonth(p, parse);
+        if (ym && ym.year >= LIVE_SETTLEMENT_START_YEAR && ym.year <= kstNow.year &&
+            isLgesName(window.resolveCustomerText?.(p) || resolveProjectCustomer(p) || '')) years.add(ym.year);
       }
       return Array.from(years).filter(year => isTargetYear(year) && year <= kstNow.year).sort((a, b) => b - a);
     }
 
-    function getTargetReferenceMonthlySample(ref, month, kstNow) {
-      if (ref === kstNow.year && month > kstNow.monthIdx) return null;
+    // Request-local only. A settlement edit must invalidate the next calculation, even within the same month.
+    function targetReferenceContext() {
+      return { years: getTargetReferenceYears(), now: getKstParts(), live: new Map() };
+    }
+
+    function targetReferenceLive(ref, context) {
+      if (!context.live.has(ref)) context.live.set(ref, aggregateLiveYear(getRawProjects(), ref, 'lges', null, false));
+      return context.live.get(ref);
+    }
+
+    function getTargetReferenceMonthlySample(ref, month, context) {
+      const kstNow = context.now;
+      if (ref === kstNow.year && month > kstNow.monthIdx + 1) return null;
       if (ref >= LIVE_SETTLEMENT_START_YEAR) {
-        const rawProjects = getRawProjects();
-        if (!rawProjects.length) return null;
-        const live = aggregateLiveYear(rawProjects, ref, 'lges');
+        const live = targetReferenceLive(ref, context);
+        if (!live.activeMonthCount || (ref === kstNow.year && month === kstNow.monthIdx + 1 && !live.counts[month - 1])) return null;
         const mIdx = month - 1;
         const val = live.monthly[mIdx];
         const value = (val !== null && val !== undefined && Number.isFinite(val))
@@ -155508,15 +155519,14 @@ window.openAddNewProjectModal = function(editProject) {
       return [ref, value, state.githubCsvYears[ref] ? 'github' : 'embedded'];
     }
 
-    function recommendTarget(year, month, referenceYears) {
+    function recommendTarget(year, month, referenceYears, context = targetReferenceContext()) {
       if (!isTargetYear(year) || !Number.isInteger(month) || month < 1 || month > 12) return null;
-      const candidates = getTargetReferenceYears().filter(ref => ref < year);
+      const candidates = context.years.filter(ref => ref < year);
       const useDefault = referenceYears === null || referenceYears === undefined;
       const selected = useDefault ? candidates : candidates.filter(ref => referenceYears.includes(ref));
       const samples = [];
-      const kstNow = getKstParts();
       for (const ref of selected) {
-        const sample = getTargetReferenceMonthlySample(ref, month, kstNow);
+        const sample = getTargetReferenceMonthlySample(ref, month, context);
         if (!sample) continue;
         samples.push(sample);
         if (useDefault && samples.length === 3) break;
@@ -155945,7 +155955,7 @@ window.openAddNewProjectModal = function(editProject) {
             <p>선택한 이전 연도의 같은 달 확정 집행B를 정렬해 가운데 값을 적용합니다. 참고 연도를 비워두면 해당 월의 최근 유효 실적을 최대 3개 사용합니다.</p>
             <details class="codex-hsc-target-proof"><summary>권장 산식과 자료 기준</summary>
               <ul><li>한 해가 유효하면 그 금액을 쓰고, 건수가 홀수면 가운데 값, 짝수면 가운데 두 값의 평균을 원 단위로 반올림합니다.</li>
-              <li>실적 0원은 포함합니다. 목표 연도 이후, 미완료 월, 실적 공란은 제외합니다. 출처는 2023~2025년 레거시 월별누적(CSV/내장) 및 2026년 이후 시스템 '정산' 아코디언 확정 실적입니다.</li>
+              <li>정산은 지난달까지 빈 달도 0원으로 계산하고 당월은 확정 건이 있을 때만 포함합니다. 과거 CSV 공란과 미래 월은 제외합니다. 출처는 2023~2025년 레거시 월별누적(CSV/내장) 및 2026년 이후 시스템 '정산' 아코디언 확정 실적입니다.</li>
               <li>중앙값은 큰 일회성 집행의 영향을 줄이는 대표값입니다. 권장값에 기본 인상률이나 감액률을 적용하지 않습니다. <a href="https://itl.nist.gov/div898/handbook/eda/section3/eda351.htm" target="_blank" rel="noopener noreferrer">NIST 중앙값 설명</a></li></ul>
             </details>
             <div class="codex-hsc-target-options codex-hsc-target-choices">
@@ -156117,7 +156127,7 @@ window.openAddNewProjectModal = function(editProject) {
               </div>
               <div class="codex-hsc-target-default-meta">
                 <div><strong>${escHtml(refLabel)}:</strong> ${escHtml(refDesc)}</div>
-                <div>참고 연도를 수동 지정하지 않으면 <strong>${targetYear}년 직전 최근 유효 실적 최대 3개 연도</strong>의 동월 확정 금액 중앙값을 자동 채택합니다 (확정 0원 포함 · 미완료 월/공란/목표 연도 이후 제외 · 가감률 0%).</div>
+                <div>참고 연도를 수동 지정하지 않으면 <strong>${targetYear}년 직전 최근 유효 실적 최대 3개 연도</strong>의 동월 확정 금액 중앙값을 자동 채택합니다 (가감률 0%). 2027년부터 전년도 정산이 있으면 미설정 월에 자동 표시하며 저장값과 삭제한 월은 유지합니다.</div>
               </div>
             </div>
             <button type="button" data-hsc-act="openTargetMedianEvidence">기준 연도 중앙값 상세 증빙 보기</button>
@@ -156176,21 +156186,24 @@ window.openAddNewProjectModal = function(editProject) {
 
         // Pre-aggregate any 2026+ reference years once for settlement counts & project detail lines
         const liveRefMeta = new Map();
-        const candidateRefs = getTargetReferenceYears().filter(r => r < targetYear);
+        const batch = targetReferenceContext();
+        const candidateRefs = batch.years.filter(r => r < targetYear);
         const possibleRefs = manualRefs ? candidateRefs.filter(r => manualRefs.includes(r)) : candidateRefs;
         for (const r of possibleRefs) {
           if (r >= LIVE_SETTLEMENT_START_YEAR) {
             const captured = [];
-            const live = aggregateLiveYear(rawProjects, r, 'lges', captured);
+            const live = aggregateLiveYear(rawProjects, r, 'lges', captured, false);
+            batch.live.set(r, live);
             liveRefMeta.set(r, { live, captured });
           }
         }
 
+        const current = getTargetYearRecords(targetYear, undefined, batch);
         for (let m = 1; m <= 12; m++) {
-          const rec = recommendTarget(targetYear, m, manualRefs);
+          const rec = recommendTarget(targetYear, m, manualRefs, batch);
           const samples = rec?.calculation?.samples || [];
-          const currentRec = getTargetRecord(targetYear, m);
-          const adopted = currentRec?.amount ?? rec?.amount ?? null;
+          const currentRec = current[m - 1];
+          const adopted = currentRec ? currentRec.amount : rec?.amount ?? null;
           const medianVal = rec ? rec.amount : null;
           const meanVal = samples.length
             ? Math.round(samples.reduce((acc, s) => acc + s[1], 0) / samples.length)
@@ -156383,12 +156396,13 @@ window.openAddNewProjectModal = function(editProject) {
         find('months-all').textContent = months.length === MONTHS.length ? '전체 월 해제' : '전체 월 선택';
         find('references-all').disabled = referenceCount === 0;
         find('references-all').textContent = referenceCount && selectedReferences.size === referenceCount ? '전체 참고 연도 해제' : '전체 참고 연도 선택';
+        const current = year ? getTargetYearRecords(year) : [];
         for (let i = 0; i < amountInputs.length; i++) {
           const input = amountInputs[i];
           const month = i + 1;
           input.disabled = !monthInputs[i].checked || methodInput.value !== 'direct';
           rateInputs[i].disabled = !monthInputs[i].checked || methodInput.value !== 'historical_rate';
-          const record = year ? getTargetRecord(year, month) : null;
+          const record = current[month - 1];
           input.placeholder = record?.amount == null ? '' : record.amount.toLocaleString('ko-KR');
         }
         renderDefaultBanner();
@@ -156612,7 +156626,11 @@ window.openAddNewProjectModal = function(editProject) {
 
       function confirmSelection() {
         clearPreview();
-        pendingDelete = periods().filter(({ year, month }) => getTargetRecord(year, month)?.amount != null).map(period =>
+        const byYear = new Map();
+        pendingDelete = periods().filter(({ year, month }) => {
+          if (!byYear.has(year)) byYear.set(year, getTargetYearRecords(year));
+          return byYear.get(year)[month - 1]?.amount != null;
+        }).map(period =>
           ({ ...period, amount: null, method: 'deleted', referenceYears: [] }));
         if (!pendingDelete.length) {
           cancelDelete();
@@ -156986,7 +157004,8 @@ window.openAddNewProjectModal = function(editProject) {
       const followingSystemYear = state.yearOverride === null && !state.uploadedYears[year];
       const yearGated = followingSystemYear && !hasFacets && year !== 'all' && live.activeMonthCount === 0 && !canFallbackCurrentGithubCsv && allProjects.length > 0;
       const targetAllowed = isNumericYear && !customerGated && !hasFacets && effectiveScope === 'lges';
-      const targetRecords = MONTHS.map((_, index) => targetAllowed ? getTargetRecord(year, index + 1, hist) : null);
+      const targetRecords = targetAllowed ? getTargetYearRecords(year, hist) : new Array(12).fill(null);
+      const autoTarget = targetRecords.some(record => record?.automatic);
       const registeredTargetMonths = targetRecords.filter(record => Number.isFinite(record?.amount));
       const hasManagedTarget = registeredTargetMonths.some(record => record.method !== 'legacy');
       const targetOnly = targetAllowed && hasManagedTarget && (yearGated || (live.activeMonthCount === 0 && !canFallbackCurrentGithubCsv));
@@ -157017,9 +157036,9 @@ window.openAddNewProjectModal = function(editProject) {
 
       // Prior year ('실적C'): <= 2025 uses legacy GitHub/embedded; >= 2026 uses '#settlementView' live settlement data directly!
       let prevMonthly = new Array(12).fill(null);
-      if (!targetOnly && !hasFacets && isNumericYear && effectiveScope === 'lges') {
+      if (!dataGated && !hasFacets && isNumericYear && effectiveScope === 'lges') {
         const prevIsLiveEra = (year - 1) >= LIVE_SETTLEMENT_START_YEAR && !state.uploadedYears[year - 1];
-        const prevLive = prevIsLiveEra ? aggregateLiveYear(allProjects, year - 1, effectiveScope) : null;
+        const prevLive = prevIsLiveEra ? aggregateLiveYear(allProjects, year - 1, effectiveScope, null, false) : null;
         const prevLiveHas = !!(prevLive && prevLive.activeMonthCount > 0);
         const prevHistHas = !!(prevHist && prevHist.execB && prevHist.execB.some(v => v !== null));
         if (hist && hist.prevC && hist.prevC.some(v => v !== null)) {
@@ -157041,7 +157060,7 @@ window.openAddNewProjectModal = function(editProject) {
 
       const now = new Date();
       const settlementCounts = useLive && !dataGated && !targetOnly ? live.counts : null;
-      const cutoffMonthIdx = resolveChartCutoffMonthIdx(year, execMonthly, now, settlementCounts);
+      const cutoffMonthIdx = targetOnly ? 11 : resolveChartCutoffMonthIdx(year, execMonthly, now, settlementCounts);
       const elapsedMonthCount = cutoffMonthIdx + 1;
       const withinPeriod = (amounts, endMonth = cutoffMonthIdx) =>
         endMonth === 11 ? amounts : amounts.map((amount, index) => index <= endMonth ? amount : null);
@@ -157268,7 +157287,7 @@ window.openAddNewProjectModal = function(editProject) {
         year, systemOpYear, yy, prevYY, availableYears, live, useLive, isCum,
         lgesSystemName, activeCustomer, customerGated, yearGated, dataGated, effectiveScope,
         hasFacets, facetSummary, facetDetails, facetCatalog, facetBreakdown, facetBreakdownActive, executionSource,
-        execMonthly, targetMonthly, targetRecords, targetTotal, elapsedTargetTotal, avgTarget, targetOnly, prevMonthly,
+        execMonthly, targetMonthly, targetRecords, targetTotal, elapsedTargetTotal, avgTarget, targetOnly, autoTarget, prevMonthly,
         elapsedPrevTotal, avgPrev, prevFullTotal,
         chartMonthly, cutoffMonthIdx, calendarMonthKey: getChartCalendarMonthKey(now),
         confirmedSum, activeCount, elapsedMonthCount, elapsedSum, avgActual, latestMonthIdx, latestVal, prevSameMonth, yoyPct,
@@ -157567,14 +157586,20 @@ window.openAddNewProjectModal = function(editProject) {
       const pendingSub = model.useLive
         ? `확정 ${model.live.totalCount - model.live.pendingCount}건 + 대기 ${model.live.pendingCount}건`
         : `${model.year}년 ${isPastStaticYear ? '과거 확정 데이터' : (model.executionSource || 'CSV 기준')}`;
+      const showPending = hasActual || (model.targetOnly && model.useLive && model.live.pendingCount > 0);
+      if (model.targetOnly) facetNote = model.autoTarget ? '동월 실적 중앙값' : '목표 설정';
       box.innerHTML = [
+        model.targetOnly ? card('total', `${model.yy} 연간 목표`, formatAmount(model.targetTotal, state.unit, true),
+          'accent-blue', sub(`${model.targetTotal.toLocaleString('ko-KR')}원`) + cmpRow(prevTotalChip, '')) :
         card('total', `${model.yy} 연간 누적 (${cumRangeLabel})`, actualAmount(model.elapsedSum), hasActual ? 'accent-red' : 'accent-muted',
           (hasActual ? sub(numberToKoreanFull(model.elapsedSum)) : '') + totalCompareNote),
         card('facet', '구분', facetCardValue, '', sub(facetNote), facetCardValue),
+        model.targetOnly ? card('average', '월평균 목표 (12개월)', formatAmount(model.avgTarget, state.unit, true),
+          'accent-blue', sub(`${model.avgTarget.toLocaleString('ko-KR')}원/월`) + cmpRow(prevMeanChip, '')) :
         card('average', averageLabel, actualAmount(model.elapsedMonthCount ? model.avgActual : null), hasActual ? 'accent-blue' : 'accent-muted',
           (hasActual && model.elapsedMonthCount ? sub(`${model.avgActual.toLocaleString('ko-KR')}원/월`) : '') + meanCompareNote),
         card('latest', `최근 실적 (${latestLabel})`, actualAmount(model.latestVal), hasActual ? '' : 'accent-muted', hasActual ? sub(yoyTxt) : ''),
-        card('pending', '정산대기 (미확정)', hasActual ? pendingTxt : '-', hasActual ? 'accent-amber' : 'accent-muted', hasActual ? sub(pendingSub) : '')
+        card('pending', '정산대기 (미확정)', showPending ? pendingTxt : '-', showPending ? 'accent-amber' : 'accent-muted', showPending ? sub(pendingSub) : '')
       ].join('');
     }
 
@@ -157608,13 +157633,14 @@ window.openAddNewProjectModal = function(editProject) {
       const yearText = model.year === 'all' ? '전체 기간' : model.year === 'unassigned' ? '미지정' : `${model.year}년`;
       const notes = [`${yearText} · ${period} · 작업 구분: ${model.facetDetails}`];
       const hasActual = !model.dataGated && !model.targetOnly;
-      const projectRows = hasActual && isLiveExecutionSource(model.executionSource) && (!pending || model.useLive);
+      const pendingOnly = pending && model.targetOnly && model.useLive && model.live.pendingCount > 0;
+      const projectRows = pendingOnly || (hasActual && isLiveExecutionSource(model.executionSource) && (!pending || model.useLive));
       const expected = toSafeWonInteger(pending ? model.live.pendingAmount : latest ? model.latestVal : model.elapsedSum);
       const goalPeriod = !pending && !latest && model.elapsedTargetTotal !== null;
       let rows = [];
       let tableOptions = {};
-      if (!hasActual || (pending && !model.useLive) || (!pending && lastMonth < 0)) {
-        notes.push(pending && hasActual ? '월별 집계 원본에는 미확정 프로젝트 내역이 없습니다.' : '이 카드에 표시된 집행 증빙이 없습니다.');
+      if ((!hasActual && !pendingOnly) || (pending && !model.useLive) || (!pending && lastMonth < 0)) {
+        if (!goalPeriod) notes.push(pending && hasActual ? '월별 집계 원본에는 미확정 프로젝트 내역이 없습니다.' : '이 카드에 표시된 집행 증빙이 없습니다.');
       } else if (projectRows) {
         const captured = model.facetBreakdownActive && model.facetBreakdown
           ? model.facetBreakdown.visibleEvidenceRows
@@ -157669,7 +157695,7 @@ window.openAddNewProjectModal = function(editProject) {
       if (hasActual && key === 'average' && model.elapsedMonthCount) notes.push(`집계 기간 ${model.elapsedMonthCount}개월(0원 월 포함) · 월평균 ${won(model.avgActual)}/월`);
       if (hasActual && latest && model.prevSameMonth !== null) notes.push(`전년 동월 ${won(model.prevSameMonth)}${model.yoyPct === null ? '' : ` · 전년 대비 ${model.yoyPct.toFixed(1)}%`}`);
       const detailLines = goalPeriod ? model.targetRecords.slice(0, model.elapsedMonthCount).flatMap((record, index) =>
-        Number.isFinite(record?.amount) ? [`${MONTHS[index]} ${won(record.amount)} · ${describeTargetCalculation(record)}`] : []) : [];
+        Number.isFinite(record?.amount) ? [`${MONTHS[index]} ${won(record.amount)} · ${record.automatic ? record.referenceYears.join('·') + '년 동월 중앙값 · ' : ''}${describeTargetCalculation(record)}`] : []) : [];
       if (!pending && !latest && model.elapsedPrevTotal !== null && !model.dataGated) {
         const pTag = model.prevYY && model.prevYY !== '전년' ? `전년(${model.prevYY})` : '전년';
         if (key === 'average' && model.avgPrev !== null) {
@@ -157683,7 +157709,8 @@ window.openAddNewProjectModal = function(editProject) {
       if (goalPeriod) notes.push(`목표A ${period} ${key === 'average' ? `평균 ${won(model.avgTarget)}/월` : `합계 ${won(model.elapsedTargetTotal)}`}`);
       const wasFullscreen = state.fullscreen;
       if (wasFullscreen) setFullscreen(false);
-      window.showDataDetailModal(`${label} 상세 증빙 목록`, rows, { ...tableOptions, notes, detailLines,
+      const title = model.targetOnly && goalPeriod ? (key === 'average' ? '월평균 목표' : '연간 목표') : label;
+      window.showDataDetailModal(`${title} 상세 증빙 목록`, rows, { ...tableOptions, notes, detailLines,
         onClose() {
           if (wasFullscreen) setFullscreen(true);
           const focus = entry === 'hud' ? q('hudFacet') : q('kpis')?.querySelector(`[data-val="${key}"]`);
@@ -157795,6 +157822,7 @@ window.openAddNewProjectModal = function(editProject) {
       }
       let cum = 0;
       let targetCum = 0;
+      let prevCum = 0;
       const rows = [
         '<div class="codex-hsc-vhead"><span>월</span><span>월별 시설 집행 (기숙사 · 사택 · 공통)</span><span style="text-align:right;">당월 / 연간 누적</span></div>'
       ];
@@ -157817,6 +157845,11 @@ window.openAddNewProjectModal = function(editProject) {
         targetCum += target ?? 0;
         const targetLabel = target === null ? '' :
           `<span data-hsc-target-row="${i + 1}" style="display:block;color:#1d4ed8;font-size:10px;white-space:nowrap;">목표 ${escHtml(formatAmount(model.isCum ? targetCum : target, state.unit, true))}</span>`;
+        const prev = model.chartMonthly.prevC[i];
+        prevCum += prev ?? 0;
+        const prevLabel = (model.targetOnly && (Number.isFinite(prev) || (model.isCum && prevCum > 0)))
+          ? `<span data-hsc-prev-row="${i + 1}" style="display:block;color:#475569;font-size:10px;white-space:nowrap;">전년 ${escHtml(formatAmount(model.isCum ? prevCum : prev, state.unit, true))}</span>`
+          : '';
         const pct = Math.min(100, Math.round((v / maxV) * 100));
         let barHtml = `<div class="codex-hsc-vbar-fill" style="width:${pct}%"></div>`;
         if (model.useLive && v > 0) {
@@ -157829,7 +157862,7 @@ window.openAddNewProjectModal = function(editProject) {
           `<div class="codex-hsc-vrow${isNow ? ' is-now' : ''}" data-hsc-act="selectHudMonth" data-val="${i}">` +
           `  <strong style="color:${isNow ? '#e11d48' : '#334155'}">${i + 1}월</strong>` +
           `  <div class="codex-hsc-vbar-track">${barHtml}</div>` +
-          `  <span style="text-align:right;font-variant-numeric:tabular-nums;"><strong>${escHtml(Number.isFinite(amount) ? formatAmount(amount, state.unit, true) : '-')}</strong>${model.targetOnly ? '' : ` <span style="color:#64748b;font-size:10.5px;">(누적 ${escHtml(formatAmount(cum, state.unit, true))})</span>`}${targetLabel}</span>` +
+          `  <span style="text-align:right;font-variant-numeric:tabular-nums;"><strong>${escHtml(Number.isFinite(amount) ? formatAmount(amount, state.unit, true) : '-')}</strong>${model.targetOnly ? '' : ` <span style="color:#64748b;font-size:10.5px;">(누적 ${escHtml(formatAmount(cum, state.unit, true))})</span>`}${targetLabel}${prevLabel}</span>` +
           `</div>`
         );
       }
@@ -159482,6 +159515,10 @@ window.openAddNewProjectModal = function(editProject) {
           badge.textContent = `${model.activeCustomer} · 미연동`;
           badge.classList.add('is-gated');
           badge.title = badge.textContent;
+        } else if (model.targetOnly) {
+          badge.textContent = model.autoTarget ? '자동 목표 · 실적 대기' : '목표 · 실적 대기';
+          badge.title = badge.textContent;
+          badge.classList.remove('is-gated');
         } else if (model.yearGated) {
           badge.textContent = `${yearTxt} · 정산 실적 없음`;
           badge.classList.add('is-gated');
@@ -159592,6 +159629,10 @@ window.openAddNewProjectModal = function(editProject) {
       if (sideNote) {
         if (model.customerGated) {
           sideNote.textContent = `고객사 필터('${model.activeCustomer}') 선택 중 · ${model.lgesSystemName} 전용 차트`;
+        } else if (model.targetOnly) {
+          sideNote.textContent = model.elapsedPrevTotal !== null
+            ? '첫 정산 확정 전까지 1~12월 목표와 전년 실적을 표시합니다.'
+            : '첫 정산 확정 전까지 1~12월 목표를 표시합니다.';
         } else if (model.yearGated) {
           sideNote.textContent = `운영 연도 '${yearTxt}'에 확정 정산 실적이 없어 데이터 영역을 비워 두었습니다.`;
         } else if (model.hasFacets) {
@@ -162624,11 +162665,26 @@ window.openAddNewProjectModal = function(editProject) {
       return kst.year * 12 + kst.monthIdx;
     }
 
+    // Keep the rollover independent of chart visibility and of the last paint.
+    let calendarYear = getKstParts().year;
     function refreshChartCalendarPeriod() {
       const nextKey = getChartCalendarMonthKey();
-      const prevKey = state.lastModel ? state.lastModel.calendarMonthKey : null;
-      if (prevKey !== null && Math.floor(nextKey / 12) !== Math.floor(prevKey / 12)) {
-        try { window.YearContext?.refreshClock?.(); } catch (e) { }
+      const year = Math.floor(nextKey / 12);
+      if (year !== calendarYear) {
+        const context = window.YearContext;
+        try {
+          const view = context?.getState?.();
+          if (view && !view.explicit && view.year !== year && view.years.includes(year)) {
+            // Metadata can pin the old default. select checks readiness and pending edits.
+            context.select(year, { explicit: false });
+          } else {
+            context?.refresh?.();
+          }
+          calendarYear = year;
+        } catch (error) {
+          window.showToast?.(error.message, 'warning');
+          return;
+        }
         try { syncGitHubCsvFiles(true); } catch (e) { }
         try { window.CodexHomeSpendTargets?.syncFromGitHub?.(); } catch (e) { }
         chartAnim.animSig = '';
@@ -162857,6 +162913,7 @@ window.openAddNewProjectModal = function(editProject) {
         githubCsvSync: Object.assign({}, state.githubCsvSync),
         githubCsvYears: Object.keys(state.githubCsvYears).map(Number).sort((a, b) => a - b),
         targetSyncStatus,
+        autoTargetMonths: state.lastModel?.targetRecords.filter(record => record?.automatic).length || 0,
         targetMonthly: state.lastModel ? state.lastModel.targetMonthly.slice() : [],
         targetTotal: state.lastModel?.targetTotal ?? null,
         elapsedTargetTotal: state.lastModel?.elapsedTargetTotal ?? null,
