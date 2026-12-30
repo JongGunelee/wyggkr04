@@ -154252,6 +154252,14 @@ window.openAddNewProjectModal = function(editProject) {
       hideTooltip(true);
     }
 
+    // Match settlement cards. Import fields and checkbox backups can outlive a cleared assignment.
+    function confirmedSettlementMonth(project, parseFn) {
+      const raw = project.manualSettlementDate;
+      if (!raw) return null;
+      const key = parseFn && parseFn(raw);
+      return parseStrictSettlementYearMonth(key || raw);
+    }
+
     function parseStrictSettlementYearMonth(raw) {
       if (raw === null || raw === undefined || raw === '') return null;
       if (raw instanceof Date && !isNaN(raw.getTime())) {
@@ -154403,8 +154411,7 @@ window.openAddNewProjectModal = function(editProject) {
         const dims = resolveProjectDimensions(p);
         const poParsed = Number(p.poAmount ?? p.cost ?? 0);
         const po = Number.isFinite(poParsed) ? poParsed : 0;
-        const rawSettle = p.manualSettlementDate || p._savedSettlementDate || (p.customFields && p.customFields['정산 월']) || '';
-        const ym = parseStrictSettlementYearMonth(rawSettle);
+        const ym = confirmedSettlementMonth(p, window.parseSettlementMonth);
         const isSettled = !!(ym && (year === 'all' || ym.year === Number(year)));
         const isLges = !dims.customer || dims.customer === '미지정' ? true : isLgesName(dims.customer);
         rows.push({ dims, po, isSettled, isLges });
@@ -154609,18 +154616,7 @@ window.openAddNewProjectModal = function(editProject) {
         if (!matchesFacetFilters(dims, null)) continue;
 
         const safePo = toSafeWonInteger(p.poAmount ?? p.cost ?? 0);
-        const rawSettle = p.manualSettlementDate || p._savedSettlementDate || (p.customFields && p.customFields['정산 월']) || '';
-        let ym = null;
-        if (rawSettle && parseFn) {
-          const mk = parseFn(rawSettle);
-          if (mk) {
-            const parts = String(mk).split('-');
-            const yNum = parseInt(parts[0], 10);
-            const mNum = parseInt(parts[1], 10);
-            if (yNum >= 2000 && yNum <= 2099 && mNum >= 1 && mNum <= 12) ym = { year: yNum, month: mNum };
-          }
-        }
-        if (!ym) ym = parseStrictSettlementYearMonth(rawSettle);
+        const ym = confirmedSettlementMonth(p, parseFn);
         const idx = ym && (year === 'all' || ym.year === Number(year)) ? ym.month - 1 : -1;
 
         const matchedVisibleNames = [];
@@ -154782,18 +154778,7 @@ window.openAddNewProjectModal = function(editProject) {
         totalScopedPo += safePo;
         totalCount++;
 
-        const rawSettle = p.manualSettlementDate || p._savedSettlementDate || (p.customFields && p.customFields['정산 월']) || '';
-        let ym = null;
-        if (rawSettle && parseFn) {
-          const mk = parseFn(rawSettle);
-          if (mk) {
-            const parts = String(mk).split('-');
-            const yNum = parseInt(parts[0], 10);
-            const mNum = parseInt(parts[1], 10);
-            if (yNum >= 2000 && yNum <= 2099 && mNum >= 1 && mNum <= 12) ym = { year: yNum, month: mNum };
-          }
-        }
-        if (!ym) ym = parseStrictSettlementYearMonth(rawSettle);
+        const ym = confirmedSettlementMonth(p, parseFn);
         const idx = ym && (year === 'all' || ym.year === Number(year)) ? ym.month - 1 : -1;
         if (evidenceRows) evidenceRows.push({ project: p, monthIdx: idx, amount: safePo });
         if (idx >= 0) {
@@ -154871,7 +154856,7 @@ window.openAddNewProjectModal = function(editProject) {
       return getKstParts().year;
     }
 
-    function resolveChartCutoffMonthIdx(year, monthlyArr, now = new Date()) {
+    function resolveChartCutoffMonthIdx(year, monthlyArr, now, settlementCounts) {
       const kst = getKstParts(now);
       const curY = kst.year;
       const curM = kst.monthIdx; // 0..11 (KST)
@@ -154879,7 +154864,9 @@ window.openAddNewProjectModal = function(editProject) {
       const yNum = Number(year);
       if (Number.isFinite(yNum)) {
         if (yNum < curY) return 11; // Completed past year: full 1~12월 (12개월)
-        if (yNum === curY) return curM - 1; // No completed months in January.
+        // Include the current KST month only for confirmed rows in the displayed scope.
+        // Counts distinguish a zero-won settlement from an empty month or an uploaded CSV.
+        if (yNum === curY) return settlementCounts?.[curM] > 0 ? curM : curM - 1;
         // Future year (e.g. uploaded/GitHub 2027 CSV): use latest populated month
         if (Array.isArray(monthlyArr)) {
           for (let i = 11; i >= 0; i--) {
@@ -157052,7 +157039,8 @@ window.openAddNewProjectModal = function(editProject) {
       }
 
       const now = new Date();
-      const cutoffMonthIdx = resolveChartCutoffMonthIdx(year, execMonthly, now);
+      const settlementCounts = useLive && !dataGated && !targetOnly ? live.counts : null;
+      const cutoffMonthIdx = resolveChartCutoffMonthIdx(year, execMonthly, now, settlementCounts);
       const elapsedMonthCount = cutoffMonthIdx + 1;
       const withinPeriod = (amounts, endMonth = cutoffMonthIdx) =>
         endMonth === 11 ? amounts : amounts.map((amount, index) => index <= endMonth ? amount : null);
@@ -157213,7 +157201,7 @@ window.openAddNewProjectModal = function(editProject) {
         const cLive = (!ch) ? aggregateLiveYear(allProjects, Number(cy), effectiveScope) : null;
         const rawArr = ch ? ch.execB.slice() : (cLive ? cLive.monthly.slice() : null);
         if (!rawArr) return;
-        const compareCutoff = Math.min(cutoffMonthIdx, resolveChartCutoffMonthIdx(cy, rawArr, now));
+        const compareCutoff = Math.min(cutoffMonthIdx, resolveChartCutoffMonthIdx(cy, rawArr, now, cLive?.counts));
         const compareMonthly = withinPeriod(rawArr, compareCutoff);
         const col = COMP_COLORS[Number(cy) % COMP_COLORS.length];
         series.push({
@@ -157232,7 +157220,7 @@ window.openAddNewProjectModal = function(editProject) {
         });
       });
 
-      // Completed months include zero amounts in the averaging denominator.
+      // Include zero-won months in the denominator through the shared display cutoff.
       let elapsedSum = 0;
       let elapsedTargetTotal = null;
       let elapsedPrevTotal = null;
@@ -157557,7 +157545,7 @@ window.openAddNewProjectModal = function(editProject) {
         ? model.live.counts.slice(0, model.elapsedMonthCount).reduce((sum, count) => sum + count, 0) : null;
       let facetCardValue = model.facetDetails;
       let facetNote = !hasActual ? '조회 가능한 실적 없음' : confirmedCount === null ? `${model.executionSource} 기준` :
-        `경과월 확정 ${confirmedCount}건 · 대기 ${model.live.pendingCount}건`;
+        `기간 내 확정 ${confirmedCount}건 · 대기 ${model.live.pendingCount}건`;
       if (model.facetBreakdownActive && model.facetBreakdown) {
         const totalSp = model.facetBreakdown.specs.length;
         const visSp = model.facetBreakdown.visibleSpecs;
@@ -157565,7 +157553,7 @@ window.openAddNewProjectModal = function(editProject) {
           ? visSp.map(s => s.shortLabel).join(' · ')
           : `선택 계열 숨김 (0/${totalSp})`;
         const visTag = visSp.length === totalSp ? `${totalSp}개 계열` : `표시 ${visSp.length}/${totalSp}계열`;
-        facetNote = `${visTag} · 경과월 확정 ${confirmedCount ?? 0}건 · 대기 ${model.live.pendingCount}건`;
+        facetNote = `${visTag} · 기간 내 확정 ${confirmedCount ?? 0}건 · 대기 ${model.live.pendingCount}건`;
       }
       const yoyTxt = model.yoyPct === null ? `${prevTag} 동월 없음` : ((model.yoyPct >= 0 ? '+' : '') + model.yoyPct.toFixed(1) + `% vs ${model.prevYY || '전년'}`);
       const latestLabel = model.latestMonthIdx >= 0 ? `${model.latestMonthIdx + 1}월` : '-';
@@ -157677,7 +157665,7 @@ window.openAddNewProjectModal = function(editProject) {
         ] };
         notes.push(`${model.executionSource} · 합계 ${won(total)} · 월별 집계로 제공된 자료입니다.`);
       }
-      if (hasActual && key === 'average' && model.elapsedMonthCount) notes.push(`경과월 ${model.elapsedMonthCount}개월(0원 월 포함) · 월평균 ${won(model.avgActual)}/월`);
+      if (hasActual && key === 'average' && model.elapsedMonthCount) notes.push(`집계 기간 ${model.elapsedMonthCount}개월(0원 월 포함) · 월평균 ${won(model.avgActual)}/월`);
       if (hasActual && latest && model.prevSameMonth !== null) notes.push(`전년 동월 ${won(model.prevSameMonth)}${model.yoyPct === null ? '' : ` · 전년 대비 ${model.yoyPct.toFixed(1)}%`}`);
       const detailLines = goalPeriod ? model.targetRecords.slice(0, model.elapsedMonthCount).flatMap((record, index) =>
         Number.isFinite(record?.amount) ? [`${MONTHS[index]} ${won(record.amount)} · ${describeTargetCalculation(record)}`] : []) : [];
@@ -162390,16 +162378,16 @@ window.openAddNewProjectModal = function(editProject) {
         }
       }
       s('.codex-hsc-kpi-strip', `box-sizing:border-box;display:${state.headerCollapsed ? 'none' : 'grid'};grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:3px ${padR} 3px ${narrow ? '6px' : '7px'};background:#ffffff;border-bottom:1px solid #e2e8f0;flex-shrink:0;`);
-      s('.codex-hsc-kpi', 'box-sizing:border-box;background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:2.5px 6px;min-width:0;min-height:33px;text-align:left;cursor:pointer;');
+      s('.codex-hsc-kpi', `box-sizing:border-box;background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:2.5px ${narrow ? '3px' : '6px'};min-width:0;min-height:33px;text-align:left;cursor:pointer;`);
       const pendingCard = uiRoot.querySelector('.codex-hsc-kpi[data-val="pending"]');
       if (pendingCard && pendingCard.style.gridColumn !== '1 / -1') pendingCard.style.gridColumn = '1 / -1';
-      s('.codex-hsc-kpi-label', 'display:block;font-size:9px;font-weight:700;color:#64748b;margin-bottom:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;');
+      s('.codex-hsc-kpi-label', 'display:block;font-size:9px;font-weight:700;color:#64748b;margin-bottom:0;white-space:normal;word-break:keep-all;text-wrap:balance;');
       uiRoot.querySelectorAll('.codex-hsc-kpi-val').forEach(v => {
         const col = v.classList.contains('accent-red') ? '#dc2626' : (v.classList.contains('accent-blue') ? '#1d4ed8' : (v.classList.contains('accent-amber') ? '#b45309' : (v.classList.contains('accent-muted') ? '#94a3b8' : '#0f172a')));
         applyCss(v, `display:block;font-size:${narrow ? '10.5px' : '11.5px'};font-weight:800;color:${col};line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`);
       });
       s('.codex-hsc-kpi-sub', 'display:none;');
-      s('.codex-hsc-kpi[data-val="facet"] .codex-hsc-kpi-sub', 'display:block;font-size:9px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;');
+      s('.codex-hsc-kpi[data-val="facet"] .codex-hsc-kpi-sub', 'display:block;font-size:9px;color:#475569;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;');
       s('.codex-hsc-hud', `box-sizing:border-box;display:flex;align-items:center;gap:4px 6px;padding:3px ${padR} 3px ${narrow ? '6px' : '7px'};background:#eef2ff;border-bottom:1px solid #c7d2fe;font-size:${narrow ? '9.5px' : '10.5px'};font-weight:700;color:#1e3a8a;flex-wrap:wrap;flex-shrink:0;`);
       s('.codex-hsc-stage', isFs
         ? 'box-sizing:border-box;position:relative;flex:1 1 0%;min-height:180px;width:100%;background:#ffffff;display:flex;flex-direction:column;overflow:hidden;'
