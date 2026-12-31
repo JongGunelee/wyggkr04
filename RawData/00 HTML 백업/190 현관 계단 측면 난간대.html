@@ -7723,6 +7723,261 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 }
 </style>
 <style>#floorOne nav{width:max-content;max-width:100%}#floorOne nav button{white-space:nowrap;min-width:54px;min-height:46px}</style>
+<style id="measure-ux-203">
+      /* [§203] 차세대 3D 측정 비차단 HUD · 1-Tap OSNAP 칩 · 2.4× 정밀 돋보기 루페 · 모바일 세로 최적화 */
+      #measureCompactBar {
+        position: fixed;
+        top: max(8px, env(safe-area-inset-top, 8px));
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 68;
+        display: none;
+        flex-direction: column;
+        gap: 5px;
+        width: min(560px, calc(100vw - 14px));
+        padding: 7px 9px;
+        border-radius: 13px;
+        background: rgba(9, 17, 30, 0.94);
+        border: 1.5px solid rgba(16, 185, 129, 0.68);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        pointer-events: auto;
+        user-select: none;
+      }
+      .mc-row1 {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        min-height: 28px;
+      }
+      .mc-step-pill {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        flex: 1;
+        font-size: 11.5px;
+        font-weight: 800;
+        color: #e2e8f0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mc-step-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #10b981;
+        box-shadow: 0 0 8px #10b981;
+        flex-shrink: 0;
+      }
+      .mc-ctrl-group {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .mc-btn {
+        background: rgba(30, 41, 59, 0.95);
+        color: #cbd5e1;
+        border: 1px solid rgba(100, 116, 139, 0.55);
+        border-radius: 7px;
+        padding: 4px 7px;
+        font-size: 10.5px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+        line-height: 1.15;
+        transition: background 0.14s, border-color 0.14s, color 0.14s;
+      }
+      .mc-btn:hover { background: rgba(51, 65, 85, 0.95); color: #fff; }
+      .mc-btn.is-on {
+        background: rgba(5, 150, 105, 0.92);
+        color: #ffffff;
+        border-color: #34d399;
+        box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35);
+      }
+      .mc-btn.is-warn {
+        background: rgba(217, 119, 6, 0.92);
+        color: #fffbeb;
+        border-color: #fbbf24;
+      }
+      .mc-btn-close {
+        background: rgba(127, 29, 29, 0.45);
+        color: #fca5a5;
+        border-color: rgba(248, 113, 113, 0.55);
+        padding: 4px 8px;
+      }
+      .mc-snap-row {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding-bottom: 1px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .mc-snap-row::-webkit-scrollbar { display: none; }
+      .mc-snap-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 3px 7px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 800;
+        background: rgba(15, 23, 42, 0.92);
+        color: #64748b;
+        border: 1px solid rgba(51, 65, 85, 0.85);
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: all 0.12s ease;
+      }
+      .mc-snap-chip.is-active {
+        color: #f8fafc;
+        background: rgba(30, 41, 59, 0.96);
+        border-color: var(--chip-col, #10b981);
+      }
+      .mc-snap-chip.is-solo {
+        color: #020617;
+        background: var(--chip-col, #10b981);
+        border-color: #ffffff;
+        box-shadow: 0 0 10px var(--chip-col, #10b981);
+      }
+      .mc-snap-chip.is-hit {
+        box-shadow: 0 0 0 2px #ffffff, 0 0 12px var(--chip-col, #10b981);
+        transform: translateY(-0.5px);
+      }
+      .mc-snap-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--chip-col, #10b981);
+      }
+      .mc-snap-chip.is-solo .mc-snap-dot { background: #020617; }
+      #measureMobileActionBar {
+        position: fixed;
+        bottom: max(12px, env(safe-area-inset-bottom, 12px));
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 68;
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        width: min(460px, calc(100vw - 16px));
+        padding: 7px 8px;
+        border-radius: 14px;
+        background: rgba(9, 17, 30, 0.95);
+        border: 1.5px solid rgba(56, 189, 248, 0.55);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        pointer-events: auto;
+        user-select: none;
+      }
+      .ma-btn-sec {
+        background: rgba(30, 41, 59, 0.96);
+        color: #e2e8f0;
+        border: 1px solid rgba(100, 116, 139, 0.65);
+        border-radius: 9px;
+        padding: 8px 9px;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .ma-btn-sec:disabled { opacity: 0.42; cursor: default; }
+      .ma-btn-confirm {
+        flex: 1;
+        min-width: 0;
+        background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+        color: #ffffff;
+        border: 1.5px solid #6ee7b7;
+        border-radius: 10px;
+        padding: 9px 10px;
+        font-size: 12px;
+        font-weight: 900;
+        cursor: pointer;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        box-shadow: 0 4px 16px rgba(16, 185, 129, 0.42);
+      }
+      .ma-btn-confirm:disabled {
+        background: rgba(30, 41, 59, 0.85);
+        color: #94a3b8;
+        border-color: #334155;
+        box-shadow: none;
+        cursor: default;
+      }
+      #measureLoupe {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 132px;
+        height: 132px;
+        border-radius: 50%;
+        pointer-events: none;
+        z-index: 66;
+        display: none;
+        transform: translate(-50%, -50%);
+        border: 2.5px solid #10b981;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.82), inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+        background: #020617;
+        overflow: visible;
+      }
+      #measureLoupeCanvas {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        display: block;
+      }
+      #measureLoupeBadge {
+        position: absolute;
+        left: 50%;
+        bottom: -22px;
+        transform: translateX(-50%);
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(2, 6, 23, 0.96);
+        border: 1.5px solid #10b981;
+        color: #ffffff;
+        font-size: 10px;
+        font-weight: 900;
+        white-space: nowrap;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.78);
+      }
+      @media (max-width: 640px) {
+        #measureCompactBar { width: calc(100vw - 12px); padding: 6px 8px; }
+        .mc-step-pill { font-size: 11px; }
+        .mc-btn { padding: 4px 6px; font-size: 10px; }
+        /* [§203] 모바일 세로 측정 중 4D 원형 휠·키플랜·배너를 일시 숨김하여 3D 모델 및 하단 확정 버튼 가림 0% 달성 (측정 종료 시 즉시 복원) */
+        body.is-measuring-active #workHub,
+        body.is-measuring-active #workHubDock,
+        body.is-measuring-active #workHubWrap,
+        body.is-measuring-active .work-hub-shell,
+        body.is-measuring-active #railingKeyPlan {
+          opacity: 0 !important;
+          pointer-events: none !important;
+          visibility: hidden !important;
+        }
+        #interactiveMeasurePanel {
+          top: auto !important;
+          bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+          left: 8px !important;
+          right: 8px !important;
+          width: calc(100vw - 16px) !important;
+          max-width: none !important;
+          max-height: 46vh !important;
+          z-index: 69 !important;
+        }
+      }
+</style>
 <style>
     #floorKeyMap{position:absolute;top:8px;left:8px;z-index:2;width:min(264px,calc(100% - 16px));border:1px solid #55778f;border-radius:10px;background:#112538f2;color:#e9f3fb;font:13px/1.3 system-ui}
     .floor-key-map:not([open]){width:max-content}
@@ -8743,6 +8998,43 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       <svg id="measureOverlaySvg" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:43;"></svg>
       <div id="measureSnapHud" aria-hidden="true" style="position:absolute;left:0;top:0;pointer-events:none;z-index:46;display:none;transform:translate(-50%,-50%);"></div>
       <div id="measureLiveReadout" aria-hidden="true" style="position:absolute;left:0;top:0;pointer-events:none;z-index:46;display:none;transform:translate(-50%,-50%);"></div>
+        <!-- [§203] 2.4× 정밀 스냅 돋보기 루페 (모바일 터치 오프셋·데스크탑 정밀 조준 공용) -->
+        <div id="measureLoupe" aria-hidden="true">
+          <canvas id="measureLoupeCanvas" width="132" height="132"></canvas>
+          <div id="measureLoupeBadge">스냅 탐색 중</div>
+        </div>
+        <!-- [§203] 비차단 상단 측정 HUD 바 (1-Tap OSNAP 칩 + 회전/수직/돋보기/옵션 원터치) -->
+        <div id="measureCompactBar" role="region" aria-label="3D 측정 빠른 제어">
+          <div class="mc-row1">
+            <div class="mc-step-pill" id="measureCompactStep">
+              <span class="mc-step-dot" id="measureCompactDot"></span>
+              <span id="measureCompactText">1점 조준 · 터치 드래그/클릭</span>
+            </div>
+            <div class="mc-ctrl-group">
+              <button type="button" id="btnMeasureCamToggle" class="mc-btn" title="화면 회전/이동 모드 전환 (데스크탑은 우클릭 드래그로 상시 회전 가능)">🔄 회전</button>
+              <button type="button" id="btnMeasureBarOrtho" class="mc-btn" title="수직·직교 일직선 구속 (Shift)">🔒 수직</button>
+              <button type="button" id="btnMeasureLoupeToggle" class="mc-btn" title="2.4× 정밀 돋보기 루페 ON/OFF (단축키: Z)">🔍</button>
+              <button type="button" id="btnMeasureDrawerToggle" class="mc-btn" title="상세 설정·측정 목록 열기/닫기">⚙️</button>
+              <button type="button" id="btnMeasureBarClose" class="mc-btn mc-btn-close" title="측정 종료 (Esc)">✕</button>
+            </div>
+          </div>
+          <div class="mc-snap-row" id="measureSnapChipRow" title="클릭: ON/OFF · 더블클릭(또는 Shift+클릭): 단독 스냅 고정">
+            <button type="button" class="mc-snap-chip is-active" data-snap-chip="all" style="--chip-col:#38bdf8;">전체</button>
+            <button type="button" class="mc-snap-chip is-active" data-snap-chip="end" style="--chip-col:#00f5a0;"><span class="mc-snap-dot"></span>END 끝점</button>
+            <button type="button" class="mc-snap-chip is-active" data-snap-chip="mid" style="--chip-col:#fbbf24;"><span class="mc-snap-dot"></span>MID 중점</button>
+            <button type="button" class="mc-snap-chip is-active" data-snap-chip="qua" style="--chip-col:#fb923c;"><span class="mc-snap-dot"></span>QUA 사분</button>
+            <button type="button" class="mc-snap-chip is-active" data-snap-chip="per" style="--chip-col:#84cc16;"><span class="mc-snap-dot"></span>PER 수직</button>
+            <button type="button" class="mc-snap-chip is-active" data-snap-chip="cen" style="--chip-col:#38bdf8;"><span class="mc-snap-dot"></span>CEN 중심</button>
+            <button type="button" class="mc-snap-chip is-active" data-snap-chip="int" style="--chip-col:#f472b6;"><span class="mc-snap-dot"></span>INT 교차</button>
+            <button type="button" class="mc-snap-chip is-active" data-snap-chip="nea" style="--chip-col:#c084fc;"><span class="mc-snap-dot"></span>NEA 표면</button>
+          </div>
+        </div>
+        <!-- [§203] 하단 정밀 확정 액션 바 (손가락 뗌 흔들림 없이 스냅 전환·확정) -->
+        <div id="measureMobileActionBar" role="region" aria-label="3D 측정 포인트 확정">
+          <button type="button" id="btnMeasureUndoPick" class="ma-btn-sec" title="현재 점 취소 / 측정 종료">↩ 취소</button>
+          <button type="button" id="btnMeasureCycleSnap" class="ma-btn-sec" title="같은 위치의 겹친 스냅 후보(END·MID·QUA·PER·CEN·NEA) 순환 전환 (단축키: Tab)" disabled>🧲 스냅전환</button>
+          <button type="button" id="btnMeasureConfirmPoint" class="ma-btn-confirm" disabled>📍 모델 위를 조준하세요</button>
+        </div>
 
       <!-- 모델링 단독 전체화면 모드 활성 시 상단 플로팅 복원 바 (모바일 및 데스크탑 반응형) -->
       <div id="soloViewOverlayBar" class="hidden glass-panel px-3 py-2 rounded-xl border border-emerald-400/80 shadow-[0_8px_30px_rgba(0,0,0,0.8)] backdrop-blur-md">
@@ -9397,8 +9689,8 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         <section class="hidden right-card" id="zone3ParamPanel">
           <h3 id="curbDesignTitle">구역③ 우측턱 · STS304</h3>
           <label>공법 <select id="selectRightMethod">
-            <option value="onsite">A · 코어 + 용접</option><option value="prefab" selected>B-1 · B-코어+조립(원안)</option>
-            <option value="devCore">B-2 · B-코어+조립(개별 코어)</option>
+            <option value="onsite">A · 코어 + 용접</option><option value="prefab">B-1 · B-코어+조립(원안)</option>
+            <option value="devCore" selected>B-2 · B-코어+조립(개별 코어)</option>
             <option value="anchorWeld">C · 앵커 + 용접</option><option value="anchorAssembly">D · 앵커 + 조립</option>
           </select></label>
           <label>턱 위 높이 <output id="rightHeightText">900 mm</output>
@@ -9431,7 +9723,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
               </div>
               <select id="selectLeftRailMethod" class="w-full bg-slate-950 text-emerald-200 border border-emerald-500/50 rounded-lg px-2 py-1.5 text-[11px] font-bold">
                 <option value="prefab">B-1 · B-코어+조립(원안)</option>
-                <option value="devCore">B-2 · B-코어+조립(개별 코어)</option>
+                <option value="devCore" selected>B-2 · B-코어+조립(개별 코어)</option>
                 <option value="onsite">A-코어+용접 (₩1,774,000)</option>
                 <option value="anchorWeld">C-앙커+용접 (₩1,614,000)</option>
                 <option value="anchorAssembly">D-앙커+조립 (₩1,705,000)</option>
@@ -11241,11 +11533,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       walkDoorAuto: true,      // 현관 강화유리문 자동 개폐 및 실내 출입 동선 ON/OFF
       // [제56장 완전 분리] 구역 ② 좌측 개구부 석재턱 상단 STS304 난간대 독립 파라미터 기본값
       activeRailingZone: 'ramp',   // 'ramp'(구역① 우측 경사로·계단 난간대 기존) | 'leftOpening'(구역② 좌측 개구부 석재턱 난간대 신규)
-      rightRailMethod: 'prefab', rightRailHeight: 900,
-      stairLeftRailMethod:'prefab', stairLeftRailHeight:900, stairRightRailMethod:'prefab', stairRightRailHeight:900,
+      rightRailMethod: 'devCore', rightRailHeight: 900,
+      stairLeftRailMethod:'devCore', stairLeftRailHeight:900, stairRightRailMethod:'devCore', stairRightRailHeight:900,
       indoorRailMethod:'prefab', indoorRailHeight:900,
       leftRailEnabled: true,       // 좌측 개구부 석재턱 상단 난간대 표시 ON/OFF (기본 ON)
-      leftRailMethod: 'prefab',    // 'prefab'(B-코어+조립 최적안) | 'onsite'(A-코어+용접) | 'anchorWeld'(C-앙커+용접) | 'anchorAssembly'(D-앙커+조립)
+      leftRailMethod: 'devCore',   // [§202] 'devCore'(B-2 개별코어 기본값) | 'prefab'(B-1 원안) | 'onsite'(A) | 'anchorWeld'(C) | 'anchorAssembly'(D)
       leftRailHeight: 900,         // 석재턱 상단면 기준 난간 최상단 외피 높이 mm (750~1200mm, 기본 900mm · 계단참 기준 1,090mm)
       leftTopRailDia: 50.8,        // 상부 수평 손잡이 외경 mm (KS D 3536 STS304 Ø50.8)
       leftPostDia: 50.8,           // 수직 지주(LP1~LP3) 외경 mm (Ø50.8)
@@ -11294,7 +11586,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
     ]);
     let buildingModelLocked = true;
     // 기준 모델을 의도적으로 승인할 때만 이 서명을 갱신한다. 주차장/조경 코드는 보호 서명에서 제외한다.
-    const approvedBuildingSource = 'a12abb84';
+    const approvedBuildingSource = '691854b2';
     let buildingSourceSignature;
     let parkingSiteLocked = true;
     let parkingGroundProfile;
@@ -11617,18 +11909,34 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       ['7. 실리콘·PVC캡 마감','최종 규정 토크 체결 후, ① 베이스플레이트와 화강석 계단이 접하는 직각 4면 둘레에 비오염성 변성 실리콘 코킹 건으로 방수 비드를 정밀 시공하고, ② 돌출 앙카 볼트에 고내후성 그레이 PVC 보호캡(16EA)을 순차 압입 마감합니다.']
     ];
     const makeAnchorStages=(rows,letter)=>rows.map((row,i)=>({step:i,min:[0,5,18,32,48,64,80,93][i],max:[5,18,32,48,64,80,93,100][i],pill:row[0].replace(' 마감',''),title:'[방식 '+letter+' · '+i+'단계] '+row[0].replace(/^\d+\. /,''),desc:row[1]}));
-    // [§181] B-2 개별 코어(소구경 개별 습식코어 · 무가로대 · 최소 시중규격 KS D 3536 STS304) 단일 기준 상수 및 단차·코너 피양 배치 엔진
+    // [§181·§201] B-2 개별 코어(소구경 개별 습식코어 · 무가로대 · 최소 시중규격 KS D 3536 STS304) 법령 연동 최대간격·피양 배치 엔진
     const DEV_CORE_SPEC = Object.freeze({
-      topRailDia: 34.0,     // KS 25A (Ø34.0×1.5T): 산안법(≥Ø27) + 장애인편의법/피난방화규칙(Ø32~38) 동시 충족
+      topRailDia: 34.0,       // KS 25A (Ø34.0×1.5T): 산안법(≥Ø27) + 장애인편의법/피난방화규칙(Ø32~38) 동시 충족
       topRailWall: 1.5,
-      postDia: 27.2,        // KS 20A (Ø27.2×1.5T): 별도 주지주 Ø50.8 없이 개별 코어 수직재(지주 겸 간살) 최소 법령규격(≥Ø27)
+      postDia: 27.2,          // KS 20A (Ø27.2×1.5T): 별도 주지주 Ø50.8 없이 개별 코어 수직재(지주 겸 간살) 최소 법령규격(≥Ø27)
       postWall: 1.5,
-      coreHoleDia: 40,      // 소구경 습식코어 Ø40mm (그라우트 여유 12.8mm ≥ 12mm · 협소 180mm 측벽 연단여유 56→70mm 개선)
-      coreHoleDepth: 100,   // 기준 모델 천공 깊이 100 mm. 마감·건전 모재의 실측 치수와 별도로 대조한다.
-      rosetteDia: 54,       // 소형 STS304 원형 로제트 Ø54mm (단차·코너 간섭 최소화)
-      maxPitchM: 0.120,     // 최대 중심간격 120mm → 순안목 120-27.2 = 92.8mm ≤ 100mm & 250mm 이하 중간대 생략 예외 자동충족
-      cornerClearM: 0.060   // 기준 배치의 계단코·단차·코너 피양값 60 mm
+      coreHoleDia: 40,        // 소구경 습식코어 Ø40mm (그라우트 여유 12.8mm ≥ 12mm · 협소 180mm 측벽 연단여유 56→70mm 개선)
+      coreHoleDepth: 100,     // 기준 모델 천공 깊이 100 mm. 마감·건전 모재의 실측 치수와 별도로 대조한다.
+      rosetteDia: 54,         // 소형 STS304 원형 로제트 Ø54mm (단차·코너 간섭 최소화)
+      maxPitchM: 0.250,       // [§201] 산안규칙 제13조 제2호 단서(중간대 생략 기둥간격 ≤250mm) 최대 법령 기준 · 전 구역 자연 배분(~193~233mm)
+      housingMaxPitchM: 0.127,// [§201] 주택건설기준 제18조(순안목 ≤100mm) 선택 시 최대 중심간격 127mm (순안목 99.8mm ≤ 100mm)
+      cornerClearM: 0.110,    // [§201] 산안법(≤250mm) 기준 단차·코너·단부 스폴링 피양값 110 mm
+      housingCornerClearM: 0.060 // 주택기준(≤100mm 안목) 전환 시 피양값 60 mm
     });
+    function devCoreUsesHousingGap(zone) {
+      try {
+        if (zone && typeof resolveZoneSelectedLaw === 'function') {
+          return resolveZoneSelectedLaw(zone)?.key === 'housing';
+        }
+      } catch (_) {}
+      return false;
+    }
+    function devCoreMaxPitchM(zone, baseline = false) {
+      return !baseline && devCoreUsesHousingGap(zone) ? DEV_CORE_SPEC.housingMaxPitchM : DEV_CORE_SPEC.maxPitchM;
+    }
+    function devCoreCornerClearM(zone, baseline = false) {
+      return !baseline && devCoreUsesHousingGap(zone) ? DEV_CORE_SPEC.housingCornerClearM : DEV_CORE_SPEC.cornerClearM;
+    }
     function devCoreSpanAxes(a, b, maxPitch = DEV_CORE_SPEC.maxPitchM) {
       const span = b - a;
       if (Math.abs(span) < 1e-4) return [a];
@@ -11637,34 +11945,56 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       for (let i = 0; i <= nSeg; i++) out.push(a + (span * i) / nSeg);
       return out;
     }
-    function devCoreOpeningAxes(centerZ, span, clear = 0.095) {
-      const a = centerZ - span / 2 + clear;
-      const b = centerZ + span / 2 - clear;
-      return devCoreSpanAxes(a, b, DEV_CORE_SPEC.maxPitchM);
+    function devCoreOpeningAxes(centerZ, span, clear = null, maxPitch = null) {
+      const effMax = maxPitch ?? devCoreMaxPitchM('leftOpening');
+      if (effMax >= 0.200) {
+        // [§202] 좌·우 석재기둥~지주 및 지주~지주 전 구간 동일 균등 분할 (1,850/8 = 231.25mm ≤ 250mm · 수학적 최소 7본)
+        const nInt = Math.max(2, Math.ceil(span / effMax - 1e-9));
+        const z0 = centerZ - span / 2;
+        const out = [];
+        for (let i = 1; i < nInt; i++) out.push(z0 + (span * i) / nInt);
+        return out;
+      }
+      const effClr = clear ?? 0.095;
+      const a = centerZ - span / 2 + effClr;
+      const b = centerZ + span / 2 - effClr;
+      return devCoreSpanAxes(a, b, effMax);
     }
-    function devCoreRampPosts(N, R, T) {
-      const clear = Math.min(DEV_CORE_SPEC.cornerClearM, T * 0.22);
+    function devCoreRampPosts(N, R, T, maxPitch = null, cornerClear = null) {
+      const effMax = maxPitch ?? devCoreMaxPitchM('ramp');
+      const isWide = effMax >= 0.200;
+      const clear = cornerClear != null
+        ? Math.min(cornerClear, T * 0.25)
+        : Math.min(isWide ? 0.075 : DEV_CORE_SPEC.housingCornerClearM, T * (isWide ? 0.25 : 0.22));
       const pts = [];
-      // 하부 지면 (z: +0.5T -> +clear, 1단 챌면 z=0 에서 60mm 피양)
-      const gAxes = devCoreSpanAxes(0.5 * T, clear, DEV_CORE_SPEC.maxPitchM);
-      gAxes.forEach((z, j) => pts.push({ z, floorY: 0, descTag: '하부지면바닥', showStepDim: j === 0 }));
-      // 중간 계단 디딤판 1..N-1 (양단 챌면/계단코에서 각 60mm 피양)
+      // 하부 지면: 0.5T -> -clear 간격이 법령 상한 이내면 단일 종단 지주(+0.5T) 배치로 중복 근접 천공 방지
+      if (isWide && (0.5 * T + clear) <= effMax + 1e-9) {
+        pts.push({ z: 0.5 * T, floorY: 0, descTag: '하부지면바닥', showStepDim: true });
+      } else {
+        const gAxes = devCoreSpanAxes(0.5 * T, clear, effMax);
+        gAxes.forEach((z, j) => pts.push({ z, floorY: 0, descTag: '하부지면바닥', showStepDim: j === 0 }));
+      }
+      // 중간 계단 디딤판 1..N-1 (양단 챌면/계단코에서 각 clear 피양)
       for (let s = 1; s < N; s++) {
         const zFront = -(s - 1) * T - clear;
         const zBack = -s * T + clear;
-        const sAxes = devCoreSpanAxes(zFront, zBack, DEV_CORE_SPEC.maxPitchM);
+        const sAxes = devCoreSpanAxes(zFront, zBack, effMax);
         const midJ = Math.floor(sAxes.length / 2);
         sAxes.forEach((z, j) => pts.push({ z, floorY: s * R, descTag: s + '단디딤판', showStepDim: s === Math.ceil((N - 1) / 2) && j === midJ }));
       }
-      // 상부 포치 슬래브 (최상단 챌면에서 60mm 피양)
-      const tAxes = devCoreSpanAxes(-(N - 1) * T - clear, -(N - 0.5) * T, DEV_CORE_SPEC.maxPitchM);
-      tAxes.forEach((z, j) => pts.push({ z, floorY: N * R, descTag: '상부포치슬래브', showStepDim: j === tAxes.length - 1 }));
+      // 상부 포치 슬래브: 마지막 디딤판 지주 -> -(N-0.5)T 간격이 법령 상한 이내면 단일 종단 지주 배치
+      if (isWide && (0.5 * T + clear) <= effMax + 1e-9) {
+        pts.push({ z: -(N - 0.5) * T, floorY: N * R, descTag: '상부포치슬래브', showStepDim: true });
+      } else {
+        const tAxes = devCoreSpanAxes(-(N - 1) * T - clear, -(N - 0.5) * T, effMax);
+        tAxes.forEach((z, j) => pts.push({ z, floorY: N * R, descTag: '상부포치슬래브', showStepDim: j === tAxes.length - 1 }));
+      }
       return pts;
     }
     const STAGE_INFO_DEVCORE = STAGE_INFO_PREFAB.map((st, i) => {
       const titles = [
         '[방식 B-2 · 0단계] 착공 전 원형 보존 (개별 코어 미설치)',
-        '[방식 B-2 · 1단계] 단차·코너 피양 마킹(≥60mm) · 방수 보양',
+        '[방식 B-2 · 1단계] 단차·코너 피양 마킹(75~110mm) · 방수 보양',
         '[방식 B-2 · 2단계] 소구경 개별 습식코어(Ø40×100mm) 천공·청소',
         '[방식 B-2 · 3단계] 무가로대·빗살형(Ø34/Ø27.2) 선조립품 반입',
         '[방식 B-2 · 4단계] 개별 코어 수직재 일체 수직 근입',
@@ -11674,11 +12004,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       ];
       const descs = [
         '개별 코어(B-2) 난간 반입 전 원형 보존 상태입니다. 별도 주지주나 중·하단 가로대 없이 최소 시중규격(Ø34/Ø27.2) 개별 습식코어 공법으로 시공할 준비 단계입니다.',
-        '계단 코·단차·90° 코너·기둥에서 최소 60~95mm 이격해 스폴링(모서리 깨짐)을 피양하고, 순안목 ≤100mm(중심 ≤120mm) 간격으로 개별 코어 위치를 먹매김합니다.',
+        '계단 코·단차·90° 코너·기둥에서 75~110mm 이격해 스폴링(모서리 깨짐)을 피양하고, 산안규칙 제13조 중간대 생략 최대 기준(중심 ≤250mm, 주택기준 전환 시 순안목 ≤100mm)으로 개별 코어 위치를 먹매김합니다.',
         '상단 급수통·펌프와 소구경 Ø40×100mm 습식 다이아몬드 코어 비트로 각 수직재 위치를 무진동 천공하고, 원형 폐코어를 인출한 뒤 핸드 청소기로 내부 분진을 회수합니다.',
         '공장에서 상부 손잡이(STS304 Ø34.0×1.5T)와 개별 코어 수직재(Ø27.2×1.5T)를 정밀 TIG 선용접한 무가로대(중간대·하부횡대 생략) 일체형 난간을 반입합니다.',
         '준비된 소구경 코어 홀(Ø40×100mm)에 무가로대 일체형 수직재 하단 매립부를 동시에 수직 근입합니다. 현장 화기 작업이 전혀 없는 무용접 공법입니다.',
-        '레이저 수평계로 상부 손잡이 높이 및 수직재 정렬을 확인하고 임시 쐐기로 고정합니다. 중심 간격 ≤120mm로 산안법 25cm 이하 중간대 생략 예외를 충족합니다.',
+        '레이저 수평계로 상부 손잡이 높이 및 수직재 정렬을 확인하고 임시 쐐기로 고정합니다. 전 경간 중심 간격 ≤250mm(25cm)로 산안규칙 제13조 제2호 단서(중간대 생략 예외)를 충족합니다.',
         '개별 수직재(Ø27.2)와 소구경 코어(Ø40) 사이 12.8mm 환형 공극에 60MPa 초속경 무수축 그라우트를 아래에서 위로 충진합니다.',
         '소형 원형 로제트(Ø54mm)를 밀착시키고 둘레를 비오염 실리콘으로 코킹 마감한 뒤 폐코어와 보양재를 반출합니다.'
       ];
@@ -12392,42 +12722,34 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         metalness: 0.28,
         roughness: 0.26
       }),
-      // 실사 STS304(#800 경면 버핑) 고대비 PBR MeshPhysicalMaterial
-      stsMain: new THREE.MeshPhysicalMaterial({
+      // [§201] 실사 STS304(#800 경면 버핑) 고대비 PBR MeshStandardMaterial (고비용 clearcoat 셰이더 컴파일 제거 · 금속 반사 동일 보존)
+      stsMain: new THREE.MeshStandardMaterial({
         color: 0x8a929b,
         metalness: 0.96,
+        roughness: 0.16,
+        envMap: envMapTex,
+        envMapIntensity: 1.20
+      }),
+      stsSub: new THREE.MeshStandardMaterial({
+        color: 0x858d96,
+        metalness: 0.95,
         roughness: 0.18,
-        clearcoat: 0.25,
-        clearcoatRoughness: 0.08,
         envMap: envMapTex,
         envMapIntensity: 1.15
       }),
-      stsSub: new THREE.MeshPhysicalMaterial({
-        color: 0x858d96,
-        metalness: 0.95,
-        roughness: 0.20,
-        clearcoat: 0.20,
-        clearcoatRoughness: 0.08,
-        envMap: envMapTex,
-        envMapIntensity: 1.10
-      }),
-      stsWeldBead: new THREE.MeshPhysicalMaterial({
+      stsWeldBead: new THREE.MeshStandardMaterial({
         color: 0x6e757d,
         metalness: 0.88,
-        roughness: 0.32,
-        clearcoat: 0.10,
-        clearcoatRoughness: 0.15,
+        roughness: 0.30,
         envMap: envMapTex,
-        envMapIntensity: 0.90
+        envMapIntensity: 0.92
       }),
-      stsRosette: new THREE.MeshPhysicalMaterial({
+      stsRosette: new THREE.MeshStandardMaterial({
         color: 0xa4acb5,
         metalness: 0.98,
         roughness: 0.08,
-        clearcoat: 0.50,
-        clearcoatRoughness: 0.04,
         envMap: envMapTex,
-        envMapIntensity: 1.35
+        envMapIntensity: 1.40
       }),
       coreDrillBody: new THREE.MeshStandardMaterial({color:0xe74821,roughness:.35,metalness:.18}),
       toolBlack: new THREE.MeshStandardMaterial({color:0x161c23,roughness:.37,metalness:.40}),
@@ -12483,13 +12805,13 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         metalness: 0.04,
         side: THREE.FrontSide
       }),
-      glassDoor: new THREE.MeshPhysicalMaterial({
-        color: 0x0284c7,
-        metalness: 0.1,
-        roughness: 0.1,
-        transmission: 0.75,
+      glassDoor: new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        metalness: 0.18,
+        roughness: 0.08,
         transparent: true,
-        opacity: 0.7
+        opacity: 0.42,
+        depthWrite: false
       }),
       weldSpark: new THREE.MeshBasicMaterial({color:0x073cbb,toneMapped:false}),
       weldArcLine: new THREE.LineBasicMaterial({color:0x073cbb,toneMapped:false}),
@@ -12535,16 +12857,14 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
     }
 
     function createGlossyStainlessMaterial(color = 0xe6ecf2, metalness = 0.52) {
-      const material = new THREE.MeshPhysicalMaterial({
+      const material = new THREE.MeshStandardMaterial({
         color,
-        metalness,
-        roughness: 0.20,
-        clearcoat: 0.65,
-        clearcoatRoughness: 0.08,
+        metalness: Math.min(0.92, metalness + 0.14),
+        roughness: 0.16,
         emissive: 0x262c32,
         emissiveIntensity: 0.28,
         envMap: envMapTex,
-        envMapIntensity: 1.20
+        envMapIntensity: 1.32
       });
       material.color.convertSRGBToLinear();
       material.emissive.convertSRGBToLinear();
@@ -19940,9 +20260,23 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const topDyAt=()=>0;
       const botRelAt=()=>-drop+.11;
       if(isDevCore){
-        const clr=DEV_CORE_SPEC.cornerClearM;
-        const seg1=devCoreSpanAxes(clr, flat-clr, DEV_CORE_SPEC.maxPitchM);
-        const seg2=devCoreSpanAxes(flat+clr, pitch-clr, DEV_CORE_SPEC.maxPitchM);
+        const isHouse=devCoreUsesHousingGap('indoor');
+        const clr=devCoreCornerClearM('indoor');
+        const maxP=devCoreMaxPitchM('indoor');
+        let seg1, seg2;
+        if(!isHouse && maxP>=0.200){
+          // [§202] 90° 타일 코너 ±170mm 피양(대각 240.4mm ≤ 250mm) + 양 구간 최소 수량(4+4=8본 · 245~246.7mm)
+          const cClr=Math.min(0.170, Math.floor((maxP/Math.SQRT2)*1000)/1000);
+          const n1=Math.max(1, Math.ceil(Math.max(0.1, flat-cClr-0.210)/maxP - 1e-9));
+          const s1Start=Math.max(0.110, flat-cClr-n1*(maxP-0.0033));
+          const n2=Math.max(1, Math.ceil(Math.max(0.1, run-cClr-0.160)/maxP - 1e-9));
+          const s2End=Math.min(pitch-0.110, flat+cClr+n2*(maxP-0.005));
+          seg1=devCoreSpanAxes(s1Start, flat-cClr, maxP);
+          seg2=devCoreSpanAxes(flat+cClr, s2End, maxP);
+        }else{
+          seg1=devCoreSpanAxes(clr, flat-clr, maxP);
+          seg2=devCoreSpanAxes(flat+clr, pitch-clr, maxP);
+        }
         const posts=indoorSurveyStations(methodKey,[...seg1,...seg2],flat,pitch,true).map(t=>({z:t,dy:-drop,topDy:0,postH:height-radius+drop}));
         const bays=[], spans=[];
         for(let i=1;i<posts.length;i++){
@@ -20001,25 +20335,53 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       const drop=left?e.l2TopY-e.loWallTop:0, split=e.l1BackZ;
       const height=zone.spec.railHeight/1000;
       const slopeA=split-.128, slopeB=split+.128;
-      let a=isDevCore?(g.centerZ-g.len/2+.090):(g.centerZ-g.len/2+.11);
-      let b=isDevCore?(g.centerZ+g.len/2-.090):(g.centerZ+g.len/2-.11);
+      const isHouse=isDevCore&&devCoreUsesHousingGap(zone.id);
+      const devEndClr=isDevCore?(isHouse?0.090:DEV_CORE_SPEC.cornerClearM):0.11;
+      let a=g.centerZ-g.len/2+devEndClr;
+      let b=g.centerZ+g.len/2-devEndClr;
       const existZ=left?e.midLandZ0-.150:a;
       const flushZ=left?existZ+.022+.004:a;
       if(isDevCore){
-        const clr=DEV_CORE_SPEC.cornerClearM;
-        let rawPosts;
+        const clr=devCoreCornerClearM(zone.id);
+        const maxP=devCoreMaxPitchM(zone.id);
+        let rawPosts, endExt=0.050;
         if(left){
           const stepCurbDy=(e.stepCurbTopY??((e.existTopCenterY??(e.l2TopY+0.90))-0.90))-e.loWallTop;
-          rawPosts=[
-            {z:e.midLandZ0-clr,dy:stepCurbDy},
-            ...devCoreSpanAxes(e.midLandZ0+clr,split-clr,DEV_CORE_SPEC.maxPitchM).map(z=>({z,dy:drop})),
-            ...devCoreSpanAxes(split+clr,b,DEV_CORE_SPEC.maxPitchM).map(z=>({z,dy:0}))
-          ];
+          if(!isHouse && maxP>=0.200){
+            // [§202] 구역④ 수학적 최소 8본(240~245mm 균등): 단차·코너 85~160mm, 전면단부 170mm 피양 + 손잡이 B-1 동등 끝단(endExt 110mm)
+            const frontEnd=e.l1FrontZ-0.170;
+            rawPosts=[
+              {z:e.midLandZ0-0.085,dy:stepCurbDy},
+              ...devCoreSpanAxes(e.midLandZ0+0.160,split-0.160,maxP).map(z=>({z,dy:drop})),
+              ...devCoreSpanAxes(split+0.085,frontEnd,maxP).map(z=>({z,dy:0}))
+            ];
+            b=frontEnd;
+            endExt=0.110;
+          }else{
+            const stepClr=Math.min(clr,0.085);
+            rawPosts=[
+              {z:e.midLandZ0-stepClr,dy:stepCurbDy},
+              ...devCoreSpanAxes(e.midLandZ0+clr,split-clr,maxP).map(z=>({z,dy:drop})),
+              ...devCoreSpanAxes(split+clr,b,maxP).map(z=>({z,dy:0}))
+            ];
+          }
+        }else if(!isHouse && maxP>=0.200 && zone.id==='rightOpening'){
+          // [§202] 구역③ 우측 개구부 수학적 최소 2본: 사선벽·우수관·전면기둥 3등분 균등 피양(213.7mm ≤ 250mm) + 손잡이 B-1 동등 커버
+          const nInt=Math.max(2,Math.ceil(g.len/maxP-1e-9));
+          const z0=g.centerZ-g.len/2;
+          rawPosts=[];
+          for(let i=1;i<nInt;i++)rawPosts.push({z:z0+(g.len*i)/nInt,dy:0});
+          endExt=Math.max(0.050,Math.min(0.150,+((rawPosts[0].z-z0)-0.060).toFixed(4)));
+        }else if(!isHouse && maxP>=0.200 && zone.id==='stairRight'){
+          // [§202] 구역⑤ 우측 계단 수학적 최소 3본(245.0mm 균등): 후면 외벽·전면 단부 각 170mm 피양(구역④ 전면지주와 동일 Z축 정렬) + 손잡이 B-1 동등(710mm)
+          const rClr=Math.max(0.110,Math.min(0.170,(g.len-2*(maxP-0.005))/2));
+          rawPosts=devCoreSpanAxes(g.centerZ-g.len/2+rClr,g.centerZ+g.len/2-rClr,maxP).map(z=>({z,dy:0}));
+          endExt=Math.max(0.050,Math.min(0.110,+(rClr-0.060).toFixed(4)));
         }else{
-          rawPosts=devCoreSpanAxes(a,b,DEV_CORE_SPEC.maxPitchM).map(z=>({z,dy:0}));
+          rawPosts=devCoreSpanAxes(a,b,maxP).map(z=>({z,dy:0}));
         }
         rawPosts=curbSurveyStations(zone.id,methodKey,rawPosts,{...g,split},left);
-        if(!left){a=rawPosts[0].z;b=rawPosts.at(-1).z;}
+        if(!left){a=rawPosts[0].z;b=rawPosts.at(-1).z;}else{b=rawPosts.at(-1).z;}
         const existTopOuterRel=(left&&e.existTopOuterY!=null)?(e.existTopOuterY-e.loWallTop):(drop+height);
         let topStartOuterRel=left?Math.max(existTopOuterRel,height+drop):height;
         const topEndOuterRel=height;
@@ -20051,10 +20413,10 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         const middleRail={spans,maxSpan,omit:true,levels:[]};
         const endClearOpeningMm=left?+Math.max(0,((rawPosts[0].z-existZ)-.022-postDia/2000)*1000).toFixed(1):0;
         const runs=left?[{a:rawPosts[0].z,b:split,dy:drop},{a:split,b,dy:0}]:[{a,b,dy:0}];
-        const hand=left?(Math.hypot(b-flushZ,slope*(b-flushZ))+.05):(b-a+.10);
+        const hand=left?(Math.hypot(b-flushZ,slope*(b-flushZ))+endExt):(b-a+2*endExt);
         const postTotalLen=anchor=>posts.reduce((s,p)=>s+p.postH+(anchor?-.008:coreDepthM),0);
         return {
-          ...g,isDevCore:true,topRailDia,postDia,a:rawPosts[0].z,b,drop,split,slope,slopeDeg:Math.atan(slope)*180/Math.PI,
+          ...g,isDevCore:true,endExt,topRailDia,postDia,a:rawPosts[0].z,b,drop,split,slope,slopeDeg:Math.atan(slope)*180/Math.PI,
           slopeA,slopeB,existZ,flushZ,endGapMm:left?4:0,endClearOpeningMm,sloped:left,
           topDyAt,botRelAt,posts,postHeightsMm,minPostHeightMm:Math.min(...postHeightsMm),maxPostHeightMm:Math.max(...postHeightsMm),
           existSlopeDeg:e.existSlopeDeg||31.8,bars:[],bays,runs,lowerSegs:[],lowerLen:0,midSegLen:0,midLen:0,
@@ -20160,10 +20522,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           add(top,new THREE.SphereGeometry(d/2,18,12),main,t===g.flat?'코너':'끝마개',topY+g.topDyAt(t),t);
       }else
       if(g.sloped){
+        const ext=g.endExt??.05;
         const pStart=new THREE.Vector3(x,upper+g.topDyAt(g.flushZ),g.flushZ);
         const pB=new THREE.Vector3(x,upper+g.topDyAt(g.b),g.b);
         const dir=pB.clone().sub(pStart).normalize();
-        const extB=pB.clone().addScaledVector(dir,.05);
+        const extB=pB.clone().addScaledVector(dir,ext);
         seg(top,handD,pStart.y,pStart.z,extB.y,extB.z,main,'손잡이');
         for(const [pt,sign] of [[pStart,-1],[extB,1]]){
           const cap=add(top,new THREE.SphereGeometry(handD/2,24,14),main,'끝마개',pt.y,pt.z);
@@ -20188,19 +20551,20 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           }
         }
       }else{
+        const ext=g.endExt??.05;
         const pipe=(group,d,y,a,b,mat,name)=>{
           const geom=new THREE.CylinderGeometry(d/2,d/2,b-a,d>.03?36:20);
           geom.rotateX(Math.PI/2);
           add(group,geom,mat,name,y,(a+b)/2);
         };
         for(const r of g.runs){
-          pipe(top,handD,upper+r.dy,r.a-(r.a===g.a?.05:0),r.b+(r.b===g.b?.05:0),main,'손잡이');
+          pipe(top,handD,upper+r.dy,r.a-(r.a===g.a?ext:0),r.b+(r.b===g.b?ext:0),main,'손잡이');
           if(!isDevCore){
             pipe(lower,barD,base+r.dy+.110,r.a,r.b,sub,'하부 횡대');
             for(const mid of g.middle)pipe(lower,middleRailDiameter/1000,base+r.dy+mid,r.a,r.b,sub,'중간 난간대');
           }
         }
-        for(const [z,y] of [[g.a-.05,upper+g.drop],[g.b+.05,upper]]){
+        for(const [z,y] of [[g.a-ext,upper+g.drop],[g.b+ext,upper]]){
           add(top,new THREE.SphereGeometry(handD/2,24,14),main,'끝마개',y,z).scale.z=.5;
         }
       }
@@ -21581,7 +21945,10 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           },
           getTitle: () => {
             const m = readMetrics();
-            const ok = m.balusterClearOpeningMm <= 100 ? '≤100mm 적합' : '>100mm 보완';
+            const isHouse = typeof resolveZoneSelectedLaw === 'function' && resolveZoneSelectedLaw(z)?.key === 'housing';
+            const ok = (m.isDevCore && !isHouse)
+              ? (m.maxPostSpanMm <= 250 + 1e-6 ? '중심 ≤250mm 적합' : '>250mm 보완')
+              : (m.balusterClearOpeningMm <= 100 ? '≤100mm 적합' : '>100mm 보완');
             if(indoor)return `[⑥ ${m.isDevCore?'개별코어 수직재':'간살'} 상부 폭] 순안목 ${fmtMm(m.balusterClearOpeningMm)} mm (${ok})`;
             return `[${m.zoneTitle} ${m.isDevCore?'개별코어 수직재':'간살'} 상부 폭] 순안목 ${fmtMm(m.balusterClearOpeningMm)}mm (${ok})`;
           },
@@ -21849,9 +22216,20 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       }
     }
 
-    function rebuildDOMLabels(){
+    let domLabelsDirty=false;
+    function _any3DLabelEnabled(){
+      const isInsp=!!zoneSection||isInspectionActive();
+      return Boolean(state.showLabels||state.showWidthDims||state.showLengthDims||state.showSpanDims||state.showMarkers||(isInsp&&state.showStrataLabels));
+    }
+    function rebuildDOMLabels(forceNow=false){
       annotationPass++;invalidateLabelLayoutCache();
       queueKeyPlanPaint();
+      if(!forceNow&&!_any3DLabelEnabled()){
+        domLabelsDirty=true;
+        if(labelsContainer.__lastDisp!=='none'){labelsContainer.style.display='none';labelsContainer.__lastDisp='none';}
+        return;
+      }
+      domLabelsDirty=false;
       enrichZoneAnnotationsAndSync();
       visibleRailAnnotations=active3DLabels.filter(item=>(item.openingSide==='indoor')===reviewingRail);
       if(annotationDrag){controls.enabled=annotationDrag.controlsEnabled;annotationDrag=null;}
@@ -22038,6 +22416,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         labelsContainer.__lastDisp = _nextDisp;
       }
       if (!show) return;
+      if (domLabelsDirty) rebuildDOMLabels(true);
       const width = viewportWidth || viewportContainer.clientWidth, height = viewportHeight || viewportContainer.clientHeight;
       let topInset = 8;
       if (isInspection) {
@@ -23037,13 +23416,14 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
       let clearSpan = T - D_post;
       let clearBalusterGap = Number(balusterOpeningMm(T,D_post,D_sub,B_cnt).toFixed(1));
+      let devMaxSpanMm = T;
       if (isDevCore) {
         const dPts = devCoreRampPosts(N, R / 1000, T / 1000);
         const spans = [];
         for (let i = 1; i < dPts.length; i++) spans.push(Math.abs(dPts[i].z - dPts[i - 1].z) * 1000);
-        const maxSp = spans.length ? Math.max(...spans) : 120;
-        clearSpan = maxSp - D_post;
-        clearBalusterGap = Number(Math.max(0, maxSp - D_post).toFixed(1));
+        devMaxSpanMm = spans.length ? Math.max(...spans) : 225;
+        clearSpan = devMaxSpanMm - D_post;
+        clearBalusterGap = Number(Math.max(0, devMaxSpanMm - D_post).toFixed(1));
       }
 
       // 코어 타공 여유 폭
@@ -23073,10 +23453,15 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           warn: false
         },
         {
-          name: "경간별 수직 간살 및 순수 안목",
-          rule: "해당 주택단지의 간살 순수 안목 100 mm 기준과 비교합니다.", links:["housing"],
-          val: `경간 ${T} mm · 간살 ${B_cnt}개 · 최대 안목 ${clearBalusterGap} mm`,
-          ok: clearBalusterGap <= 100,
+          name: isDevCore ? "개별코어 수직재 간격 및 순안목" : "경간별 수직 간살 및 순수 안목",
+          rule: (isDevCore && !devCoreUsesHousingGap('ramp'))
+            ? "산안규칙 제13조 제2호 단서(기둥 중심 ≤250 mm 시 중간대 생략) 기준과 비교합니다."
+            : "해당 주택단지의 간살 순수 안목 100 mm 기준과 비교합니다.",
+          links: (isDevCore && !devCoreUsesHousingGap('ramp')) ? ["safety"] : ["housing"],
+          val: isDevCore
+            ? `최대 중심 ${devMaxSpanMm.toFixed(1)} mm · 순안목 ${clearBalusterGap} mm (무가로대)`
+            : `경간 ${T} mm · 간살 ${B_cnt}개 · 최대 안목 ${clearBalusterGap} mm`,
+          ok: (isDevCore && !devCoreUsesHousingGap('ramp')) ? devMaxSpanMm <= 250 + 1e-6 : clearBalusterGap <= 100,
           warn: false
         },
         {
@@ -28037,6 +28422,8 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       state.stoneTextureStrength=Number(document.getElementById('stoneTextureStrength').value);
       const temp=createExteriorStoneTexture(state.stoneTextureStrength);
       exteriorStoneTexture.image=temp.image;exteriorStoneTexture.needsUpdate=true;temp.dispose();
+      if(exteriorStoneTexture.userData)delete exteriorStoneTexture.userData._cpuBackup;
+      if(typeof snapshotCanvasTextureBackups==='function')snapshotCanvasTextureBackups(false);
       materials.exteriorStone.color.setRGB(.82*state.stoneBrightness/100,.82*state.stoneBrightness/100,.82*state.stoneBrightness/100);
       materials.exteriorStone.bumpScale=.0012*state.stoneTextureStrength/100;
       if(materials.exteriorStoneHonedTop){
@@ -28444,7 +28831,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         window.alert('설계 초기화를 저장할 수 없습니다. 브라우저 저장소와 모델 상태를 확인하세요.');
         return;
       }
-      Object.assign(state, DEFAULTS);
+      const _prevAuthReset = authorizedDesignFields;
+      authorizedDesignFields = new Set(protectedBuildingKeys);
+      try { Object.assign(state, DEFAULTS); } finally { authorizedDesignFields = _prevAuthReset; }
       for(const z of Object.values(curbs)){
         Object.assign(z.spec,{railEnabled:true,railPlaying4D:false,railProgress4D:0});
         z.extras.clear();
@@ -29479,6 +29868,11 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
           coreDia=highSpec?highSpec.coreHoleDia:DEV_CORE_SPEC.coreHoleDia;
           coreDepth=highSpec?highSpec.coreHoleDepth:DEV_CORE_SPEC.coreHoleDepth;
           const axes=leftSurveyStations(method,leftSimRefs.curbCenterZ||0,span,values.leftPostCount,baseline);
+          if(!values.leftWallMount&&axes.length>=2){
+            const cZ=leftSimRefs.curbCenterZ||0;
+            const zS=Math.max(cZ-span/2+.015,axes[0]-.095), zE=Math.min(cZ+span/2-.015,axes.at(-1)+.095);
+            railLength=Math.max(0.2,zE-zS);
+          }
           posts=axes.length;
           postPositions=axes.map(z=>({z}));
           parts=[
@@ -29575,14 +29969,16 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         const curbLengthMm = Math.round(g.len * 1000);
         const totalHandrailLenMm = Math.round(g.hand * 1000);
         const lowerRailLenMm = Math.round(g.lowerLen * 1000);
-        const terminalUpperMm = g.sloped ? Math.round((g.a - g.flushZ) * 1000) : 50;
-        const terminalLowerMm = 50;
+        const extMm = Math.round((g.endExt ?? 0.05) * 1000);
+        const terminalUpperMm = g.sloped ? Math.round((g.a - g.flushZ) * 1000) : extMm;
+        const terminalLowerMm = extMm;
+        const endClrMm = !curb.indoor && g.posts.length ? Math.round(Math.min(g.posts[0].z - (g.centerZ - g.len/2), (g.centerZ + g.len/2) - g.posts.at(-1).z) * 1000) : Math.round(devCoreCornerClearM(safeZone) * 1000);
         const terminalSummary = isDevCore
           ? (g.sloped
-            ? `B-2 단차·코너 60mm 피양 · 상단 기존난간 4mm 밀착(안목 ${g.endClearOpeningMm}mm) · 소구경코어 ${q.n}공 · 측벽 연단여유 70mm`
+            ? `B-2 단차·단부 최소수량 피양(전면 ${Math.round((g.centerZ+g.len/2-g.b)*1000)}mm) · 상단 기존난간 4mm 밀착(안목 ${g.endClearOpeningMm}mm) · 소구경코어 ${q.n}공 · 측벽 연단여유 70mm`
             : curb.indoor
-              ? `B-2 ㄱ자 0° 수평 · 90° 코너 ±60mm 피양 · 개별코어 수직재 ${q.n}본(무가로대) · 양단 50mm`
-              : `B-2 단부 90mm 피양 · 개별코어 수직재 ${q.n}본(Ø${postDia}) · 무가로대 · ${curb.stair ? '측벽 연단여유 70mm' : '석재턱 폭 ' + curbWidthMm + 'mm'}`)
+              ? `B-2 ㄱ자 0° 수평 · 90° 코너 최소수량 피양 · 개별코어 수직재 ${q.n}본(무가로대) · 양단 50mm`
+              : `B-2 양단 구조물 ${endClrMm}mm 피양(손잡이 연장 ${extMm}mm) · 개별코어 수직재 ${q.n}본(Ø${postDia}) · 무가로대 · ${curb.stair ? '측벽 연단여유 70mm' : '석재턱 폭 ' + curbWidthMm + 'mm'}`)
           : (g.sloped
             ? `상단 기존난간 4mm 밀착(연장 ${terminalUpperMm}mm·보조간살 안목 ${g.endClearOpeningMm}mm) · 하단 돌출 ${terminalLowerMm}mm · 측벽 폭 ${curbWidthMm}mm`
             : curb.indoor?'ㄱ자 0° 완전 수평 · 하부 바닥 통일 정착 3개소 · 90° 직각 접합 · 양단 50 mm':`${curb.stair ? '측벽' : '석재턱'} 폭 ${curbWidthMm}mm · 상·하단부 돌출 각 ${terminalUpperMm}mm (지주~단부 각 110mm)`);
@@ -29654,8 +30050,9 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         slopeDeg = +(Math.atan2(state.riserHeight, state.treadDepth) * 180 / Math.PI).toFixed(1);
         terminalUpperMm = Math.round(state.extensionLength || 0);
         terminalLowerMm = Math.round(state.extensionLength || 0);
+        const rampClrMm = Math.round((devCoreUsesHousingGap('ramp') ? DEV_CORE_SPEC.housingCornerClearM : Math.min(0.075, (state.treadDepth / 1000) * 0.25)) * 1000);
         terminalSummary = isDevCore
-          ? `B-2 계단코·챌면 60mm 피양 · 개별코어 수직재 ${tk.posts}본(무가로대) · 양단 수평연장 각 ${terminalUpperMm}mm`
+          ? `B-2 계단코·챌면 ${rampClrMm}mm 피양 · 개별코어 수직재 ${tk.posts}본(무가로대) · 양단 수평연장 각 ${terminalUpperMm}mm`
           : `하단 수평 연장 ${terminalLowerMm}mm · 상단 수평 연장 ${terminalUpperMm}mm (양단 밀폐 캡 · 연장 합계 ${terminalUpperMm + terminalLowerMm}mm)`;
       } else {
         const curbSpec = simRefs.leftPorchCurb?.userData?.curbSpec;
@@ -29666,7 +30063,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         terminalUpperMm = state.leftWallMount ? endCenterMm : isDevCore?80:95;
         terminalLowerMm = state.leftWallMount ? endCenterMm : isDevCore?80:95;
         terminalSummary = isDevCore
-          ? `B-2 기둥 95mm 피양 · 개별코어 수직재 ${tk.posts}본(무가로대) · 상부 벽체 플랜지 ${state.leftWallMount ? '2EA' : '미사용'} (벽면 순안목 ${terminalEndOpeningMm}mm)`
+          ? `B-2 기둥 ${endCenterMm}mm 균등 피양 · 개별코어 수직재 ${tk.posts}본(무가로대) · 상부 벽체 플랜지 ${state.leftWallMount ? '2EA' : '미사용'} (벽면 순안목 ${terminalEndOpeningMm}mm)`
           : (state.leftWallMount
             ? `석재턱 폭 ${curbWidthMm}mm · 상·하단 벽체 플랜지 4개 (지주~벽체 중심 ${endCenterMm}mm · 순안목 ${terminalEndOpeningMm}mm)`
             : `석재턱 폭 ${curbWidthMm}mm · 상·하단부 돌출 각 95mm 밀폐 캡 마감 (개구부 전체 ${curbLengthMm}mm)`);
@@ -29717,18 +30114,24 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       let totalCuts=0,totalNetLen=0,totalNetKg=0,totalKerfLen=0,totalKerfKg=0;
       let totalAllow10Len=0,totalAllow10Kg=0,totalOrderBars=0,totalPurchaseLen=0,totalPurchaseKg=0;
       let totalOffcutLen=0,totalStockExtraLen=0,totalStockExtraKg=0;
+      const _barMaxMm=STS_STOCK_BAR_M*1000;
       for(const grp of bySpec.values()){
-        const cutsDesc=[...grp.cuts].sort((a,b)=>b-a);
+        const cutsDesc=grp.cuts;
+        cutsDesc.sort((a,b)=>b-a);
         const bars=[];
-        let oversize=0;
-        for(const mm of cutsDesc){
+        let oversize=0, netMm=0;
+        for(let ci=0;ci<cutsDesc.length;ci++){
+          const mm=cutsDesc[ci];
+          netMm+=mm;
           const req=mm+STS_KERF_MM;
-          if(req>STS_STOCK_BAR_M*1000){oversize++;continue;}
-          const idx=bars.findIndex(left=>left>=req);
-          if(idx<0)bars.push(STS_STOCK_BAR_M*1000-req);
-          else bars[idx]-=req;
+          if(req>_barMaxMm){oversize++;continue;}
+          let placed=false;
+          for(let bi=0;bi<bars.length;bi++){
+            if(bars[bi]>=req){bars[bi]-=req;placed=true;break;}
+          }
+          if(!placed)bars.push(_barMaxMm-req);
         }
-        const netLen=cutsDesc.reduce((s,mm)=>s+mm,0)/1000;
+        const netLen=netMm/1000;
         const kerfLen=(cutsDesc.length*STS_KERF_MM)/1000;
         const allow10Len=netLen*STS_ALLOWANCE_RATE;
         const netBars=bars.length;
@@ -36019,7 +36422,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       })));
       if(new Set(tasks.map(t=>t.key)).size!==tasks.length)throw new Error('중복 도면 조회 키');
       const assets=[];
-      const batchSize=matchMedia('(max-width:640px)').matches?2:4;
+      const batchSize=matchMedia('(max-width:640px)').matches?2:8;
       for(let i=0;i<tasks.length;i+=batchSize){
         const slice=tasks.slice(i,i+batchSize);
         assets.push(...await Promise.all(slice.map(async({svg,...asset})=>({
@@ -37574,7 +37977,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
 
       panel.classList.toggle('hide-drawings', !lawMasterShowDrawings);
       const visibleItems = lawMasterFilterCriticalOnly
-        ? snap.items.filter(it => it.law.criticalCount > 0 || it.zm.balusterClearOpeningMm > 100)
+        ? snap.items.filter(it => it.law.criticalCount > 0 || (it.law.selectedLaw.key==='housing' && it.zm.balusterClearOpeningMm > 100))
         : snap.items;
 
       const tbody = document.getElementById('lawMasterBody');
@@ -48484,7 +48887,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       return validStationShift(offsets,points,minimum,limits)?points.map((p,i)=>p+offsets[i]/1000):points;
     }
     function rampSurveyStations(method,n,r,t,base=false){
-      const pts=METHOD_CONFIG[method].devCore?devCoreRampPosts(n,r,t):Array.from({length:n+1},(_,i)=>({
+      const pts=METHOD_CONFIG[method].devCore?devCoreRampPosts(n,r,t,devCoreMaxPitchM('ramp',base)):Array.from({length:n+1},(_,i)=>({
         z:rampPostAxis(i,t),floorY:i*r,descTag:i===0?'하부지면바닥':i===n?'상부포치슬래브':i+'단디딤판',showStepDim:true
       }));
       const z=pts.map(p=>p.z);
@@ -48498,7 +48901,7 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
       return pts.map((p,i)=>({...p,z:moved[i]}));
     }
     function leftSurveyStations(method,center,span,count,base=false){
-      const pts=METHOD_CONFIG[method].devCore?devCoreOpeningAxes(center,span,.095):Array.from({length:count},(_,i)=>openingPostAxis(center,span,i,count));
+      const pts=METHOD_CONFIG[method].devCore?devCoreOpeningAxes(center,span,(!base&&devCoreUsesHousingGap('leftOpening'))?.095:DEV_CORE_SPEC.cornerClearM,devCoreMaxPitchM('leftOpening',base)):Array.from({length:count},(_,i)=>openingPostAxis(center,span,i,count));
       return surveyStations('leftOpening',method,pts,{base,minimum:METHOD_CONFIG[method].anchor?.120:METHOD_CONFIG[method].devCore?.045:.071,
         limits:(i,v)=>i>0&&i<pts.length-1||Math.abs(pts[i]-v)<1e-8});
     }
@@ -48776,7 +49179,8 @@ body:has(#hubDrawer:not([hidden])) :is(#screenBoardToolbar,#windowZoomHud){z-ind
         }
         const offset=THREE.MathUtils.clamp((sp.curb.spec.curbOffset||0)/1000,-Math.max(.02,g.w/2-.085),Math.max(.02,g.w/2-.085));
         posts=g.posts.map(p=>({x:g.centerX+offset,z:p.z,y:(sp.curb.stair?eastCheeks.loWallTop:(state.stepCount*state.riserHeight+state.leftCurbAboveLanding)/1000)+p.dy}));
-        rail=g.sloped?[[g.centerX,g.flushZ],[g.centerX,g.b+.05/Math.hypot(1,g.slope)]]:[[g.centerX,g.a-.05],[g.centerX,g.b+.05]];
+        const ext=g.endExt??.05;
+        rail=g.sloped?[[g.centerX,g.flushZ],[g.centerX,g.b+ext/Math.hypot(1,g.slope)]]:[[g.centerX,g.a-ext],[g.centerX,g.b+ext]];
       }
       const base=Math.min(...posts.map(p=>p.y));
       const toLocal=([x,z])=>[(z-origin[1])*1000,(x-origin[0])*1000];
@@ -50770,42 +51174,42 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
       leftOpening:{
         onsite:'좌측 석재턱과 양단 접속을 현장에서 맞추기 쉽습니다. 실외기 주변 보양과 화기작업 부담으로 우선안에서 제외합니다.',
         prefab:'[B-1 원안] 좌측 석재턱의 지주 위치와 양단 접속 치수를 먼저 실측해 선조립하면 실외기 주변 현장 화기작업을 줄일 수 있어 우선 채택합니다.',
-        devCore:'[B-2 개별안] 양단 석재기둥 95mm 피양(15공 Ø40×100 · 안목 91.4mm) + 무가로대·최소규격(Ø34/Ø27.2)으로 석재턱 코어 지름을 68→40mm로 줄여 석재 균열 위험을 최소화하고 실외기 주변 무화기 시공을 달성합니다.',
+        devCore:'[B-2 개별안] 양단 석재기둥 피양 + 법령 최대 허용 간격(산안법 ≤250mm · 주택 ≤100mm) 기반 소구경 코어(Ø40×100)와 무가로대·최소규격(Ø34/Ø27.2)으로 석재 균열 위험과 천공 밀도를 최소화합니다.',
         anchorWeld:'석재턱 가장자리에서 실제 콘크리트 모재의 두께와 4홀 정착을 확인해야 하며 실외기 쪽 불티 보양도 필요해 미채택합니다.',
         anchorAssembly:'석재턱 모서리와 양단 접속의 시공 여유, 베이스 지압과 체결 접근성을 확인할 때까지 미채택합니다.'
       },
       rightOpening:{
         onsite:'사선벽 쪽 끝부를 현장에서 보정하기 쉽습니다. 우수관 주변 보양과 화기작업 동선을 더 확보해야 하므로 우선안에서 제외합니다.',
         prefab:'[B-1 원안] 사선벽과 우수관 쪽 간섭을 실측해 지주 중심을 확정한 뒤 선조립하면 현장 작업을 줄일 수 있어 우선 채택합니다.',
-        devCore:'[B-2 개별안] 사선벽·우수관 단부 90mm 피양(5공 Ø40×100 · 안목 88.1mm) + 무가로대·최소규격으로 좁은 사선벽 연단 여유를 확보합니다.',
+        devCore:'[B-2 개별안] 사선벽·우수관 단부 피양 + 법령 최대 허용 간격 소구경 코어(Ø40×100)와 무가로대·최소규격으로 좁은 사선벽 연단 여유를 확보합니다.',
         anchorWeld:'사선벽 쪽에서 베이스와 4개 천공 위치의 연단거리 및 우수관 간섭을 확인해야 해 미채택합니다.',
         anchorAssembly:'사선벽 가까운 지주의 베이스 거치 면적과 우수관 인접 위치의 토크 공구 접근성을 확인할 때까지 미채택합니다.'
       },
       stairLeft:{
         onsite:'2단 단차와 사선 손잡이의 접속 오차를 현장에서 보정하기 쉽습니다. 기존 난간·디딤판 인접부의 용접과 마감 보양 부담으로 우선안에서 제외합니다.',
         prefab:'[B-1 원안] 단차와 기존 난간 접속부를 실측한 뒤 사선 구간을 선조립하면 표면 플레이트 간섭과 기존 난간 근처의 화기작업을 줄일 수 있어 우선 채택합니다.',
-        devCore:'[B-2 개별안] 180mm 협소 측벽의 단차 모서리(±60mm)·단부(90mm)를 피양해 16공 Ø40×100 소구경 코어로 연단여유를 56→70mm로 확대하고 복잡한 3절곡 하부횡대를 완전 제거합니다.',
+        devCore:'[B-2 개별안] 180mm 협소 측벽의 단차 모서리·단부를 넉넉히 피양하고 법령 최대 허용 간격(≤250mm) 소구경 코어(Ø40×100)로 천공 밀도와 모서리 파손 위험을 줄이며 복잡한 3절곡 하부횡대를 제거합니다.',
         anchorWeld:'단차가 있는 측벽과 단차 끝 지주에서 베이스 지압면 및 앵커 인장·전단에 대한 정착 여유를 확인할 때까지 미채택합니다.',
         anchorAssembly:'기존 난간에 밀착하는 단말과 계단 단차에서 연결부 공차·유격 및 체결 공간을 확보할 수 있는지 확인할 때까지 미채택합니다.'
       },
       stairRight:{
         onsite:'계단 아래쪽 끝 지주의 높이와 접속을 현장에서 보정 가능합니다. 디딤판 주변 화기작업 및 통행 통제 부담으로 우선안에서 제외합니다.',
         prefab:'[B-1 원안] 우측 계단 측벽의 끝 지주 위치와 디딤판 여유를 실측해 선조립하면 통행면 인접부의 플레이트와 현장 용접을 줄일 수 있어 우선 채택합니다.',
-        devCore:'[B-2 개별안] 폭 180mm 협소 측벽 단부 90mm 피양(7공 Ø40×100 · 안목 81.1mm)으로 좌·우 연단여유를 56→70mm로 확대하고 무가로대·최소규격으로 제작·배수성을 개선합니다.',
+        devCore:'[B-2 개별안] 폭 180mm 협소 측벽 단부를 110mm 피양하고 좌측 계단(④)과 조화된 법령 최대 허용 간격 소구경 코어(Ø40×100)로 좌·우 연단여유(56→70mm) 및 제작·배수성을 개선합니다.',
         anchorWeld:'우측 계단 측벽 끝 지주의 콘크리트 연단거리와 천공 후 디딤판 마감 균열 가능성 확인을 우선해 미채택합니다.',
         anchorAssembly:'우측 계단 측벽에서 플레이트·볼트 돌출이 통행을 방해하는지와 끝 지주 정착·조립 이음부를 확인할 때까지 미채택합니다.'
       },
       indoor:{
         onsite:'ㄱ자 모서리 접합과 실내 작업 구획을 현장에서 확인합니다.',
         prefab:'[B-1 원안] 0° 완전 수평 ㄱ자 2구간을 공장 선조립하는 원안입니다.',
-        devCore:'[B-2 개별안] 90° 타일 모서리를 ±60mm 피양(19공 Ø40×100 · 안목 83.4~90.3mm)하고 별도 Ø50.8 지주·중/하단 가로대 없이 슬림한 Ø34/Ø27.2 빗살형으로 실내 개방감과 제작 단순화를 극대화합니다.',
+        devCore:'[B-2 개별안] 90° 타일 모서리를 넉넉히 피양하고 법령 최대 허용 간격 소구경 코어(Ø40×100) 및 슬림한 Ø34/Ø27.2 무가로대 빗살형으로 실내 개방감과 제작 단순화를 극대화합니다.',
         anchorWeld:'착지부 마감과 정착면, 실내 용접 여건을 확인합니다.',
         anchorAssembly:'모서리 베이스와 경사로 통행 폭, 슬래브 상태를 확인합니다.'
       },
       combined:{
         onsite:'각 구역의 실측 오차를 현장에서 맞출 수 있습니다. 여러 구역의 화기작업과 통행 통제를 순차 관리해야 하므로 우선안에서 제외합니다.',
         prefab:'[B-1 원안] 6개 구역의 실측 치수에 맞춰 공장 제작을 묶고, 습식 코어 장비와 자재 절단을 공유해 현장 화기 없이 구역별로 조립할 수 있어 우선 채택합니다.',
-        devCore:'[B-2 개별안] 전 6개 구역을 시중 최소 2규격(Ø34.0×1.5T · Ø27.2×1.5T)으로 통일해 6m 정척 통합 네스팅 효율을 극대화하고, 별도 주지주·중/하단 가로대 없이 단차·코너 피양 개별 습식코어(Ø40×100)로 일괄 시공하는 개별코어 대안입니다.',
+        devCore:'[B-2 개별안] 전 6개 구역을 시중 최소 2규격(Ø34.0×1.5T · Ø27.2×1.5T)으로 통일해 6m 정척 통합 네스팅 효율을 극대화하고, 법령 최대 허용 간격(산안법 ≤250mm · 주택 ≤100mm) 개별 습식코어(Ø40×100)로 천공 수량과 모재 손상을 최소화합니다.',
         anchorWeld:'경사로·석재턱·계단 측벽의 모재와 연단 조건이 달라 구역별 앵커 정착 검토가 필요합니다. 여러 구역의 화기작업도 수반해 일괄 채택을 보류합니다.',
         anchorAssembly:'공용 장비 절감이 있더라도 구역별 베이스 설치면·연단거리와 조립 이음부를 검증해야 해 일괄 채택을 보류합니다.'
       }
@@ -50813,7 +51217,14 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
     function quoteMethodReview(zone,key,opts={}){
       const method=METHOD_REVIEW[key];
       const adopted=key==='prefab'||key==='devCore';
-      const baseReason=(ZONE_METHOD_REVIEW[zone]?.[key]||'')+' '+(method?.check||'');
+      let liveTag='';
+      if(key==='devCore'&&zone&&zone!=='combined'&&typeof getZoneModeledMetrics==='function'){
+        try{
+          const zm=getZoneModeledMetrics(zone,'devCore');
+          liveTag=` [실모델 ${zm.postCount}공 · 최대중심 ${zm.maxPostSpanMm.toFixed(1)}mm · 순안목 ${zm.balusterClearOpeningMm}mm]`;
+        }catch(_){}
+      }
+      const baseReason=(ZONE_METHOD_REVIEW[zone]?.[key]||'')+liveTag+' '+(method?.check||'');
       const stsUp=METHOD_CONFIG[key]?.anchor?computeStsBaseplateUpgrade(zone,key,opts):null;
       const reason=stsUp?(baseReason+' '+stsUp.plainSummary):baseReason;
       const status=key==='prefab'?'조건부 채택(원안)':(key==='devCore'?'조건부 채택(개별안)':'미채택');
@@ -51492,7 +51903,7 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
     });
     const rightMethodKeys=['onsite','prefab','devCore','anchorWeld','anchorAssembly'];
     function curbChecks(zone){
-      if(zone.indoor)return '단차 하부 바닥 3개소 정착 · 슬래브 두께, 연단거리와 배관 간섭를 확인하세요.';
+      if(zone.indoor){const _inCnt=isDevCoreMethod(zone.spec.railMethod)?curbLayout(zone).posts.length:3;return `단차 하부 바닥 ${_inCnt}개소 정착 · 슬래브 두께, 연단거리와 배관 간섭을 확인하세요.`;}
       if(zone.stair){
         const gZ = zone===curbs.stairLeft ? curbLayout(zone) : null;
         const phTxt = gZ?.postHeightsMm ? gZ.postHeightsMm.map((h,i)=>`SL${i+1} ${won3(h)}`).join(' / ')+' mm' : '';
@@ -52206,8 +52617,9 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
         for(const p of g.posts)svg+=line(p.z,p.dy,p.z,g.height+p.topDy,4);
         for(const p of g.bars)svg+=line(p.z,p.yBot,p.z,p.yTop+.0254,2);
       }else{
+        const _miniHs = g.isDevCore ? [g.height] : [.11, ...g.middle, g.height];
         for(const r of g.runs){
-          for(const h of [.11,...g.middle,g.height])svg+=line(r.a,h+r.dy,r.b,h+r.dy,h===g.height?4:2);
+          for(const h of _miniHs)svg+=line(r.a,h+r.dy,r.b,h+r.dy,h===g.height?4:2);
         }
         for(const p of g.posts)svg+=line(p.z,p.dy,p.z,p.dy+g.height,4);
         for(const p of g.bars)svg+=line(p.z,p.dy+.11,p.z,p.dy+g.height,2);
@@ -52368,7 +52780,18 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
       const cDepRow = document.getElementById('leftCoreDepthRow');
       if (cDiaRow) cDiaRow.hidden = isAnchor;
       if (cDepRow) cDepRow.hidden = isAnchor;
-      setTxt('valLeftFixModeTag', isAnchor ? `베이스 3개소 · M10앙커 ${pCnt * 4}EA` : `습식코어 ${pCnt}공 매립`);
+      const _isLdc = isDevCoreMethod(state.leftRailMethod);
+      const _zmL = _isLdc ? getZoneModeledMetrics('leftOpening', state.leftRailMethod) : null;
+      const effPCnt = _zmL ? _zmL.postCount : pCnt;
+      const effTopD = _zmL ? _zmL.topRailDia : Number(state.leftTopRailDia);
+      const effPostD = _zmL ? _zmL.postDia : Number(state.leftPostDia);
+      const effCoreD = _zmL ? _zmL.coreHoleDia : state.leftCoreHoleDia;
+      const effCoreDep = _zmL ? _zmL.coreHoleDepth : state.leftCoreHoleDepth;
+      const effMaxPitch = _zmL ? _zmL.maxPostSpanMm : bayCenterMm;
+      const effClearGap = _zmL ? _zmL.balusterClearOpeningMm : clearGapExact;
+      const effEdgeClr = _zmL ? Math.max(0, Math.round(curbWMm / 2 - Math.abs(state.leftCurbOffset || 0) - effCoreD / 2)) : edgeClearMm;
+      const _isLHouse = devCoreUsesHousingGap('leftOpening');
+      setTxt('valLeftFixModeTag', isAnchor ? `베이스 ${effPCnt}개소 · M10앙커 ${effPCnt * 4}EA` : (_isLdc ? `개별코어 ${effPCnt}공 매립 (Ø${effCoreD}×${effCoreDep})` : `습식코어 ${effPCnt}공 매립`));
 
       const rawEst = LEFT_OPENING_ESTIMATE_DATA[state.leftRailMethod] || LEFT_OPENING_ESTIMATE_DATA.prefab;
       const curEst = designEstimate('leftOpening',rawEst.key,rawEst);
@@ -52380,26 +52803,26 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
         if (r) r.className = L === curEst.letter ? 'bg-emerald-950/45 text-emerald-200 font-bold border-l-4 border-emerald-400 cursor-pointer' : 'hover:bg-slate-800/40 text-slate-300 cursor-pointer';
       });
 
-      const totalBal=(pCnt-1)*bPerBay;
-      const postCutMm=Math.round(hMm-state.leftTopRailDia/2+(isAnchor?-8:state.leftCoreHoleDepth));
-      const postExposedMm=Math.round(hMm-state.leftTopRailDia/2);
-      const railCenterMm=+(hMm-state.leftTopRailDia/2).toFixed(1);
+      const totalBal=_isLdc?0:(pCnt-1)*bPerBay;
+      const postCutMm=Math.round(hMm-effTopD/2+(isAnchor?-8:effCoreDep));
+      const postExposedMm=Math.round(hMm-effTopD/2);
+      const railCenterMm=+(hMm-effTopD/2).toFixed(1);
       setCommonDesignBom('leftOpening',state.leftRailMethod,'leftBomTableBody');
 
-      // [제66장] 구역② 전용 단면도 SVG · 높이 분해표 · 법규 체크리스트 · 자재스펙 · 시공 특기시방 전수 실시간 동기화
+      // [제66장·§202] 구역② 전용 단면도 SVG · 높이 분해표 · 법규 체크리스트 · 자재스펙 · 시공 특기시방 전수 실시간 동기화
       setTxt('svgLeftCurbLabel', `폭 ${curbWMm} × +${curbAbove}mm`);
       setTxt('svgLeftCurbStepTxt', `턱 +${curbAbove}mm`);
       setTxt('svgLeftCurbTopH', `현재: ${hMm.toLocaleString()} mm (${state.leftHeightDatum === 'landingFloor' ? '계단참기준 환산' : '법정원칙'})`);
       setTxt('svgLeftLandingH', `현재: ${totalFromLanding.toLocaleString()} mm`);
       setTxt('svgLeftCurbDim', `단일 석재턱 폭 ${curbWMm}mm · 돌출 +${curbAbove}mm (총 ${curbTotalHMm}mm)`);
-      const edgeL = Math.round(curbWMm / 2 + (state.leftCurbOffset || 0) - halfFootprint);
-      const edgeR = Math.round(curbWMm / 2 - (state.leftCurbOffset || 0) - halfFootprint);
+      const effHalfFoot = _isLdc ? (effCoreD / 2) : halfFootprint;
+      const edgeL = Math.round(curbWMm / 2 + (state.leftCurbOffset || 0) - effHalfFoot);
+      const edgeR = Math.round(curbWMm / 2 - (state.leftCurbOffset || 0) - effHalfFoot);
       setTxt('svgLeftEdgeClearL', `여유 ${edgeL}mm`);
       setTxt('svgLeftEdgeClearR', `여유 ${edgeR}mm`);
-      setTxt('svgLeftCoreDepth', isAnchor ? `앙커 145` : `깊이 ${state.leftCoreHoleDepth}`);
-      const _isLdc = isDevCoreMethod(state.leftRailMethod);
-      setTxt('svgLeftPostDia', _isLdc ? `개별수직재 Ø${DEV_CORE_SPEC.postDia}` : `지주 Ø${Number(state.leftPostDia).toFixed(1)}`);
-      setTxt('svgLeftCoreDia', isAnchor ? `베이스 120×120 · M10×4` : (_isLdc ? `소구경코어 Ø${DEV_CORE_SPEC.coreHoleDia}×${DEV_CORE_SPEC.coreHoleDepth} (무가로대)` : `코어 Ø${state.leftCoreHoleDia} (무수축 몰탈)`));
+      setTxt('svgLeftCoreDepth', isAnchor ? `앙커 145` : `깊이 ${effCoreDep}`);
+      setTxt('svgLeftPostDia', _isLdc ? `개별수직재 Ø${effPostD}` : `지주 Ø${effPostD.toFixed(1)}`);
+      setTxt('svgLeftCoreDia', isAnchor ? `베이스 120×120 · M10×4` : (_isLdc ? `소구경코어 Ø${effCoreD}×${effCoreDep} (무가로대)` : `코어 Ø${effCoreD} (무수축 몰탈)`));
 
       const z2BreakEl = document.getElementById('leftHeightBreakdownBox');
       if (z2BreakEl) {
@@ -52410,7 +52833,7 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
           <div>• <b>적용 기준:</b> ${isLanding ? '계단참 바닥(FL+450, 턱 포함)' : `폭 ${curbWMm}mm · 돌출 +${curbAbove}mm(총 ${curbTotalHMm}mm) 석재턱 상면 (모델 기준)`} — <span class="text-amber-300 font-bold">${lawVerdict}</span></div>
           <div>• <b>석재턱 상면 → 최상단 외피(순난간):</b> <b class="text-emerald-300">${hMm.toLocaleString()} mm</b> (파이프 중심 ${railCenterMm}mm)</div>
           <div>• <b>계단참 바닥(FL+450) → 최상단 외피:</b> <b class="text-sky-300">${totalFromLanding.toLocaleString()} mm</b> (석재턱 +${curbAbove}mm 합산)</div>
-          <div>• <b>지주 노출 / 총 절단길이:</b> 노출 <b>${postExposedMm} mm</b> / 총 절단 <b>${postCutMm} mm</b> (${isAnchor ? '베이스 8t 차감' : `코어 매립 ${state.leftCoreHoleDepth}mm 포함`})</div>
+          <div>• <b>지주 노출 / 총 절단길이:</b> 노출 <b>${postExposedMm} mm</b> / 총 절단 <b>${postCutMm} mm</b> (${isAnchor ? '베이스 8t 차감' : `코어 매립 ${effCoreDep}mm 포함`})</div>
         `;
       }
 
@@ -52423,19 +52846,32 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
             val: `턱 상면 ${hMm}mm / 계단참 기준 ${totalFromLanding}mm (${state.leftHeightDatum === 'landingFloor' ? '계단참 기준 선택' : '턱 상면 기준'})`,
             ok: false
           },
-          {
+          _isLdc ? {
+            name: _isLHouse ? '개별코어 수직재 순수 안목 (주택기준)' : '개별코어 수직재 중심 간격 (산안규칙 제13조)',
+            rule: _isLHouse ? '주택건설기준 제18조 순수 안목 100 mm 이하와 비교합니다.' : '산안규칙 제13조 제2호 단서(전 경간 중심 ≤250 mm 시 중간대 생략 예외)와 비교합니다.',
+            links: _isLHouse ? ['housing','interior'] : ['safety'],
+            val: `개별수직재 ${effPCnt}본(Ø${effPostD}) · 균등 중심 ${effMaxPitch.toFixed(1)}mm · 순안목 ${effClearGap.toFixed(1)}mm`,
+            ok: _isLHouse ? effClearGap <= 100 : effMaxPitch <= 250 + 1e-6
+          } : {
             name: '경간별 수직 간살 순수 안목 (영유아 추락방지)',
             rule: '순수 안목 100 mm와 비교합니다. 적용 구역과 조건은 원문을 확인합니다.', links:['housing','interior'],
             val: `경간 ${Math.round(bayCenterMm)}mm · 간살 ${bPerBay}개(총 ${totalBal}본) → 순수 안목 ${clearGapMm.toFixed(1)}mm`,
             ok: clearGapExact <= 100
           },
           {
-            name: '양단 석재기둥 벽체 플랜지 & 벽면 안목',
-            rule: '끝 지주 중심 이격 125mm → 순수 벽면 안목 99.6mm (≤100mm) · 구조체 정착 및 하중 전달 별도 확인',
-            val: state.leftWallMount !== false ? '벽체 플랜지 4EA 직결 · 벽면 안목 99.6mm' : '엔드캡 마감 (벽체 직결 OFF)',
+            name: '양단 석재기둥 벽체 플랜지 & 벽면 이격',
+            rule: _isLdc ? `양단 기둥 균등 이격 ${_zmL.terminalUpperMm}mm (≤250mm) · 구조체 정착 및 하중 전달 별도 확인` : '끝 지주 중심 이격 125mm → 순수 벽면 안목 99.6mm (≤100mm) · 구조체 정착 및 하중 전달 별도 확인',
+            val: state.leftWallMount !== false
+              ? (_isLdc ? `상부 벽체 플랜지 2EA 직결(무가로대) · 기둥 중심이격 ${_zmL.terminalUpperMm}mm` : '벽체 플랜지 4EA 직결 · 벽면 안목 99.6mm')
+              : '엔드캡 마감 (벽체 직결 OFF)',
             ok: state.leftWallMount !== false
           },
-          {
+          _isLdc ? {
+            name: '무가로대 개별 직매립 구조 (중·하단 가로대 생략)',
+            rule: '개별 소구경코어 직매립으로 하부 횡대 및 중간대를 생략해 석재턱 배수·청소성을 개선합니다.',
+            val: `무가로대 직매립 · 하부틈 0mm · 상부 Ø${effTopD} / 수직 Ø${effPostD}`,
+            ok: true
+          } : {
             name: '하부 수평 횡대 바닥 안목 (석재턱 상면)',
             rule: '하부 횡대 중심 +110mm → 석재턱 상면~횡대 하단 순수 안목 97.3mm (≤100mm)',
             val: '하부 횡대 Ø' + Number(state.leftSubPipeDia).toFixed(1) + ' · 바닥 순수 안목 97.3mm',
@@ -52445,9 +52881,9 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
             name: isAnchor ? `폭 ${curbWMm}·높이 +${curbAbove}mm(총 ${curbTotalHMm}) 석재턱 앙커 정착·연단 검토` : `폭 ${curbWMm}·높이 +${curbAbove}mm(총 ${curbTotalHMm}) 석재턱 습식 코어·연단 여유`,
             rule: isAnchor ? '베이스 120×120 앙커 4공 시 석재턱 연단 균열 주의 (습식 코어 B공법 권장)' : '코어 매립 깊이 ≥100mm · 양측 석재 연단 여유 ≥65mm 확보',
             val: isAnchor
-              ? `M10 앙커 ${pCnt * 4}EA · 최소 연단 여유 ${edgeClearMm}mm`
-              : `코어 Ø${state.leftCoreHoleDia}×${state.leftCoreHoleDepth}mm (${pCnt}공) · 최소 연단 여유 ${edgeClearMm}mm`,
-            ok: !isAnchor && state.leftCoreHoleDepth >= 100 && edgeClearMm >= 65
+              ? `M10 앙커 ${effPCnt * 4}EA · 최소 연단 여유 ${effEdgeClr}mm`
+              : `코어 Ø${effCoreD}×${effCoreDep}mm (${effPCnt}공) · 최소 연단 여유 ${effEdgeClr}mm`,
+            ok: !isAnchor && effCoreDep >= 100 && effEdgeClr >= 65
           }
         ];
         z2ChkEl.innerHTML = z2Checks.map((c) => {
@@ -52458,15 +52894,15 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
         }).join('');
       }
 
-      setTxt('leftSelectedMethodSpec', `[구역② 선택 공법 ${curEst.letter} · ${curEst.name}] 폭 ${curbWMm}mm · 돌출높이 +${curbAbove}mm(총 ${curbTotalHMm}mm) 단일 석재턱 ${isAnchor ? `베이스 ${pCnt}개소·M10 앙커 ${pCnt * 4}EA` : `습식코어 ${pCnt}공(Ø${state.leftCoreHoleDia}×${state.leftCoreHoleDepth}mm)`} · 스팬 ${(spanMm / 1000).toFixed(2)}m · 지주 ${pCnt}본 · 간살 ${totalBal}본(안목 ${clearGapExact.toFixed(1)}mm)`);
-      setTxt('leftSpecTopDia', `Ø${Number(state.leftTopRailDia).toFixed(1)}mm`);
-      setTxt('leftSpecPostInfo', `${pCnt}본 (경간 ${Math.round(bayCenterMm)}mm · 외경 Ø${Number(state.leftPostDia).toFixed(1)}mm)`);
-      setTxt('leftSpecSubDia', `Ø${Number(state.leftSubPipeDia).toFixed(1)}mm`);
-      setTxt('leftSpecBalInfo', `경간당 ${bPerBay}개 · 총 ${totalBal}본 (안목 ${clearGapExact.toFixed(1)}mm ${clearGapExact <= 100 ? '≤100mm 적합' : '>100mm 주의'})`);
-      setTxt('leftSpecFixInfo', isAnchor ? `베이스 120×120×8t (${pCnt}개소) + M10 앙커 ${pCnt * 4}EA + 4면 실리콘·PVC캡 (최소 연단여유 ${edgeClearMm}mm)` : `습식코어 Ø${state.leftCoreHoleDia}×${state.leftCoreHoleDepth}mm (${pCnt}공) + 60MPa 무수축 몰탈 + 돔좌대 (최소 연단여유 ${edgeClearMm}mm)`);
-      setTxt('leftSpecCurbOffset', `${state.leftCurbOffset >= 0 ? '+' : ''}${state.leftCurbOffset}mm · 최소 연단여유 ${edgeClearMm}mm`);
-      setTxt('leftSpecCoreText', isAnchor ? `베이스플레이트 ${pCnt}개소 · M10 앙커 ${pCnt * 4}EA 천공·체결 후 4면 비오염성 실리콘 및 PVC 볼트캡 마감` : `습식 다이아몬드 코어 Ø${state.leftCoreHoleDia}×깊이 ${state.leftCoreHoleDepth}mm ${pCnt}공 천공 후 60MPa 무수축 몰탈 충진 및 돔좌대·비오염성 코킹 마감`);
-      setTxt('leftSpecBalGapText', `경간 ${Math.round(bayCenterMm)}mm · 간살 ${bPerBay}개(안목 ${clearGapExact.toFixed(1)}mm ${clearGapMm <= 100 ? '≤100mm' : '>100mm'}) · 하부 횡대 안목 97.3mm`);
+      setTxt('leftSelectedMethodSpec', `[구역② 선택 공법 ${curEst.letter} · ${curEst.name}] 폭 ${curbWMm}mm · 돌출높이 +${curbAbove}mm(총 ${curbTotalHMm}mm) 단일 석재턱 ${isAnchor ? `베이스 ${effPCnt}개소·M10 앙커 ${effPCnt * 4}EA` : `습식코어 ${effPCnt}공(Ø${effCoreD}×${effCoreDep}mm)`} · 스팬 ${(spanMm / 1000).toFixed(2)}m · ${_isLdc ? `개별수직재 ${effPCnt}본(균등 ${effMaxPitch.toFixed(1)}mm · 무가로대)` : `지주 ${effPCnt}본 · 간살 ${totalBal}본(안목 ${effClearGap.toFixed(1)}mm)`}`);
+      setTxt('leftSpecTopDia', `Ø${effTopD.toFixed(1)}mm`);
+      setTxt('leftSpecPostInfo', `${effPCnt}본 (경간 ${Math.round(effMaxPitch)}mm · 외경 Ø${effPostD.toFixed(1)}mm)`);
+      setTxt('leftSpecSubDia', _isLdc ? `없음(무가로대 · 수직 Ø${effPostD.toFixed(1)}mm)` : `Ø${Number(state.leftSubPipeDia).toFixed(1)}mm`);
+      setTxt('leftSpecBalInfo', _isLdc ? `별도 간살 없음 (개별코어 수직재 ${effPCnt}본 · 중심 ${effMaxPitch.toFixed(1)}mm ≤250mm)` : `경간당 ${bPerBay}개 · 총 ${totalBal}본 (안목 ${clearGapExact.toFixed(1)}mm ${clearGapExact <= 100 ? '≤100mm 적합' : '>100mm 주의'})`);
+      setTxt('leftSpecFixInfo', isAnchor ? `베이스 120×120×8t (${effPCnt}개소) + M10 앙커 ${effPCnt * 4}EA + 4면 실리콘·PVC캡 (최소 연단여유 ${effEdgeClr}mm)` : `습식코어 Ø${effCoreD}×${effCoreDep}mm (${effPCnt}공) + 60MPa 무수축 몰탈 + ${_isLdc ? '소형 로제트 Ø54' : '돔좌대'} (최소 연단여유 ${effEdgeClr}mm)`);
+      setTxt('leftSpecCurbOffset', `${state.leftCurbOffset >= 0 ? '+' : ''}${state.leftCurbOffset}mm · 최소 연단여유 ${effEdgeClr}mm`);
+      setTxt('leftSpecCoreText', isAnchor ? `베이스플레이트 ${effPCnt}개소 · M10 앙커 ${effPCnt * 4}EA 천공·체결 후 4면 비오염성 실리콘 및 PVC 볼트캡 마감` : `습식 다이아몬드 코어 Ø${effCoreD}×깊이 ${effCoreDep}mm ${effPCnt}공 천공 후 60MPa 무수축 몰탈 충진 및 ${_isLdc ? '소형 로제트(Ø54)' : '돔좌대'}·비오염성 코킹 마감`);
+      setTxt('leftSpecBalGapText', _isLdc ? `균등 중심 ${effMaxPitch.toFixed(1)}mm(≤250mm 산안법 적합 · 순안목 ${effClearGap.toFixed(1)}mm) · 무가로대 직매립` : `경간 ${Math.round(bayCenterMm)}mm · 간살 ${bPerBay}개(안목 ${clearGapExact.toFixed(1)}mm ${clearGapMm <= 100 ? '≤100mm' : '>100mm'}) · 하부 횡대 안목 97.3mm`);
 
       if (state.activeRailingZone === 'leftOpening') {
         const cBanner = document.getElementById('complianceBanner');
@@ -53164,15 +53600,217 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
       if (shouldTrigger3DRenderFromUI(ev)) requestRender();
     },{passive:true}));
     window.addEventListener('blur',()=>{Object.keys(keyState).forEach(key=>delete keyState[key]);});
+    // =========================================================================
+    // [§203] 모바일·데스크탑 유휴 대기/절전/컨텍스트 손실 텍스처 흑화 원천 방지 가디언
+    // - Android/iOS Chrome Skia 2D Canvas 백킹스토어 퍼지 및 webglcontextrestored 완전 자동 복구
+    // - 보호된 건물·주차장·아스팔트 소스 함수 무변경 (CPU ImageData 비파괴 백업 + PMREM/배치 VBO 재업로드)
+    // =========================================================================
+    const _webglGuardian = {
+      hiddenAt: 0,
+      lastBlurAt: 0,
+      recoveryCount: 0,
+      lastReason: '',
+      backedUpCount: 0,
+      recovering: false,
+      slots: ['map','bumpMap','normalMap','roughnessMap','metalnessMap','alphaMap','emissiveMap','aoMap']
+    };
+    function _collectAllSceneMaterials() {
+      const matSet = new Set();
+      if (typeof scene !== 'undefined' && scene) {
+        scene.traverse(o => {
+          if (!o.material) return;
+          if (Array.isArray(o.material)) o.material.forEach(m => m && matSet.add(m));
+          else matSet.add(o.material);
+        });
+      }
+      if (typeof materials === 'object' && materials) {
+        Object.values(materials).forEach(m => m && m.isMaterial && matSet.add(m));
+      }
+      return matSet;
+    }
+    function _sampleCanvasNonBlack(c) {
+      try {
+        const w = c.width | 0, h = c.height | 0;
+        if (w <= 0 || h <= 0) return false;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return true;
+        const pts = [[0.15,0.15],[0.5,0.15],[0.85,0.15],[0.25,0.5],[0.5,0.5],[0.75,0.5],[0.15,0.85],[0.5,0.85],[0.85,0.85]];
+        for (let i = 0; i < pts.length; i++) {
+          const px = Math.min(w - 1, Math.max(0, Math.floor(w * pts[i][0])));
+          const py = Math.min(h - 1, Math.max(0, Math.floor(h * pts[i][1])));
+          const d = ctx.getImageData(px, py, 1, 1).data;
+          if (d[3] > 0 && (d[0] > 2 || d[1] > 2 || d[2] > 2)) return true;
+        }
+        return false;
+      } catch (_) { return true; }
+    }
+    function snapshotCanvasTextureBackups(force = false) {
+      const mats = _collectAllSceneMaterials();
+      const seen = new Set();
+      let cnt = 0;
+      for (const mat of mats) {
+        for (const slot of _webglGuardian.slots) {
+          const tex = mat[slot];
+          if (!tex || !tex.isTexture || seen.has(tex.uuid)) continue;
+          seen.add(tex.uuid);
+          if (typeof snapTexture !== 'undefined' && tex === snapTexture) continue;
+          if (typeof sunReadoutTex !== 'undefined' && tex === sunReadoutTex) continue;
+          const img = tex.image;
+          if (!(img instanceof HTMLCanvasElement) || img.width <= 0 || img.height <= 0) continue;
+          tex.userData = tex.userData || {};
+          if (!force && tex.userData._cpuBackup) { cnt++; continue; }
+          try {
+            const ctx = img.getContext('2d', { willReadFrequently: true });
+            if (!ctx) continue;
+            const snap = ctx.getImageData(0, 0, img.width, img.height);
+            tex.userData._cpuBackup = snap;
+            tex.userData._hadContent = _sampleCanvasNonBlack(img);
+            cnt++;
+          } catch (_) {}
+        }
+      }
+      _webglGuardian.backedUpCount = cnt;
+      return cnt;
+    }
+    function _restoreSingleCanvasTexture(tex, forceRedraw) {
+      const backup = tex?.userData?._cpuBackup;
+      if (!backup) return false;
+      const curImg = tex.image;
+      const evicted = forceRedraw || !(curImg instanceof HTMLCanvasElement) || curImg.width !== backup.width || curImg.height !== backup.height || (tex.userData._hadContent && !_sampleCanvasNonBlack(curImg));
+      if (!evicted) return false;
+      try {
+        const fresh = document.createElement('canvas');
+        fresh.width = backup.width;
+        fresh.height = backup.height;
+        const fctx = fresh.getContext('2d');
+        if (fctx) {
+          fctx.putImageData(backup, 0, 0);
+          tex.image = fresh;
+          tex.needsUpdate = true;
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
+    function recoverWebGLScene(reason = 'manual') {
+      if (_webglGuardian.recovering) return { skipped: true };
+      const gl = renderer?.getContext?.();
+      if (!gl || gl.isContextLost()) return { skipped: true, contextLost: true };
+      _webglGuardian.recovering = true;
+      let restoredCanvases = 0, touchedTextures = 0;
+      try {
+        const forceFull = reason === 'contextrestored' || reason === 'pageshow' || reason === 'manual';
+        const mats = _collectAllSceneMaterials();
+        const seen = new Set();
+        let anyEvicted = false;
+        for (const mat of mats) {
+          for (const slot of _webglGuardian.slots) {
+            const tex = mat[slot];
+            if (!tex || !tex.isTexture || seen.has(tex.uuid)) continue;
+            seen.add(tex.uuid);
+            if (_restoreSingleCanvasTexture(tex, forceFull)) {
+              restoredCanvases++;
+              anyEvicted = true;
+            }
+          }
+        }
+        // 유휴 복귀 시 손실 징후가 전혀 없고 10초 미만 짧은 복귀면 가볍게 리렌더만 수행 (성능 저하 0)
+        const hiddenDur = _webglGuardian.hiddenAt ? (performance.now() - _webglGuardian.hiddenAt) : 0;
+        const needGpuReset = forceFull || anyEvicted || (reason === 'visibility' && hiddenDur >= 10000);
+        if (needGpuReset) {
+          // 1) 정적 배치 GPU VBO 캐시 무효화 (컨텍스트 복구 시 구 VBO 핸들 완전 해제)
+          if (typeof drawCache !== 'undefined' && drawCache) {
+            try { for (const { batch } of drawCache.entries) batch?.geometry?.dispose?.(); } catch (_) {}
+            drawCache = null;
+          }
+          // 2) Three.js WebGL 내부 상태 캐시 리셋
+          try { renderer.state.reset(); } catch (_) {}
+          // 3) 모든 텍스처(CanvasTexture·DataTexture) 및 재질 강제 재업로드
+          seen.clear();
+          for (const mat of mats) {
+            for (const slot of _webglGuardian.slots) {
+              const tex = mat[slot];
+              if (!tex || !tex.isTexture || seen.has(tex.uuid)) continue;
+              seen.add(tex.uuid);
+              tex.needsUpdate = true;
+              touchedTextures++;
+            }
+            mat.needsUpdate = true;
+          }
+          // 4) PMREM 환경맵 FBO(스테인리스 반사) 재생성 (죽은 컨텍스트의 PMREMGenerator 제거)
+          try {
+            if (typeof steelPMREMGenerator !== 'undefined' && steelPMREMGenerator) {
+              try { steelPMREMGenerator.dispose(); } catch (_) {}
+              steelPMREMGenerator = null;
+            }
+            if (typeof activeSteelEnvRT !== 'undefined' && activeSteelEnvRT) {
+              try { activeSteelEnvRT.dispose(); } catch (_) {}
+              activeSteelEnvRT = null;
+            }
+            if (typeof lastSteelEnvSignature !== 'undefined') lastSteelEnvSignature = '';
+            if (typeof updateSteelEnvironmentMap === 'function') updateSteelEnvironmentMap(true);
+            if (typeof syncLightingMode === 'function') syncLightingMode(true);
+          } catch (_) {}
+          // 5) 뷰포트 크기 재동기화 + 정적 배치 재구축 + 즉시 1프레임 드로우
+          try { if (typeof handleResize === 'function') handleResize(); } catch (_) {}
+          try { if (typeof prepareStaticDraws === 'function') prepareStaticDraws(); } catch (_) {}
+          _webglGuardian.recoveryCount++;
+          _webglGuardian.lastReason = reason;
+        }
+        requestRender(true);
+        if (needGpuReset && !document.hidden && !contextLost) {
+          try { drawViewer(); } catch (_) {}
+        }
+        return { reason, needGpuReset, restoredCanvases, touchedTextures, recoveryCount: _webglGuardian.recoveryCount };
+      } finally {
+        _webglGuardian.recovering = false;
+      }
+    }
+    window.recoverWebGLScene = recoverWebGLScene;
+    window.snapshotCanvasTextureBackups = snapshotCanvasTextureBackups;
+    window.__webglGuardian = _webglGuardian;
+
     document.addEventListener('visibilitychange',()=>{
       Object.keys(keyState).forEach(key=>delete keyState[key]);
-      if(document.hidden){if(frameId!==null)cancelAnimationFrame(frameId);frameId=null;}
-      else requestRender(true);
+      if(document.hidden){
+        _webglGuardian.hiddenAt = performance.now();
+        if(frameId!==null)cancelAnimationFrame(frameId);
+        frameId=null;
+      } else {
+        setTimeout(() => {
+          if (!document.hidden && !contextLost) recoverWebGLScene('visibility');
+          _webglGuardian.hiddenAt = 0;
+        }, 60);
+      }
+    });
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted && !contextLost) {
+        setTimeout(() => recoverWebGLScene('pageshow'), 60);
+      }
+    });
+    window.addEventListener('blur', () => { _webglGuardian.lastBlurAt = performance.now(); });
+    window.addEventListener('focus', () => {
+      if (_webglGuardian.lastBlurAt && (performance.now() - _webglGuardian.lastBlurAt) >= 15000 && !document.hidden && !contextLost) {
+        setTimeout(() => recoverWebGLScene('focus-idle'), 60);
+      }
+      _webglGuardian.lastBlurAt = 0;
     });
     canvas.addEventListener('webglcontextlost',event=>{
-      event.preventDefault();contextLost=true;if(frameId!==null)cancelAnimationFrame(frameId);frameId=null;
+      event.preventDefault();
+      contextLost=true;
+      if(frameId!==null)cancelAnimationFrame(frameId);
+      frameId=null;
+      if(typeof showNonBlockingToast==='function') showNonBlockingToast('화면 절전 감지 · GPU 복구 대기 중...', '#fbbf24');
     });
-    canvas.addEventListener('webglcontextrestored',()=>{contextLost=false;requestRender(true);});
+    canvas.addEventListener('webglcontextrestored',()=>{
+      contextLost=false;
+      const runRestore = (attempt = 0) => {
+        const res = recoverWebGLScene('contextrestored');
+        if (res?.contextLost && attempt < 5) { setTimeout(() => runRestore(attempt + 1), 120); return; }
+        if(typeof showNonBlockingToast==='function') showNonBlockingToast('화면 3D 텍스처가 자동 복구되었습니다.', '#34d399');
+      };
+      setTimeout(() => runRestore(0), 60);
+    });
     function scheduleEquipmentPreparation(prepare) {
       if(typeof prepare!=="function")return;
       const queue = () => {
@@ -54340,6 +54978,18 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
         nea: true             // 근접점 (Surface Nearest)
       },
       _savedControls: null,   // 측정 활성화 전 OrbitControls 상태 스냅샷 (정지·취소 시 완벽 원복)
+      camOrbitMode: false,    // [§203] 측정 중 1-탭 3D 시점 회전/이동 토글 (P1 유지한 채 시점 이동)
+      loupeEnabled: false,    // [§203] 데스크탑 2.4× 정밀 돋보기 토글 (모바일 터치 드래그 시 자동 활성)
+      loupeActive: false,     // [§203] 현재 프레임 루페 표시 여부
+      loupeScreenX: 0,
+      loupeScreenY: 0,
+      touchPointerX: 0,
+      touchPointerY: 0,
+      touchAimActive: false,  // [§203] 모바일 1손가락 오프셋 정밀 조준 중 여부
+      soloSnap: null,         // [§203] 더블클릭 단독 스냅 고정 ('end'|'mid'|'qua'|'per'|'cen'|'int'|'nea'|null)
+      snapCandidates: [],     // [§203] 현재 위치의 중복 스냅 후보 배열 (Tab / 스냅전환 버튼 순환)
+      snapCandidateIdx: 0,
+      lastHapticSnapKey: '',
       p1: null,               // THREE.Vector3
       p1Snap: null,
       hoverSnap: null,        // { point: THREE.Vector3, type: 'END'|'MID'|'CEN'|'INT'|'QUA'|'PER'|'NEA', name: '' }
@@ -54519,41 +55169,84 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
       return `${val.toLocaleString('ko-KR', { minimumFractionDigits: precision, maximumFractionDigits: precision })} ${unitStr}`;
     }
 
-    // 지능형 3D 스냅 탐색 엔진 (Raycast & Nearest Geometry Snapping)
+    // [§203] 지능형 3D 스냅 탐색 엔진 (메시 캐시 + 가는 파이프 링 프로브 + 가중 근접도 스코어 + 다중 후보 순환)
     const measureRaycaster = new THREE.Raycaster();
     const snapCandidates = [];
+    let _measureMeshCache = { key: '', meshes: [] };
 
-    function findBestSnapPoint(mouseNdc) {
-      measureRaycaster.setFromCamera(mouseNdc, viewCamera());
-      
-      const targetMeshes = [];
-      const collectMeshes = (obj) => {
-        if (!obj.visible||zoneSection?.masked.has(obj)) return;
+    function _getMeasureTargetMeshes() {
+      const cacheKey = `${startupMetrics.environmentBuilds}|${reviewingRail ? 1 : 0}|${zoneSection ? zoneSection.id || 1 : 0}|${state.activeRailingZone}|${state.progress4D > 0 ? 1 : 0}|${state.leftRailProgress4D > 0 ? 1 : 0}`;
+      if (_measureMeshCache.key === cacheKey && _measureMeshCache.meshes.length > 0) {
+        return _measureMeshCache.meshes;
+      }
+      const list = [];
+      const collect = (obj) => {
+        if (!obj || !obj.visible || zoneSection?.masked.has(obj)) return;
         if (obj === measureGizmoGroup || obj === measureLinesGroup || obj === sunPathGroup) return;
         if (obj.isMesh && obj.geometry && !obj.name.includes('Hitbox') && !obj.name.includes('Helper') && !obj.name.includes('Line')) {
-          targetMeshes.push(obj);
+          list.push(obj);
         }
         if (obj.children) {
-          for (let i = 0; i < obj.children.length; i++) collectMeshes(obj.children[i]);
+          for (let i = 0; i < obj.children.length; i++) collect(obj.children[i]);
         }
       };
-      collectMeshes(reviewingRail?railRoom.view:rootGroup);
-      if(zoneSection){collectMeshes(zoneSection.model);collectMeshes(zoneSection.context);}
+      collect(reviewingRail ? railRoom.view : rootGroup);
+      if (zoneSection) { collect(zoneSection.model); collect(zoneSection.context); }
+      _measureMeshCache = { key: cacheKey, meshes: list };
+      return list;
+    }
 
+    function findBestSnapPoint(mouseNdc, opts = {}) {
+      const isTouch = Boolean(opts.isTouch);
+      const tolScale = isTouch ? 1.45 : 1.0;
+      const vpW = viewportWidth || viewportContainer.clientWidth || window.innerWidth;
+      const vpH = viewportHeight || viewportContainer.clientHeight || window.innerHeight;
+      const cam = viewCamera();
+      const targetMeshes = _getMeasureTargetMeshes();
+
+      measureRaycaster.setFromCamera(mouseNdc, cam);
       const intersects = measureRaycaster.intersectObjects(targetMeshes, false);
-      if (!intersects || intersects.length === 0) return null;
+      let hit = intersects && intersects.length ? (reviewingRail && zoneSection ? intersects.find(visibleReviewHit) : intersects[0]) : null;
 
-      const hit=reviewingRail&&zoneSection?intersects.find(visibleReviewHit):intersects[0];
-      if(!hit)return null;
+      // [§203] 가는 스테인리스 파이프(Ø25~Ø50) 주변 자석 포착: 중앙 레이가 배경/벽에 맞았거나 미적중 시 4방향 마이크로 링 프로브로 원형 파이프 우선 포착
+      const _isCircMesh = (o) => {
+        const gt = o?.geometry?.type || '';
+        return gt === 'CylinderGeometry' || gt === 'TorusGeometry' || gt === 'RingGeometry' || gt === 'SphereGeometry' || gt === 'LatheGeometry' || gt === 'TubeGeometry';
+      };
+      let extraCircularHit = null;
+      if (!hit || !_isCircMesh(hit.object)) {
+        const probePx = isTouch ? 20 : 10;
+        const dxN = (probePx * 2) / Math.max(1, vpW);
+        const dyN = (probePx * 2) / Math.max(1, vpH);
+        const offsets = [[dxN, 0], [-dxN, 0], [0, dyN], [0, -dyN]];
+        const probeNdc = new THREE.Vector2();
+        let bestDist = Infinity;
+        for (let oi = 0; oi < offsets.length; oi++) {
+          probeNdc.set(mouseNdc.x + offsets[oi][0], mouseNdc.y + offsets[oi][1]);
+          measureRaycaster.setFromCamera(probeNdc, cam);
+          const subHits = measureRaycaster.intersectObjects(targetMeshes, false);
+          if (!subHits || !subHits.length) continue;
+          const sh = reviewingRail && zoneSection ? subHits.find(visibleReviewHit) : subHits[0];
+          if (!sh) continue;
+          if (!hit && sh.distance < bestDist) { hit = sh; bestDist = sh.distance; }
+          if (_isCircMesh(sh.object) && (!extraCircularHit || sh.distance < extraCircularHit.distance)) {
+            extraCircularHit = sh;
+          }
+        }
+      }
+      if (extraCircularHit && (!hit || extraCircularHit.distance <= hit.distance + 0.35)) {
+        hit = extraCircularHit;
+      }
+      if (!hit) return null;
+
       const hitPoint = hit.point;
       const mesh = hit.object;
       const geo = mesh.geometry;
       const matrix = mesh.matrixWorld;
-      const vpW = viewportWidth || viewportContainer.clientWidth || window.innerWidth;
-      const vpH = viewportHeight || viewportContainer.clientHeight || window.innerHeight;
+      const _tmpProj = new THREE.Vector3();
       const screenDistPx = (pt) => {
-        const sp = pt.clone().project(viewCamera());
-        return Math.hypot((sp.x - mouseNdc.x) * (vpW * 0.5), (sp.y - mouseNdc.y) * (vpH * 0.5));
+        _tmpProj.copy(pt).project(cam);
+        return Math.hypot((_tmpProj.x - mouseNdc.x) * (vpW * 0.5), (_tmpProj.y - mouseNdc.y) * (vpH * 0.5)) / tolScale;
       };
 
       snapCandidates.length = 0;
@@ -54875,14 +55568,38 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
         }
       }
 
-      // 우선순위 정렬: END(1) > PER(2) > QUA(3) > CEN(4) > MID(5) > INT(6) > NEA(7)
-      const rank = { END: 1, PER: 2, QUA: 3, CEN: 4, MID: 5, INT: 6, NEA: 7 };
-      snapCandidates.sort((a, b) => {
-        if (a.type !== b.type) return (rank[a.type] || 9) - (rank[b.type] || 9);
-        return a.dist2D - b.dist2D;
-      });
+      // [§203] AutoCAD/Revit 가중 근접도 스코어 정렬: 멀리 있는 END가 커서 바로 아래의 MID·QUA·PER·CEN·NEA를 가로채지 않도록 개선
+      const activeSnapCount = Object.values(measureState.snaps).filter(Boolean).length;
+      const isSolo = activeSnapCount === 1;
+      const bias = isSolo
+        ? { END: 0, PER: 0, QUA: 0, CEN: 0, MID: 0, INT: 0, NEA: 0 }
+        : { END: 0, PER: 1.5, QUA: 2.0, MID: 2.5, CEN: 3.0, INT: 5.0, NEA: 15.0 };
+      for (let i = 0; i < snapCandidates.length; i++) {
+        const c = snapCandidates[i];
+        c.score = c.dist2D + (bias[c.type] ?? 12);
+      }
+      snapCandidates.sort((a, b) => a.score - b.score);
 
-      return snapCandidates[0];
+      // 동일 타입·근접 중복 제거 후 [1단계: 서로 다른 스냅 타입별 최적 후보 우선] -> [2단계: 보조 후보] 순으로 정렬 (Tab / 스냅전환 시 QUA→CEN→PER→NEA 즉시 전환!)
+      const primaryByType = [];
+      const secondaryList = [];
+      const seenTypes = new Set();
+      for (let i = 0; i < snapCandidates.length; i++) {
+        const c = snapCandidates[i];
+        const allSoFar = primaryByType.concat(secondaryList);
+        if (allSoFar.some(u => u.type === c.type && u.point.distanceToSquared(c.point) < 0.000025)) continue;
+        if (!seenTypes.has(c.type)) {
+          seenTypes.add(c.type);
+          primaryByType.push(c);
+        } else if (secondaryList.length < 3) {
+          secondaryList.push(c);
+        }
+      }
+      const uniqueList = primaryByType.concat(secondaryList).slice(0, 7);
+      if (!uniqueList.length) return null;
+      const primary = uniqueList[0];
+      primary.candidates = uniqueList;
+      return primary;
     }
 
     // [제63장·제67장] 초고시인성 이중 스트로크 3D 측정선 · 45° 건축 티크 · 스냅 리티클(QUA 사분점·PER 수직점 포함) · 치수선 옆 인라인 치수 배지 렌더러 (0 WebGL 셰이더 추가)
@@ -55039,8 +55756,21 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
             const x2 = +sp2.x.toFixed(1), y2 = +sp2.y.toFixed(1);
             const isOrtho = measureState.orthoMode || measureState.shiftKeyActive;
             const liveCol = isOrtho ? '#fbbf24' : '#38bdf8';
+            const isPerSnap = (measureState.hoverSnap.type === 'PER');
+            const effCol = isPerSnap ? '#84cc16' : liveCol;
             parts.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#020617" stroke-width="7.2" stroke-linecap="round" opacity="0.9"/>`);
-            parts.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${liveCol}" stroke-width="3.4" stroke-dasharray="9,5" stroke-linecap="round"/>`);
+            parts.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${effCol}" stroke-width="3.4" stroke-dasharray="9,5" stroke-linecap="round"/>`);
+            if (isPerSnap) {
+              const sLen = Math.max(1, Math.hypot(x2 - x1, y2 - y1));
+              const ux = (x1 - x2) / sLen, uy = (y1 - y2) / sLen;
+              const px = -uy, py = ux;
+              const sz = 11;
+              const pA = `${(x2 + ux * sz).toFixed(1)},${(y2 + uy * sz).toFixed(1)}`;
+              const pB = `${(x2 + (ux + px) * sz).toFixed(1)},${(y2 + (uy + py) * sz).toFixed(1)}`;
+              const pC = `${(x2 + px * sz).toFixed(1)},${(y2 + py * sz).toFixed(1)}`;
+              parts.push(`<polyline points="${pA} ${pB} ${pC}" fill="none" stroke="#020617" stroke-width="4.2" stroke-linejoin="round"/>`);
+              parts.push(`<polyline points="${pA} ${pB} ${pC}" fill="none" stroke="#a3e635" stroke-width="2.2" stroke-linejoin="round"/>`);
+            }
             if (liveEl) {
               const mx = (x1 + x2) * 0.5, my = (y1 + y2) * 0.5;
               const dx2 = x2 - x1, dy2 = y2 - y1;
@@ -55114,7 +55844,98 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
         }
       }
 
+      if (measureState.active && measureState.touchAimActive && activeSnapPt) {
+        const tx = Math.round(measureState.touchPointerX), ty = Math.round(measureState.touchPointerY);
+        const ax = Math.round(activeSnapPt.x), ay = Math.round(activeSnapPt.y);
+        parts.push(`<line x1="${tx}" y1="${ty}" x2="${ax}" y2="${ay}" stroke="#020617" stroke-width="3.2" stroke-dasharray="3,4" opacity="0.65"/>`);
+        parts.push(`<line x1="${tx}" y1="${ty}" x2="${ax}" y2="${ay}" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3,4" opacity="0.9"/>`);
+        parts.push(`<circle cx="${tx}" cy="${ty}" r="14" fill="rgba(56,189,248,0.14)" stroke="rgba(56,189,248,0.72)" stroke-width="1.6"/>`);
+      }
       svgEl.innerHTML = parts.join('');
+    }
+
+    // [§203] 0-추가렌더패스 2.4× 원형 돋보기 루페 페인터 (drawViewer 직후 GL 프레임버퍼에서 직접 복사)
+    function paintMeasureLoupeFromCanvas() {
+      const loupeEl = document.getElementById('measureLoupe');
+      const lCanvas = document.getElementById('measureLoupeCanvas');
+      const lBadge = document.getElementById('measureLoupeBadge');
+      if (!loupeEl || !lCanvas) return;
+      const shouldShow = measureState.active && !measureState.camOrbitMode && (measureState.touchAimActive || measureState.loupeEnabled) && measureState.hoverSnap && measureState.hoverSnap.point;
+      if (!shouldShow) {
+        if (loupeEl.style.display !== 'none') loupeEl.style.display = 'none';
+        measureState.loupeActive = false;
+        return;
+      }
+      const w = viewportWidth || viewportContainer.clientWidth || window.innerWidth;
+      const h = viewportHeight || viewportContainer.clientHeight || window.innerHeight;
+      const sp = _projectMeasurePt(measureState.hoverSnap.point, w, h, _mProjA);
+      if (!sp || !canvas.width || !canvas.height) {
+        loupeEl.style.display = 'none';
+        measureState.loupeActive = false;
+        return;
+      }
+      measureState.loupeActive = true;
+      const rawT = measureState.hoverSnap.type || 'END';
+      const baseT = (rawT.startsWith('V-') || rawT.startsWith('H-')) ? 'END' : rawT;
+      const st = _mSnapStyleMap[baseT] || _mSnapStyleMap.END;
+      const col = (rawT.startsWith('V-') || rawT.startsWith('H-')) ? '#fbbf24' : st.col;
+
+      // 루페 위치: 조준점 위쪽 96px 배치 (상단 HUD 바 침범 시 좌/우 회피)
+      let lx = sp.x;
+      let ly = sp.y - 102;
+      if (ly < 146) {
+        lx = sp.x < w * 0.5 ? Math.min(w - 76, sp.x + 112) : Math.max(76, sp.x - 112);
+        ly = Math.max(146, Math.min(h - 110, sp.y - 10));
+      } else {
+        lx = Math.max(74, Math.min(w - 74, lx));
+      }
+      loupeEl.style.display = 'block';
+      loupeEl.style.left = `${Math.round(lx)}px`;
+      loupeEl.style.top = `${Math.round(ly)}px`;
+      loupeEl.style.borderColor = col;
+      if (lBadge) {
+        lBadge.style.borderColor = col;
+        lBadge.textContent = (rawT.startsWith('V-') || rawT.startsWith('H-')) ? '🔒 수직고정' : st.lbl;
+      }
+
+      const lCtx = lCanvas.getContext('2d');
+      if (!lCtx) return;
+      const dprX = canvas.width / Math.max(1, w);
+      const dprY = canvas.height / Math.max(1, h);
+      const cropCss = 54; // 132 / 54 ≈ 2.44x magnification
+      const sw = cropCss * dprX, sh = cropCss * dprY;
+      const sx = Math.max(0, Math.min(canvas.width - sw, sp.x * dprX - sw * 0.5));
+      const sy = Math.max(0, Math.min(canvas.height - sh, sp.y * dprY - sh * 0.5));
+      lCtx.clearRect(0, 0, 132, 132);
+      lCtx.save();
+      lCtx.beginPath();
+      lCtx.arc(66, 66, 66, 0, Math.PI * 2);
+      lCtx.clip();
+      lCtx.imageSmoothingEnabled = true;
+      lCtx.drawImage(canvas, sx, sy, sw, sh, 0, 0, 132, 132);
+      // 정밀 십자선 + 중앙 스냅 표식
+      lCtx.strokeStyle = 'rgba(2,6,23,0.8)';
+      lCtx.lineWidth = 3;
+      lCtx.beginPath();
+      lCtx.moveTo(0, 66); lCtx.lineTo(52, 66); lCtx.moveTo(80, 66); lCtx.lineTo(132, 66);
+      lCtx.moveTo(66, 0); lCtx.lineTo(66, 52); lCtx.moveTo(66, 80); lCtx.lineTo(66, 132);
+      lCtx.stroke();
+      lCtx.strokeStyle = col;
+      lCtx.lineWidth = 1.4;
+      lCtx.beginPath();
+      lCtx.moveTo(0, 66); lCtx.lineTo(52, 66); lCtx.moveTo(80, 66); lCtx.lineTo(132, 66);
+      lCtx.moveTo(66, 0); lCtx.lineTo(66, 52); lCtx.moveTo(66, 80); lCtx.lineTo(66, 132);
+      lCtx.stroke();
+      lCtx.beginPath();
+      lCtx.arc(66, 66, 9, 0, Math.PI * 2);
+      lCtx.strokeStyle = '#ffffff';
+      lCtx.lineWidth = 2;
+      lCtx.stroke();
+      lCtx.beginPath();
+      lCtx.arc(66, 66, 2.2, 0, Math.PI * 2);
+      lCtx.fillStyle = col;
+      lCtx.fill();
+      lCtx.restore();
     }
 
     // 3D 치수선 생성 함수
@@ -55279,24 +56100,50 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
       requestRender();
     }
 
-    // [제67장·제68장] 3D 측정 활성 중 마우스 드래그 회전만 잠금 (줌 확대/축소·이동·뷰 전환 허용) 및 정지·취소 시 원상태 완벽 복원
+    // [§203] 3D 측정 활성 중 데스크탑 우클릭 드래그 자유 회전 + 모바일 2손가락 줌/이동 + 1-탭 회전전환 지원
     function applyMeasureViewportLock(lockActive) {
       const lockBadge = document.getElementById('measureCamLockBadge');
       if (lockActive) {
         if (!measureState._savedControls) {
           measureState._savedControls = {
             enableRotate: controls.enableRotate,
+            mouseButtons: controls.mouseButtons ? { ...controls.mouseButtons } : null,
+            touches: controls.touches ? { ...controls.touches } : null,
             cursor: renderer.domElement.style.cursor || ''
           };
         }
         camAnim = null;
-        controls.enableRotate = false;
-        renderer.domElement.style.cursor = 'crosshair';
-        if (lockBadge) lockBadge.style.display = 'block';
+        if (measureState.camOrbitMode) {
+          controls.enableRotate = true;
+          if (measureState._savedControls.mouseButtons) Object.assign(controls.mouseButtons, measureState._savedControls.mouseButtons);
+          if (measureState._savedControls.touches) Object.assign(controls.touches, measureState._savedControls.touches);
+          renderer.domElement.style.cursor = 'grab';
+        } else {
+          // 데스크탑: 좌클릭=측정, 우클릭 드래그=자유 회전, 휠=줌! 모바일: 1손가락=정밀 조준 루페, 2손가락=줌·팬!
+          controls.enableRotate = true;
+          if (controls.mouseButtons) {
+            controls.mouseButtons.LEFT = null;
+            controls.mouseButtons.MIDDLE = THREE.MOUSE?.DOLLY ?? 1;
+            controls.mouseButtons.RIGHT = THREE.MOUSE?.ROTATE ?? 0;
+          }
+          if (controls.touches) {
+            controls.touches.ONE = null;
+            controls.touches.TWO = THREE.TOUCH?.DOLLY_PAN ?? 2;
+          }
+          renderer.domElement.style.cursor = 'crosshair';
+        }
+        if (lockBadge) {
+          lockBadge.style.display = 'block';
+          lockBadge.textContent = measureState.camOrbitMode
+            ? '🔄 시점 회전·이동 중 (완료 후 다시 "🔄 회전"을 눌러 이어서 측정)'
+            : '🎯 측정 모드 · 우클릭 드래그(모바일 2손가락/🔄회전)로 시점 자유 회전';
+        }
       } else {
         const saved = measureState._savedControls;
         if (saved) {
           controls.enableRotate = saved.enableRotate;
+          if (saved.mouseButtons && controls.mouseButtons) Object.assign(controls.mouseButtons, saved.mouseButtons);
+          if (saved.touches && controls.touches) Object.assign(controls.touches, saved.touches);
           renderer.domElement.style.cursor = saved.cursor;
           measureState._savedControls = null;
         } else {
@@ -55305,6 +56152,150 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
         }
         if (lockBadge) lockBadge.style.display = 'none';
       }
+    }
+
+    function syncMeasureHudUI() {
+      const bar = document.getElementById('measureCompactBar');
+      const actBar = document.getElementById('measureMobileActionBar');
+      const cText = document.getElementById('measureCompactText');
+      const cDot = document.getElementById('measureCompactDot');
+      const camBtn = document.getElementById('btnMeasureCamToggle');
+      const orthoBtn = document.getElementById('btnMeasureBarOrtho');
+      const loupeBtn = document.getElementById('btnMeasureLoupeToggle');
+      const drawerBtn = document.getElementById('btnMeasureDrawerToggle');
+      const panel = document.getElementById('interactiveMeasurePanel');
+      const cycleBtn = document.getElementById('btnMeasureCycleSnap');
+      const confBtn = document.getElementById('btnMeasureConfirmPoint');
+      const undoBtn = document.getElementById('btnMeasureUndoPick');
+      if (bar) bar.style.display = measureState.active ? 'flex' : 'none';
+      if (actBar) actBar.style.display = measureState.active ? 'flex' : 'none';
+      if (!measureState.active) return;
+
+      const isOrtho = measureState.orthoMode || measureState.shiftKeyActive;
+      if (camBtn) {
+        camBtn.classList.toggle('is-warn', measureState.camOrbitMode);
+        camBtn.textContent = measureState.camOrbitMode ? '🎯 측정복귀' : '🔄 회전';
+      }
+      if (orthoBtn) {
+        orthoBtn.classList.toggle('is-on', isOrtho);
+        orthoBtn.textContent = isOrtho ? '🔒 수직ON' : '🔒 수직';
+      }
+      if (loupeBtn) loupeBtn.classList.toggle('is-on', measureState.loupeEnabled);
+      if (drawerBtn && panel) drawerBtn.classList.toggle('is-on', panel.style.display !== 'none');
+
+      // OSNAP 칩 상태 + 현재 활성 스냅 하이라이트
+      const hitType = (measureState.hoverSnap?.type || '').toLowerCase();
+      document.querySelectorAll('#measureSnapChipRow .mc-snap-chip').forEach(ch => {
+        const k = ch.dataset.snapChip;
+        if (k === 'all') {
+          const allOn = Object.values(measureState.snaps).every(Boolean);
+          ch.classList.toggle('is-active', allOn && !measureState.soloSnap);
+          ch.classList.remove('is-solo', 'is-hit');
+        } else {
+          ch.classList.toggle('is-active', Boolean(measureState.snaps[k]));
+          ch.classList.toggle('is-solo', measureState.soloSnap === k);
+          ch.classList.toggle('is-hit', Boolean(measureState.hoverSnap) && hitType === k);
+        }
+      });
+
+      const snap = measureState.hoverSnap;
+      const cands = measureState.snapCandidates || [];
+      if (cDot) {
+        const rawT = snap?.type || 'END';
+        const baseT = (rawT.startsWith('V-') || rawT.startsWith('H-')) ? 'END' : rawT;
+        const col = measureState.camOrbitMode ? '#fbbf24' : (snap ? (_mSnapStyleMap[baseT]?.col || '#10b981') : '#64748b');
+        cDot.style.background = col;
+        cDot.style.boxShadow = '0 0 8px ' + col;
+      }
+      if (cText) {
+        if (measureState.camOrbitMode) {
+          cText.textContent = measureState.p1 ? '🔄 회전 모드 (1점 유지 중 · 이동 후 "🎯 측정복귀")' : '🔄 3D 화면 회전·확대 모드';
+        } else if (measureState.p1 && snap) {
+          const d = formatMeasureDistance(measureState.p1.distanceTo(snap.point));
+          cText.textContent = `2점 조준 · ${d} (${snap.type})${isOrtho ? ' 🔒' : ''}`;
+        } else if (measureState.p1) {
+          cText.textContent = `2점 조준 (시작: ${measureState.p1Snap?.type || 'END'})`;
+        } else if (snap) {
+          cText.textContent = `1점 스냅: ${snap.type} · ${snap.name}`;
+        } else {
+          cText.textContent = '1점 조준 · 화면 드래그/클릭';
+        }
+      }
+      if (undoBtn) undoBtn.textContent = measureState.p1 ? '↩ 1점취소' : '✕ 종료';
+      if (cycleBtn) {
+        const multi = cands.length > 1 && !measureState.camOrbitMode;
+        cycleBtn.disabled = !multi;
+        cycleBtn.textContent = multi ? `🧲 스냅(${(measureState.snapCandidateIdx % cands.length) + 1}/${cands.length})` : '🧲 스냅전환';
+      }
+      if (confBtn) {
+        if (measureState.camOrbitMode) {
+          confBtn.disabled = false;
+          confBtn.textContent = '🎯 측정 모드로 복귀';
+        } else if (!snap) {
+          confBtn.disabled = true;
+          confBtn.textContent = measureState.p1 ? '📍 2점 위치로 드래그/탭' : '📍 모델 위를 드래그/탭하세요';
+        } else if (!measureState.p1) {
+          confBtn.disabled = false;
+          confBtn.textContent = `📍 1점 확정 (${snap.type})`;
+        } else {
+          const d = formatMeasureDistance(measureState.p1.distanceTo(snap.point));
+          confBtn.disabled = false;
+          confBtn.textContent = `✓ 2점 확정 · ${d} (${snap.type})`;
+        }
+      }
+    }
+
+    function commitCurrentMeasureSnap(shiftHeld = false) {
+      const snap = measureState.hoverSnap;
+      if (!snap || !snap.point) return false;
+      const isOrtho = shiftHeld || measureState.shiftKeyActive || measureState.orthoMode;
+      if (!measureState.p1) {
+        measureState.p1 = snap.point.clone();
+        measureState.p1Snap = snap;
+        startAnchorMesh.position.copy(snap.point);
+        startAnchorMesh.visible = false;
+        const stepText = document.getElementById('measureStepText');
+        if (stepText) stepText.innerHTML = `2️⃣ 두 번째 지점을 클릭/확정하세요 (시작: <b style="color:#10b981;">${snap.type}</b>) <span style="color:#38bdf8;">[Shift: 수직 고정]</span>`;
+        try { if (navigator.vibrate) navigator.vibrate(14); } catch (_) {}
+      } else {
+        let finalP2 = snap.point.clone();
+        if (isOrtho) {
+          const orthoRes = getOrthoConstrainedPoint(measureState.p1, finalP2);
+          finalP2 = orthoRes.point;
+        }
+        create3DDimension(measureState.p1, finalP2, measureState.p1Snap, snap);
+        cancelActivePick();
+        const stepText = document.getElementById('measureStepText');
+        if (stepText) stepText.innerHTML = `✅ 치수선 생성 완료! 추가 측정 지점을 선택하세요`;
+        try { if (navigator.vibrate) navigator.vibrate([12, 30, 18]); } catch (_) {}
+      }
+      renderMeasureOverlaySVG();
+      syncMeasureHudUI();
+      requestRender();
+      return true;
+    }
+
+    function cycleSnapCandidate() {
+      const cands = measureState.snapCandidates || [];
+      if (cands.length <= 1) return;
+      measureState.snapCandidateIdx = (measureState.snapCandidateIdx + 1) % cands.length;
+      const chosen = cands[measureState.snapCandidateIdx];
+      if (!chosen) return;
+      const isOrtho = measureState.shiftKeyActive || measureState.orthoMode;
+      let activePoint = chosen.point;
+      let activeType = chosen.type;
+      let activeName = chosen.name;
+      if (measureState.p1 && isOrtho) {
+        const orthoRes = getOrthoConstrainedPoint(measureState.p1, chosen.point);
+        activePoint = orthoRes.point;
+        activeType = orthoRes.type;
+        activeName = `${chosen.name} → 🔒${orthoRes.name}`;
+      }
+      measureState.hoverSnap = { point: activePoint, type: activeType, name: activeName, rawSnap: chosen };
+      try { if (navigator.vibrate) navigator.vibrate(8); } catch (_) {}
+      renderMeasureOverlaySVG();
+      syncMeasureHudUI();
+      requestRender();
     }
 
     // A pointer belongs to one canvas tool at a time. The existing close handlers
@@ -55320,6 +56311,10 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
       const active=typeof force==='boolean'?force:!measureState.active;
       if(active)releaseOtherCanvasTools('measure');
       measureState.active=active;
+      document.body.classList.toggle('is-measuring-active', active);
+      measureState.camOrbitMode = false;
+      measureState.touchAimActive = false;
+      _measureMeshCache.key = '';
       const btn = document.getElementById('btnToggleInteractiveMeasure');
       const panel = document.getElementById('interactiveMeasurePanel');
       if (btn) {
@@ -55330,14 +56325,21 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
           'px-1.5 sm:px-2 py-1 rounded-md text-[10px] sm:text-[11px] font-bold bg-slate-800 text-emerald-400 border border-emerald-500/60 hover:bg-slate-700 transition whitespace-nowrap shrink-0';
       }
       if (panel) {
-        panel.style.display = measureState.active ? 'block' : 'none';
+        // [§203] 모바일 세로(<=640px)에서는 3D 모델 가림 방지를 위해 상세 패널 자동 접힘 (상·하단 초슬림 HUD만 표시)
+        const isMobileNarrow = window.innerWidth <= 640;
+        panel.style.display = (measureState.active && !isMobileNarrow) ? 'block' : 'none';
       }
       applyMeasureViewportLock(measureState.active);
       if (!measureState.active) {
         cancelActivePick();
         measureState.hoverSnap = null;
+        measureState.snapCandidates = [];
+        measureState.snapCandidateIdx = 0;
         if (snapMarkerMesh) snapMarkerMesh.visible = false;
+        const loupeEl = document.getElementById('measureLoupe');
+        if (loupeEl) loupeEl.style.display = 'none';
       }
+      syncMeasureHudUI();
       renderMeasureOverlaySVG();
       requestRender();
     }
@@ -55475,124 +56477,277 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
         });
       });
 
-      // 7. 단축키 바인딩 (M: 측정 토글, Escape: 진행 점 취소 → 측정 종료 및 화면 조작 원복)
+      // [§203] 상·하단 비차단 HUD & 1-Tap/단독 OSNAP 칩 이벤트 바인딩
+      const syncSnapCheckboxesFromState = () => {
+        const map = { end:'snapOptEnd', mid:'snapOptMid', cen:'snapOptCen', int:'snapOptInt', qua:'snapOptQua', per:'snapOptPer', nea:'snapOptNea' };
+        Object.entries(map).forEach(([k, id]) => { const el = document.getElementById(id); if (el) el.checked = Boolean(measureState.snaps[k]); });
+        syncMeasureHudUI();
+      };
+      document.getElementById('btnMeasureCamToggle')?.addEventListener('click', () => {
+        measureState.camOrbitMode = !measureState.camOrbitMode;
+        measureState.touchAimActive = false;
+        applyMeasureViewportLock(measureState.active);
+        syncMeasureHudUI();
+        renderMeasureOverlaySVG();
+        requestRender();
+      });
+      document.getElementById('btnMeasureBarOrtho')?.addEventListener('click', () => {
+        measureState.orthoMode = !measureState.orthoMode;
+        updateOrthoStateUI();
+        syncMeasureHudUI();
+        renderMeasureOverlaySVG();
+        requestRender();
+      });
+      document.getElementById('btnMeasureLoupeToggle')?.addEventListener('click', () => {
+        measureState.loupeEnabled = !measureState.loupeEnabled;
+        syncMeasureHudUI();
+        requestRender();
+      });
+      document.getElementById('btnMeasureDrawerToggle')?.addEventListener('click', () => {
+        const panel = document.getElementById('interactiveMeasurePanel');
+        if (!panel) return;
+        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        syncMeasureHudUI();
+      });
+      document.getElementById('btnMeasureBarClose')?.addEventListener('click', () => toggleInteractiveMeasure(false));
+      document.getElementById('btnMeasureUndoPick')?.addEventListener('click', () => {
+        if (measureState.p1) { cancelActivePick(); syncMeasureHudUI(); }
+        else toggleInteractiveMeasure(false);
+      });
+      document.getElementById('btnMeasureCycleSnap')?.addEventListener('click', () => cycleSnapCandidate());
+      document.getElementById('btnMeasureConfirmPoint')?.addEventListener('click', () => {
+        if (measureState.camOrbitMode) {
+          measureState.camOrbitMode = false;
+          applyMeasureViewportLock(measureState.active);
+          syncMeasureHudUI();
+          requestRender();
+          return;
+        }
+        commitCurrentMeasureSnap(false);
+      });
+      // OSNAP 칩: 1회 클릭 = 토글, 더블클릭(또는 Shift+클릭) = 단독 스냅 고정 (QUA·PER·MID·NEA 정밀 선택!)
+      let _lastChipClick = { key: '', at: 0 };
+      document.querySelectorAll('#measureSnapChipRow .mc-snap-chip').forEach(chip => {
+        chip.addEventListener('click', (e) => {
+          const k = chip.dataset.snapChip;
+          const now = performance.now();
+          if (k === 'all') {
+            measureState.soloSnap = null;
+            const allOn = Object.values(measureState.snaps).every(Boolean);
+            const next = !allOn;
+            Object.keys(measureState.snaps).forEach(sk => measureState.snaps[sk] = next);
+            syncSnapCheckboxesFromState();
+            return;
+          }
+          const isSoloGesture = e.shiftKey || (_lastChipClick.key === k && (now - _lastChipClick.at) < 380);
+          _lastChipClick = { key: k, at: now };
+          if (isSoloGesture) {
+            if (measureState.soloSnap === k) {
+              measureState.soloSnap = null;
+              Object.keys(measureState.snaps).forEach(sk => measureState.snaps[sk] = true);
+            } else {
+              measureState.soloSnap = k;
+              Object.keys(measureState.snaps).forEach(sk => measureState.snaps[sk] = (sk === k));
+              showNonBlockingToast?.(`🧲 ${k.toUpperCase()} 단독 스냅 고정 (다시 두 번 누르면 전체 복원)`, '#38bdf8');
+            }
+          } else {
+            measureState.soloSnap = null;
+            measureState.snaps[k] = !measureState.snaps[k];
+          }
+          syncSnapCheckboxesFromState();
+        });
+      });
+
+      // 7. 단축키 바인딩 (M: 측정 토글, Tab: 스냅 후보 순환, Z: 돋보기 토글, Escape: 점 취소 → 측정 종료)
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          if (measureState.p1) cancelActivePick();
+          if (measureState.p1) { cancelActivePick(); syncMeasureHudUI(); }
           else if (measureState.active) toggleInteractiveMeasure(false);
           return;
         }
         const tag = e.target?.tagName;
         if (tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !['checkbox', 'radio', 'button', 'range'].includes(e.target.type))) return;
+        if (measureState.active && e.key === 'Tab') {
+          e.preventDefault();
+          cycleSnapCandidate();
+          return;
+        }
+        if (measureState.active && (e.key === 'z' || e.key === 'Z')) {
+          measureState.loupeEnabled = !measureState.loupeEnabled;
+          syncMeasureHudUI();
+          requestRender();
+          return;
+        }
         if (e.key === 'm' || e.key === 'M') {
           toggleInteractiveMeasure();
         }
       });
 
-      // 8. 캔버스 마우스/터치 인터랙션
-      let ptrDownX = 0, ptrDownY = 0, ptrDownTime = 0;
-      const getMouseNDC = (e) => {
+      // 8. [§203] 차세대 마우스 + 모바일 터치 하이브리드 정밀 스냅 인터랙션
+      let ptrDownX = 0, ptrDownY = 0, ptrDownTime = 0, activeTouchId = null, multiTouchDetected = false;
+      const activePointers = new Set();
+      let measureMoveRaf = 0, pendingMoveEvt = null;
+
+      const clientToNDC = (cx, cy) => {
         const rect = renderer.domElement.getBoundingClientRect();
         return new THREE.Vector2(
-          ((e.clientX - rect.left) / rect.width) * 2 - 1,
-          -((e.clientY - rect.top) / rect.height) * 2 + 1
+          ((cx - rect.left) / rect.width) * 2 - 1,
+          -((cy - rect.top) / rect.height) * 2 + 1
         );
       };
 
-      renderer.domElement.addEventListener('pointermove', (e) => {
-        if (!measureState.active) return;
-        const ndc = getMouseNDC(e);
-        const bestSnap = findBestSnapPoint(ndc);
-        const isOrtho = e.shiftKey || measureState.shiftKeyActive || measureState.orthoMode;
+      const evaluateMeasureAim = (clientX, clientY, isTouch, shiftKey) => {
+        // 모바일 1손가락 드래그 시 손가락 가림 방지를 위해 위쪽 -72px 오프셋 조준
+        const rect = renderer.domElement.getBoundingClientRect();
+        const aimY = (isTouch && measureState.touchAimActive) ? Math.max(rect.top + 28, clientY - 72) : clientY;
+        const ndc = clientToNDC(clientX, aimY);
+        const bestSnap = findBestSnapPoint(ndc, { isTouch });
+        const isOrtho = shiftKey || measureState.shiftKeyActive || measureState.orthoMode;
 
         if (bestSnap) {
+          measureState.snapCandidates = bestSnap.candidates || [bestSnap];
+          measureState.snapCandidateIdx = 0;
           let activePoint = bestSnap.point;
           let activeType = bestSnap.type;
           let activeName = bestSnap.name;
-
-          // [사용자 요구 반영] 첫 번째 측정 포인트를 찍은 후 시프트키 누르면 수직(일직선) 포인트 구속
           if (measureState.p1 && isOrtho) {
             const orthoRes = getOrthoConstrainedPoint(measureState.p1, bestSnap.point);
             activePoint = orthoRes.point;
             activeType = orthoRes.type;
             activeName = `${bestSnap.name} → 🔒${orthoRes.name}`;
           }
-
           snapMarkerMesh.visible = false;
-          measureState.hoverSnap = {
-            point: activePoint,
-            type: activeType,
-            name: activeName,
-            rawSnap: bestSnap
-          };
+          measureState.hoverSnap = { point: activePoint, type: activeType, name: activeName, rawSnap: bestSnap };
+
+          if (isTouch && activeType !== 'NEA') {
+            const hKey = activeType + '|' + activePoint.x.toFixed(3) + '|' + activePoint.y.toFixed(3) + '|' + activePoint.z.toFixed(3);
+            if (hKey !== measureState.lastHapticSnapKey) {
+              measureState.lastHapticSnapKey = hKey;
+              try { if (navigator.vibrate) navigator.vibrate(7); } catch (_) {}
+            }
+          }
 
           const snapText = document.getElementById('measureSnapText');
           if (snapText) {
             const orthoBadge = (measureState.p1 && isOrtho) ? `<span style="color:#f59e0b; font-weight:bold;"> [🔒수직고정]</span>` : '';
             snapText.innerHTML = `스냅 감지: <b style="color:#34d399;">${activeType}</b> (${activeName})${orthoBadge} [X: ${activePoint.x.toFixed(3)}m, Y: ${activePoint.y.toFixed(3)}m, Z: ${activePoint.z.toFixed(3)}m]`;
           }
-
           if (measureState.p1) {
             rubberBandLine.visible = false;
             const liveDist = measureState.p1.distanceTo(activePoint);
             const stepText = document.getElementById('measureStepText');
             if (stepText) {
-              const orthoHint = isOrtho ? `<span style="color:#34d399; font-weight:bold;"> (🔒 수직 일직선 고정)</span>` : `<span style="color:#94a3b8; font-size:10px;"> (Shift: 수직 일직선 고정)</span>`;
-              stepText.innerHTML = `2️⃣ 실시간 거리: <b style="color:#67e8f9; font-size:12px;">${formatMeasureDistance(liveDist)}</b>${orthoHint} (클릭하여 확정)`;
+              const orthoHint = isOrtho ? `<span style="color:#34d399; font-weight:bold;"> (🔒 수직 고정)</span>` : `<span style="color:#94a3b8; font-size:10px;"> (Shift: 수직 · Tab: 스냅전환)</span>`;
+              stepText.innerHTML = `2️⃣ 실시간 거리: <b style="color:#67e8f9; font-size:12px;">${formatMeasureDistance(liveDist)}</b>${orthoHint}`;
             }
           }
-          renderMeasureOverlaySVG();
-          requestRender();
         } else {
           snapMarkerMesh.visible = false;
           measureState.hoverSnap = null;
-          if (measureState.p1) {
-            rubberBandLine.visible = false;
+          measureState.snapCandidates = [];
+          measureState.snapCandidateIdx = 0;
+          if (measureState.p1) rubberBandLine.visible = false;
+        }
+        renderMeasureOverlaySVG();
+        syncMeasureHudUI();
+        requestRender();
+        return bestSnap;
+      };
+
+      renderer.domElement.addEventListener('pointermove', (e) => {
+        if (!measureState.active || measureState.camOrbitMode) return;
+        const isTouch = e.pointerType === 'touch';
+        if (isTouch) {
+          if (multiTouchDetected || activePointers.size > 1 || e.pointerId !== activeTouchId) return;
+          const rect = renderer.domElement.getBoundingClientRect();
+          measureState.touchPointerX = e.clientX - rect.left;
+          measureState.touchPointerY = e.clientY - rect.top;
+          if (Math.hypot(e.clientX - ptrDownX, e.clientY - ptrDownY) >= 5) {
+            measureState.touchAimActive = true;
           }
-          renderMeasureOverlaySVG();
+        }
+        pendingMoveEvt = { x: e.clientX, y: e.clientY, isTouch, shift: e.shiftKey };
+        if (!measureMoveRaf) {
+          measureMoveRaf = requestAnimationFrame(() => {
+            measureMoveRaf = 0;
+            if (!pendingMoveEvt || !measureState.active || measureState.camOrbitMode) return;
+            const ev = pendingMoveEvt;
+            pendingMoveEvt = null;
+            evaluateMeasureAim(ev.x, ev.y, ev.isTouch, ev.shift);
+          });
         }
       });
 
       renderer.domElement.addEventListener('pointerdown', (e) => {
+        activePointers.add(e.pointerId);
+        if (activePointers.size > 1) {
+          multiTouchDetected = true;
+          measureState.touchAimActive = false;
+          return;
+        }
+        if (!measureState.active || measureState.camOrbitMode) return;
+        // 데스크탑 우클릭/중클릭은 OrbitControls 회전·줌으로 통과
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         ptrDownX = e.clientX;
         ptrDownY = e.clientY;
         ptrDownTime = performance.now();
+        if (e.pointerType === 'touch') {
+          activeTouchId = e.pointerId;
+          multiTouchDetected = false;
+          const rect = renderer.domElement.getBoundingClientRect();
+          measureState.touchPointerX = e.clientX - rect.left;
+          measureState.touchPointerY = e.clientY - rect.top;
+          // [§203 핵심 수정] 터치 즉시 스냅 탐색 수행 (기존 hoverSnap===null 버그 완전 해결!)
+          evaluateMeasureAim(e.clientX, e.clientY, true, false);
+        }
       });
 
-      renderer.domElement.addEventListener('pointerup', (e) => {
-        if (!measureState.active) return;
-        const distMoved = Math.hypot(e.clientX - ptrDownX, e.clientY - ptrDownY);
-        const timeElapsed = performance.now() - ptrDownTime;
-
-        // 클릭/탭 판정 (드래그 회전이 아닌 경우에만 스냅 픽)
-        if (distMoved < 6 && timeElapsed < 400 && measureState.hoverSnap) {
-          const snap = measureState.hoverSnap;
-          const isOrtho = e.shiftKey || measureState.shiftKeyActive || measureState.orthoMode;
-
-          if (!measureState.p1) {
-            // 1차 점 확정 (고선명 SVG 스냅 마커가 p1을 표시하므로 3D 링은 중복 숨김)
-            measureState.p1 = snap.point.clone();
-            measureState.p1Snap = snap;
-            startAnchorMesh.position.copy(snap.point);
-            startAnchorMesh.visible = false;
-
-            const stepText = document.getElementById('measureStepText');
-            if (stepText) stepText.innerHTML = `2️⃣ 두 번째 지점을 클릭하세요 (시작: <b style="color:#10b981;">${snap.type}</b>) <span style="color:#38bdf8;">[Shift: 수직(일직선) 고정]</span>`;
-            renderMeasureOverlaySVG();
-          } else {
-            // 2차 점 확정 -> 수직(일직선) 구속이 켜져 있으면 순수 직선 좌표 확정
-            let finalP2 = snap.point.clone();
-            if (isOrtho) {
-              const orthoRes = getOrthoConstrainedPoint(measureState.p1, finalP2);
-              finalP2 = orthoRes.point;
-            }
-            create3DDimension(measureState.p1, finalP2, measureState.p1Snap, snap);
-            cancelActivePick();
-            const stepText = document.getElementById('measureStepText');
-            if (stepText) stepText.innerHTML = `✅ 치수선 생성 완료! 추가 측정 지점을 클릭하세요`;
+      const endPointer = (e) => {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size === 0) {
+          const wasMulti = multiTouchDetected;
+          multiTouchDetected = false;
+          if (!measureState.active || measureState.camOrbitMode || wasMulti) {
+            measureState.touchAimActive = false;
+            activeTouchId = null;
+            return;
           }
-          requestRender();
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
+          const distMoved = Math.hypot(e.clientX - ptrDownX, e.clientY - ptrDownY);
+          const timeElapsed = performance.now() - ptrDownTime;
+          const isTouch = e.pointerType === 'touch';
+
+          if (isTouch) {
+            const wasDraggingLoupe = measureState.touchAimActive;
+            measureState.touchAimActive = false;
+            activeTouchId = null;
+            if (!wasDraggingLoupe && distMoved < 14 && timeElapsed < 650) {
+              // 빠른 탭: 즉시 스냅 평가 후 포인트 확정!
+              if (!measureState.hoverSnap) evaluateMeasureAim(e.clientX, e.clientY, true, false);
+              commitCurrentMeasureSnap(false);
+            } else {
+              // 정밀 돋보기 드래그 후 손 뗌: 스냅된 위치에 십자선을 고정(파킹)시켜 손가락 뗌 흔들림 없이 하단 "확정" 버튼으로 완벽 픽!
+              syncMeasureHudUI();
+              renderMeasureOverlaySVG();
+              requestRender();
+            }
+          } else {
+            // 데스크탑 좌클릭: 8px 이하 클릭 시 즉시 확정
+            if (distMoved < 8 && timeElapsed < 650) {
+              if (!measureState.hoverSnap) evaluateMeasureAim(e.clientX, e.clientY, false, e.shiftKey);
+              commitCurrentMeasureSnap(e.shiftKey);
+            }
+          }
         }
+      };
+      renderer.domElement.addEventListener('pointerup', endPointer);
+      renderer.domElement.addEventListener('pointercancel', (e) => {
+        activePointers.delete(e.pointerId);
+        measureState.touchAimActive = false;
+        activeTouchId = null;
+        if (activePointers.size === 0) multiTouchDetected = false;
+        syncMeasureHudUI();
+        renderMeasureOverlaySVG();
       });
     }
 
@@ -56843,44 +57998,131 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
       return true;
     }
 
-    // 같은 부모의 불투명 고정 메시만 그리기 직전에 합친다. 모델 트리와 선택 대상은 그대로 둔다.
+    // 같은 루트(envGroup·existingEastAnchorBarGroup·parkingSiteGroup) 내 불투명 고정 메시를 재귀적으로 합쳐 드로우콜을 ~3배 절감한다. 모델 트리와 선택·fireAnchors는 100% 보존한다.
     let drawCache=null;
+    function _packWorldMeshes(list, hostGroup){
+      hostGroup.updateMatrixWorld(true);
+      const invHost=hostGroup.matrixWorld.clone().invert();
+      const relMat=new THREE.Matrix4();
+      let totalVerts=0, totalIdx=0;
+      const infos=[];
+      for(const m of list){
+        const g=m.geometry;
+        const pos=g.attributes.position, norm=g.attributes.normal, uv=g.attributes.uv;
+        const vCnt=pos.count;
+        const idx=g.index;
+        const iCnt=idx?idx.count:vCnt;
+        relMat.multiplyMatrices(invHost, m.matrixWorld);
+        infos.push({pos,norm,uv,idx,vCnt,iCnt,me:relMat.elements.slice()});
+        totalVerts+=vCnt; totalIdx+=iCnt;
+      }
+      const posArr=new Float32Array(totalVerts*3);
+      const normArr=new Float32Array(totalVerts*3);
+      const uvArr=new Float32Array(totalVerts*2);
+      const idxArr=totalVerts>65535?new Uint32Array(totalIdx):new Uint16Array(totalIdx);
+      let vOff=0, iOff=0;
+      for(const info of infos){
+        const e=info.me;
+        // Exact cofactor normal matrix (handles rotation + non-uniform scale without THREE.Matrix3)
+        const n00=e[5]*e[10]-e[6]*e[9], n01=e[6]*e[8]-e[4]*e[10], n02=e[4]*e[9]-e[5]*e[8];
+        const n10=e[2]*e[9]-e[1]*e[10], n11=e[0]*e[10]-e[2]*e[8], n12=e[1]*e[8]-e[0]*e[9];
+        const n20=e[1]*e[6]-e[2]*e[5],  n21=e[2]*e[4]-e[0]*e[6],  n22=e[0]*e[5]-e[1]*e[4];
+        const p=info.pos, n=info.norm, u=info.uv, vc=info.vCnt;
+        for(let i=0;i<vc;i++){
+          const px=p.getX(i), py=p.getY(i), pz=p.getZ(i);
+          const o3=(vOff+i)*3;
+          posArr[o3]  =e[0]*px+e[4]*py+e[8]*pz+e[12];
+          posArr[o3+1]=e[1]*px+e[5]*py+e[9]*pz+e[13];
+          posArr[o3+2]=e[2]*px+e[6]*py+e[10]*pz+e[14];
+          const nx=n.getX(i), ny=n.getY(i), nz=n.getZ(i);
+          let rx=n00*nx+n10*ny+n20*nz, ry=n01*nx+n11*ny+n21*nz, rz=n02*nx+n12*ny+n22*nz;
+          const rl=Math.hypot(rx,ry,rz)||1;
+          normArr[o3]=rx/rl; normArr[o3+1]=ry/rl; normArr[o3+2]=rz/rl;
+          const o2=(vOff+i)*2;
+          uvArr[o2]=u.getX(i); uvArr[o2+1]=u.getY(i);
+        }
+        if(info.idx){
+          const ia=info.idx.array;
+          for(let i=0;i<ia.length;i++)idxArr[iOff++]=vOff+ia[i];
+        }else{
+          for(let i=0;i<vc;i++)idxArr[iOff++]=vOff+i;
+        }
+        vOff+=vc;
+      }
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.BufferAttribute(posArr,3));
+      geo.setAttribute('normal',new THREE.BufferAttribute(normArr,3));
+      geo.setAttribute('uv',new THREE.BufferAttribute(uvArr,2));
+      geo.setIndex(new THREE.BufferAttribute(idxArr,1));
+      geo.computeBoundingSphere();
+      return geo;
+    }
     function prepareStaticDraws(){
-      if(drawCache && drawCache.revision===startupMetrics.environmentBuilds && drawCache.site===parkingSiteGroup.children.at(-1))return;
+      const eastCount=existingEastAnchorBarGroup?existingEastAnchorBarGroup.children.length:0;
+      if(drawCache && drawCache.revision===startupMetrics.environmentBuilds && drawCache.site===parkingSiteGroup.children.at(-1) && drawCache.eastCount===eastCount)return;
       if(drawCache&&drawCache.site!==parkingSiteGroup.children.at(-1))registerFireAnchors();
       if(drawCache)for(const {batch} of drawCache.entries)batch.geometry.dispose();
       const entries=[];
-      drawCache={revision:startupMetrics.environmentBuilds,site:parkingSiteGroup.children.at(-1),entries};
-      for(const group of [envGroup,parkingSiteGroup]){
+      drawCache={revision:startupMetrics.environmentBuilds,site:parkingSiteGroup.children.at(-1),eastCount,entries};
+      // 1) envGroup + existingEastAnchorBarGroup 재귀 정적 배칭 (애니메이션 문짝·4D 보어캡 제외)
+      for(const group of [envGroup,existingEastAnchorBarGroup]){
+        if(!group)continue;
+        group.updateMatrixWorld(true);
+        const byMat=new Map();
+        const walk=(node)=>{
+          if(!node.visible)return;
+          if(node.name==='entrance-glass-leaf'||node.name==='bore-undrilled-granite-cap')return;
+          if(node.isMesh){
+            if(!node.isInstancedMesh&&!node.children.length&&node.material?.isMaterial&&!node.material.transparent&&
+               node.material.opacity===1&&node.renderOrder===0&&!node.morphTargetInfluences&&
+               node.geometry?.attributes?.position&&node.geometry.attributes.normal&&node.geometry.attributes.uv&&
+               !node.geometry.attributes.color&&!node.userData.fireSiteParts&&
+               node.geometry.drawRange.count===Infinity&&node.geometry.drawRange.start===0){
+              const m=node.material;
+              const key=[m.type,m.color?.getHex?.()??0,Math.round((m.roughness??0)*100),Math.round((m.metalness??0)*100),m.emissive?.getHex?.()??0,Math.round((m.emissiveIntensity??0)*100),m.map?.uuid||'',m.bumpMap?.uuid||'',Math.round((m.bumpScale??0)*10000),m.normalMap?.uuid||'',m.envMap?.uuid||'',m.side,m.alphaTest||0,node.castShadow,node.receiveShadow,node.layers.mask].join('/');
+              let arr=byMat.get(key);
+              if(!arr){arr=[];byMat.set(key,arr);}
+              arr.push(node);
+            }
+            return;
+          }
+          for(let i=0;i<node.children.length;i++)walk(node.children[i]);
+        };
+        walk(group);
+        for(const list of byMat.values()){
+          if(list.length<2)continue;
+          const geo=_packWorldMeshes(list, group);
+          const batch=new THREE.Mesh(geo,list[0].material);
+          batch.name='draw-static-batch';
+          batch.castShadow=list[0].castShadow;batch.receiveShadow=list[0].receiveShadow;
+          batch.layers.mask=list[0].layers.mask;
+          batch.matrixAutoUpdate=false;
+          entries.push({group,list,batch,recursive:true});
+        }
+      }
+      // 2) [§201] parkingSiteGroup 비파괴 재질서명 기반 배칭 (asphalt 가시성 토글·fireAnchors·주차장 보호 소스 100% 보존)
+      {
+        const group=parkingSiteGroup;
         const byMat=new Map();
         for(const m of group.children){
-          if(!m.isMesh||!m.visible||m.isInstancedMesh||m.children.length||!m.material?.isMaterial||m.material.transparent||
-             m.material.opacity!==1||m.renderOrder!==0||m.userData.parts||m.morphTargetInfluences||m.geometry.attributes.position.count>1800||
+          if(!m.isMesh||!m.visible||m.isInstancedMesh||m.children.length||!m.material?.isMaterial||m.material===materials.asphalt||m.material.transparent||
+             m.material.opacity!==1||m.renderOrder!==0||m.userData.parts||m.morphTargetInfluences||
              !m.geometry.attributes.normal||!m.geometry.attributes.uv||m.geometry.attributes.color||m.userData.fireSiteParts||
              m.geometry.drawRange.count!==Infinity||m.geometry.drawRange.start!==0)continue;
-          const key=[m.material.id,m.castShadow,m.receiveShadow,m.layers.mask].join('/');
+          const mt=m.material;
+          const key=[mt.type,mt.color?.getHex?.()??0,Math.round((mt.roughness??0)*100),Math.round((mt.metalness??0)*100),mt.map?.uuid||'',mt.bumpMap?.uuid||'',mt.normalMap?.uuid||'',mt.side,mt.alphaTest||0,m.castShadow,m.receiveShadow,m.layers.mask].join('/');
           if(!byMat.has(key))byMat.set(key,[]);
           byMat.get(key).push(m);
         }
         for(const list of byMat.values()){
-          if(list.length<4)continue;
-        const {geo}=packBuildingMeshes(list);
-        const matrices=list.map(m=>m.matrix.clone());
-        const batch=new THREE.Mesh(geo,list[0].material);
-        batch.castShadow=list[0].castShadow;batch.receiveShadow=list[0].receiveShadow;
-        batch.layers.mask=list[0].layers.mask;
-
-
-
-
-
-
-
-
-
-
+          if(list.length<2)continue;
+          const {geo}=packBuildingMeshes(list);
+          const matrices=list.map(m=>m.matrix.clone());
+          const batch=new THREE.Mesh(geo,list[0].material);
+          batch.castShadow=list[0].castShadow;batch.receiveShadow=list[0].receiveShadow;
+          batch.layers.mask=list[0].layers.mask;
           batch.matrixAutoUpdate=false;
-          entries.push({group,list,batch,matrices});
+          entries.push({group,list,batch,matrices,recursive:false});
         }
       }
       startupMetrics.batchSavings=entries.reduce((n,e)=>n+e.list.length-1,0);
@@ -56896,17 +58138,18 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
           if(!source.visible)continue;
           hidden.push(source);source.visible=false;
         }
-        for(const entry of drawCache.entries){
-          const {group,list,batch,matrices}=entry;
-          if(!group.visible||!buildingModelLocked||!parkingSiteLocked||state.xrayMode||state.showShadows)continue;
-          if(!list.every((m,i)=>{
+        const canUseBatch=buildingModelLocked&&parkingSiteLocked&&!state.xrayMode&&!state.showShadows&&!zoneSection;
+        if(canUseBatch)for(const entry of drawCache.entries){
+          const {group,list,batch,matrices,recursive}=entry;
+          if(!group.visible)continue;
+          if(!recursive&&!list.every((m,i)=>{
             if(m.parent!==group||!m.visible||m.material!==batch.material||m.layers.mask!==batch.layers.mask||
               m.castShadow!==batch.castShadow||m.receiveShadow!==batch.receiveShadow)return false;
             if(m.matrixAutoUpdate)m.updateMatrix();
             return m.matrix.equals(matrices[i]);
           }))continue;
           used.push(entry);
-          for(const m of list)m.visible=false;
+          for(let i=0;i<list.length;i++)list[i].visible=false;
           group.add(batch);
         }
         const activeCamera=viewCamera();
@@ -56930,6 +58173,7 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
         }
         renderer.render(scene,activeCamera);
         presentSummaryViewport();
+        if(typeof paintMeasureLoupeFromCanvas==='function')paintMeasureLoupeFromCanvas();
         drawFloorOverlay();
       }finally{
         for(const {group,batch,list} of used){
@@ -56985,6 +58229,10 @@ table{border-collapse:collapse;width:100%;font-size:11px}th,td{border:1px solid 
       startupMetrics.quality = 'detailed';
       startupMetrics.detailedMeshCount = startupMetrics.firstGeometryMeshCount;
       startupMetrics.firstCompleteAt = performance.now();
+      // [§203] 부팅 완료 후 유휴 시점에 모든 CanvasTexture의 CPU ImageData 백업 생성 (부팅 0ms 지연 · 절전/유휴 흑화 원천 방지)
+      const _runTexBackup = () => { try { snapshotCanvasTextureBackups(false); } catch (_) {} };
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(_runTexBackup, { timeout: 1500 });
+      else setTimeout(_runTexBackup, 350);
       // [제130장] 부팅 완료 후 사용자 옵션(viewer.showNavGuideOnBoot)에 따라 모바일/데스크탑 조작 안내 자동 표시 (첫 프레임 이후 비차단)
       if (readEnvironment().viewer.showNavGuideOnBoot !== false) {
         setTimeout(() => {
